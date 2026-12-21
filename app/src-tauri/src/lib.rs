@@ -39,7 +39,6 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -56,29 +55,22 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 mod app_update;
 mod close_clock;
+mod close_decision;
 mod core_log;
 mod core_path;
 mod shell_log;
 mod window_state;
-use close_clock::CloseClock;
+use close_decision::{CloseState, ExitDecision, ReplyDecision, RequestDecision};
 use shell_log::Level;
 
 const QUIT_ID: &str = "quit";
 /// How long an update install waits for the core to exit after its input ends.
 const CORE_EXIT_WAIT: Duration = Duration::from_secs(30);
 
-/// Set once the app may exit: the core allowed the close, or it is gone.
-static CLOSING: AtomicBool = AtomicBool::new(false);
-/// The id of the `close_request` waiting for its reply, 0 when none.
-static CLOSE_PENDING: AtomicI64 = AtomicI64::new(0);
-static NEXT_CLOSE_ID: AtomicI64 = AtomicI64::new(-1);
-/// Whether a second close may force the exit of the pending one.
-static CLOSE_CLOCK: Mutex<CloseClock> = Mutex::new(CloseClock::new());
-/// Set while the native "close anyway?" dialog is open.
-static FORCE_ASKING: AtomicBool = AtomicBool::new(false);
+static CLOSE: Mutex<CloseState> = Mutex::new(CloseState::new());
 
-fn close_clock() -> std::sync::MutexGuard<'static, CloseClock> {
-    CLOSE_CLOCK.lock().unwrap_or_else(|e| e.into_inner())
+fn close() -> std::sync::MutexGuard<'static, CloseState> {
+    CLOSE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 #[derive(Default)]
@@ -193,9 +185,6 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
             }
             match serde_json::from_str::<Value>(&line) {
                 Ok(msg) => {
-                    if CLOSE_PENDING.load(Ordering::SeqCst) != 0 {
-                        close_clock().core_message(&msg);
-                    }
                     close_reply(&out_app, &msg);
                     drop(out_app.emit("core", msg));
                 }
@@ -237,7 +226,7 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
         }
         let _ = exit_app.emit("core-exit", code);
         // A close that waited for the core's answer gets none now: close.
-        if CLOSE_PENDING.swap(0, Ordering::SeqCst) != 0 {
+        if close().core_exit() == ExitDecision::Exit {
             exit_now(&exit_app);
         }
     });
@@ -245,7 +234,7 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
 }
 
 fn exit_now(app: &AppHandle) {
-    CLOSING.store(true, Ordering::SeqCst);
+    close().mark_closing();
     if let Some(update) = app_update::take() {
         let app = app.clone();
         // Off the main thread: the macOS install may run a script on it and wait.
@@ -305,32 +294,26 @@ fn core_gone_within(limit: Duration) -> bool {
 /// already pending); false when it may go ahead (no core, or the core cannot be asked).
 /// A close that has waited `close_clock::FORCE_AFTER` for a silent page asks the user.
 fn request_close(app: &AppHandle) -> bool {
-    if CLOSING.load(Ordering::SeqCst) {
-        return false;
-    }
-    if CLOSE_PENDING.load(Ordering::SeqCst) != 0 {
-        if close_clock().page_silent(Instant::now()) && !FORCE_ASKING.swap(true, Ordering::SeqCst) {
-            ask_force_close(app);
+    let id = match close().request(Instant::now()) {
+        RequestDecision::Allow => return false,
+        RequestDecision::Wait => return true,
+        RequestDecision::AskForce(asked) => {
+            ask_force_close(app, asked);
+            return true;
         }
-        return true;
-    }
-    let id = NEXT_CLOSE_ID.fetch_sub(1, Ordering::SeqCst);
-    CLOSE_PENDING.store(id, Ordering::SeqCst);
-    close_clock().start(Instant::now());
+        RequestDecision::Send(id) => id,
+    };
     let msg = json!({"type": "cmd", "id": id, "command": {"name": "close_request"}});
     if core_send(msg).is_ok() {
         return true;
     }
-    CLOSE_PENDING.store(0, Ordering::SeqCst);
+    close().send_failed(id);
     false
 }
 
 /// The native "close anyway?" dialog for a page that does not answer the pending close.
-/// It counts only for the close it asked about: Yes exits while that close still waits (a
-/// reply that came meanwhile has decided, and a later close was never asked about); No keeps
-/// the window and starts that close's wait again, unless a question came meanwhile.
-fn ask_force_close(app: &AppHandle) {
-    let asked = CLOSE_PENDING.load(Ordering::SeqCst);
+/// It counts only for the close it asked about (`asked`).
+fn ask_force_close(app: &AppHandle, asked: i64) {
     shell_log::write(
         Level::Warning,
         "shell",
@@ -351,36 +334,30 @@ fn ask_force_close(app: &AppHandle) {
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::YesNo)
         .show(move |yes| {
-            FORCE_ASKING.store(false, Ordering::SeqCst);
-            if CLOSE_PENDING.load(Ordering::SeqCst) != asked {
-                return;
-            }
-            if yes {
+            if close().force_answer(asked, yes, Instant::now()) == ExitDecision::Exit {
                 exit_now(&exit_app);
-            } else {
-                close_clock().resume(Instant::now());
             }
         });
 }
 
-/// The core's reply to the pending `close_request`: exit on `ok`, else keep the window.
+/// Apply a message from the core to the pending close: exit on `ok`, drop any pending update on
+/// refusal, and stop the wait clock on a question.
 fn close_reply(app: &AppHandle, msg: &Value) {
-    let pending = CLOSE_PENDING.load(Ordering::SeqCst);
-    if pending == 0 || msg["type"] != "reply" || msg["id"].as_i64() != Some(pending) {
-        return;
-    }
-    CLOSE_PENDING.store(0, Ordering::SeqCst);
-    if msg["ok"] == true {
-        exit_now(app);
-    } else if let Some(update) = app_update::take() {
-        shell_log::write(
-            Level::Info,
-            "updater",
-            &format!(
-                "the close was refused, {} is not installed",
-                update.version()
-            ),
-        );
+    match close().core_message(msg) {
+        ReplyDecision::Ignore => {}
+        ReplyDecision::Exit => exit_now(app),
+        ReplyDecision::Refused => {
+            if let Some(update) = app_update::take() {
+                shell_log::write(
+                    Level::Info,
+                    "updater",
+                    &format!(
+                        "the close was refused, {} is not installed",
+                        update.version()
+                    ),
+                );
+            }
+        }
     }
 }
 
@@ -440,9 +417,7 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 /// One message to the core's stdin, as one JSON line.
 #[tauri::command]
 fn core_send(msg: Value) -> Result<(), String> {
-    if CLOSE_PENDING.load(Ordering::SeqCst) != 0 {
-        close_clock().page_message(&msg, Instant::now());
-    }
+    close().page_message(&msg, Instant::now());
     let mut state = core();
     let stdin = state.stdin.as_mut().ok_or("the core is not running")?;
     let mut line = msg.to_string();
