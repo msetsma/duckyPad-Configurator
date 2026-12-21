@@ -210,3 +210,33 @@ describe('import and export', () => {
     expect(core.sent.some((m) => m.type === 'cmd' && m.command.name === 'export_profiles')).toBe(false);
   });
 });
+
+describe('edit room', () => {
+  it('keeps open editor groups and cached scripts when returning from another room, and hides the navigator', async () => {
+    const { user } = await start();
+    await openFolder(user);
+    await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+    const pressScript = await screen.findByRole('textbox', { name: 'On Press script' });
+    const expectedText = pressScript.textContent;
+    expect(expectedText).toBeTruthy();
+
+    document.body.focus();
+    await user.keyboard('{Control>}\\{/Control}');
+    await vi.waitFor(() => expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
+    await vi.waitFor(() => expect(screen.getByRole('textbox', { name: 'On Press script of Copy, not focused' })).toHaveTextContent(expectedText!));
+
+    await room(user, 'Device');
+    expect(screen.queryByRole('complementary', { name: 'Navigator' })).toBeNull();
+    await room(user, 'Edit profiles');
+    expect(screen.getByRole('complementary', { name: 'Navigator' })).toBeVisible();
+    expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(2);
+    expect(screen.getByRole('textbox', { name: 'On Press script of Copy, not focused' })).toHaveTextContent(expectedText!);
+
+    await palette(user, 'Show or hide the navigator');
+    expect(screen.queryByRole('complementary', { name: 'Navigator' })).toBeNull();
+    expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(2);
+    await palette(user, 'Show or hide the navigator');
+    expect(screen.getByRole('complementary', { name: 'Navigator' })).toBeVisible();
+  });
+});

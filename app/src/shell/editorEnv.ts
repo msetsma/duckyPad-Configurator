@@ -22,8 +22,6 @@ export interface EditorEnv {
   readonly busy: boolean;
   /** The page waits for a command's reply. */
   readonly pending: boolean;
-  /** The editors hold text the core has not stored yet. */
-  readonly stale: boolean;
   /** Grows after each command that may replace the script box's text (`mayReplaceScript`). */
   readonly generation: number;
   readonly text: TextSender;
