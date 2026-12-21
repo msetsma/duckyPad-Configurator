@@ -7,6 +7,7 @@ TypeScript types are generated from ``protocol``. Kept apart only to keep ``prot
 from enum import StrEnum
 from typing import Literal
 
+from dpconfig.entrypoints.core_process.git_records import GitView
 from dpconfig.entrypoints.core_process.pad_copy_records import (
     DeployLineView,
     LibraryCopyView,
@@ -291,6 +292,7 @@ class State(Record):
     connect_hint: ConnectHint | None
     backups_dir: str
     settings: AppSettings
+    git: GitView | None
     pad_copy: PadCopyView | None
     pad_connected: bool
     deploy_line: DeployLineView | None

@@ -74,6 +74,7 @@ from dpconfig.entrypoints.core_process.editor import (
     InvalidCommandError,
     state_fields,
 )
+from dpconfig.entrypoints.core_process.git_ops import GitOps
 from dpconfig.entrypoints.core_process.pad_copies import PadCopies
 from dpconfig.entrypoints.core_process.protocol import (
     OTHER_SESSION,
@@ -274,6 +275,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         settings=view.settings,
         **pad_copy_state.state_fields(session),
         pad_copies=view.pad_copies,
+        git=view.git,
     )
 
 
@@ -544,13 +546,16 @@ def build_core(
     status = CoreStatus(writer)
     ops = operations.Operations(app, dialogs, status, adapters, editor)
     pad_copies = PadCopies(ops, app, (dialogs, status), adapters, editor)
+    git_ops = GitOps(app, editor, ops, pad_copies, dialogs, status, adapters.git)
     handlers = {
         **ops.handlers(),
+        **git_ops.handlers(),
         **pad_copies.handlers(),
         **editor.handlers(),
         **SnippetCommands(editor, adapters.snippets).handlers(),
     }
 
+    git_ops.observe_tree_handlers(handlers)
     fill = _CountFill()
 
     def idle() -> IdleRun:

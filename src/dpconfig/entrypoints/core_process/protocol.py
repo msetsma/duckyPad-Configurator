@@ -26,6 +26,15 @@ from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import Field, TypeAdapter
 
+from dpconfig.entrypoints.core_process.git_records import (
+    GitCommit,
+    GitInit,
+    GitPull,
+    GitPush,
+    GitRefresh,
+    GitSync,
+    GitView,
+)
 from dpconfig.entrypoints.core_process.pad_copy_records import (
     ConnectDiff,
     Deploy,
@@ -149,6 +158,13 @@ __all__ = [
     'FlushRequest',
     'Flushed',
     'GetState',
+    'GitCommit',
+    'GitInit',
+    'GitPull',
+    'GitPush',
+    'GitRefresh',
+    'GitSync',
+    'GitView',
     'Hello',
     'HelloReply',
     'HexColor',
@@ -224,7 +240,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 16
+PROTOCOL = 17
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -337,6 +353,12 @@ class FlashFirmware(Record):
 
 Command = Annotated[
     GetState
+    | GitCommit
+    | GitInit
+    | GitPull
+    | GitPush
+    | GitRefresh
+    | GitSync
     | OpenFolder
     | Connect
     | Save

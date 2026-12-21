@@ -26,13 +26,14 @@ keeps the label before it.
 import sys
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
+from dpconfig.adapters.git_repo import GitAdapter, SystemGit
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path, snippet_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
 from dpconfig.entrypoints.core_process import firmware, fw_label, save_feedback
@@ -177,6 +178,7 @@ class Adapters:
     flash: Callable[[Callable[[str], object]], FlashAdapters]
     snippets: SnippetStore
     library_root: Path
+    git: GitAdapter = field(default_factory=SystemGit)
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':

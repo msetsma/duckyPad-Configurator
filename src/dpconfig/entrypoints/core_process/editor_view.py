@@ -28,6 +28,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
     ConnectHint,
     EditorCheck,
+    GitView,
     LibraryCopyView,
     ScriptTab,
     StdlibFetch,
@@ -61,6 +62,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         'editable',
         'error_line',
         'fw_label',
+        'git',
         'header_check',
         'history',
         'pad_copies',
@@ -85,6 +87,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.fw_label: DeviceLabel | None = None
         self.connect_hint: ConnectHint | None = None
         self.snippets: tuple[Snippet, ...] = ()
+        self.git: GitView | None = None
         self.pad_copies: tuple[LibraryCopyView, ...] = ()
         self.settings = AppSettings(
             backup_keep=DEFAULT_BACKUP_KEEP,

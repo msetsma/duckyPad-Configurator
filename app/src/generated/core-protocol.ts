@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | DuplicateKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | GitCommit | GitInit | GitPull | GitPush | GitRefresh | GitSync | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | DuplicateKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -56,6 +56,31 @@ export interface Flushed {
 /** Send the current ``State`` again, operation included. A UI sends it on every page load. */
 export interface GetState {
   readonly name: 'get_state';
+}
+
+export interface GitCommit {
+  readonly name: 'git_commit';
+  readonly message: string;
+}
+
+export interface GitInit {
+  readonly name: 'git_init';
+}
+
+export interface GitPull {
+  readonly name: 'git_pull';
+}
+
+export interface GitPush {
+  readonly name: 'git_push';
+}
+
+export interface GitRefresh {
+  readonly name: 'git_refresh';
+}
+
+export interface GitSync {
+  readonly name: 'git_sync';
 }
 
 /**
@@ -630,6 +655,7 @@ export interface State {
   readonly connect_hint: ConnectHint | null;
   readonly backups_dir: string;
   readonly settings: AppSettings;
+  readonly git: GitView | null;
   readonly pad_copy: PadCopyView | null;
   readonly pad_connected: boolean;
   readonly deploy_line: DeployLineView | null;
@@ -839,6 +865,21 @@ export interface ErrorInfo {
 export interface FirmwareUpdate {
   readonly text: string;
   readonly update_available: boolean;
+}
+
+export interface GitView {
+  readonly kind: 'unavailable' | 'not_repo' | 'repo' | 'error';
+  readonly repo_root: string | null;
+  readonly branch: string | null;
+  readonly detached: boolean;
+  readonly unborn: boolean;
+  readonly upstream: string | null;
+  readonly ahead: number;
+  readonly behind: number;
+  readonly dirty_count: number;
+  readonly has_conflicts: boolean;
+  readonly last_commit: string | null;
+  readonly error: string | null;
 }
 
 /**
