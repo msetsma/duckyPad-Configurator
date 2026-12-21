@@ -10,7 +10,6 @@ import { pageCommands, profileCommands, type CommandContext } from './commands';
 import { PageDialogs, useMenuDialogs } from './PageDialogs';
 import { DeployDialog } from './DeployDialog';
 import { DevicePicker } from './DevicePicker';
-import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
@@ -21,21 +20,17 @@ import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { mayReplaceScript } from './editor/ScriptEditor';
 import { TextSender } from './editor/textSender';
-import { PadStage } from './PadStage';
 import { useProfileDialog } from './ProfileActions';
-import { ProfileList } from './ProfileList';
 import { StatusBar } from './StatusBar';
 import { BuilderDialog, SnippetsDialog } from './shell/BuilderDialog';
 import { DeviceRoom } from './shell/DeviceRoom';
-import { EditorArea } from './shell/EditorArea';
+import { EditRoom } from './shell/EditRoom';
 import type { CursorRequest, EditorEnv } from './shell/editorEnv';
 import { MAX_GROUPS } from './shell/editorGroups';
-import { HeaderCard } from './shell/HeaderCard';
-import { PANE_LIMITS, usePanes } from './shell/panes';
+import { usePanes } from './shell/panes';
 import { useHistoryKeys } from './history';
 import { Rail, type Room } from './shell/Rail';
 import { SettingsRoom } from './shell/SettingsRoom';
-import { Splitter } from './shell/Splitter';
 import { useEditorGroups } from './shell/useEditorGroups';
 import { WorkspaceMenu } from './shell/WorkspaceMenu';
 import { LayoutMenu } from './shell/LayoutMenu';
@@ -73,12 +68,6 @@ interface FrameProps {
   text: TextSender;
   look: Look;
   transport: Transport;
-}
-
-/** The first line of a script that does something, as a cap's reading of its key (J10). */
-export function scriptHint(script: string | undefined): string | undefined {
-  const line = script?.split('\n').map((text) => text.trim()).find((text) => text && !/^(REM|\/\/)\b/.test(text));
-  return line && (line.length > 18 ? `${line.slice(0, 17)}…` : line);
 }
 
 /**
@@ -150,9 +139,10 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const editor = useEditorGroups(state, (commands) => void send(commands));
   const cached = useScriptCache(state);
   const keys = useKeyIndex(state);
-  const chooseFolder = (title: string) => client.choosePath('askdirectory', title);
+  const chooseFolder = (title: string, directory?: string) => client.choosePath('askdirectory', title, directory);
+  const latest = () => client.getView().state;
   const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
-    latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
+    latest, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
     openSnippets: () => setSnippets(true), openBuilder: (kind) => { setRoom('edit'); setBuilder({ kind }); },
     openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, modules, libraryRoot,
     chooseFolder, editor: { openHeader: editor.openHeader, split: editor.split, canSplit: editor.groups.list.length < MAX_GROUPS,
@@ -163,43 +153,20 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const env: EditorEnv | null = state && { state, keywords: view.hello?.keywords ?? null, busy, pending: awaitingReply,
     stale: !textIdle, generation: scriptGeneration, text, send, run, commands, keys, cached, scriptBox, cursor,
     openBuilder: () => setBuilder({}), openSnippets: () => setSnippets(true) };
-  const loaded = !!state && state.connection !== 'none';
-  const focused = editor.groups.list[editor.groups.focus];
-  const headerOpen = focused?.tabs[focused.active]?.kind === 'header';
   const settings = { look, zoom, backupKeep, savePreview, deployPreview, panes, modules, commands };
   const { sizes } = panes;
-  const shownProfile = state?.profile?.name;
 
   let content;
   if (room === 'device') {
     content = <DeviceRoom state={state} busy={busy} pending={awaitingReply} commands={commands} send={send}
-      chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} libraryFolder={libraryRoot.value} />;
+      chooseFolder={chooseFolder} libraryFolder={libraryRoot.value} />;
   } else if (room === 'settings') {
     content = <SettingsRoom {...settings} />;
   } else {
-    content = <>
-      {!sizes.navHidden && <><aside className="nav" aria-label="Navigator">
-        {state && state.connection !== 'none' && <WorkspaceMenu state={state} commands={commands} />}
-        {loaded && <HeaderCard state={state} open={headerOpen} disabled={locked || !state.editable} onOpen={editor.openHeader} />}
-        <div className="list">
-          <ProfileList state={state} busy={busy} pending={awaitingReply} asking={!!view.question} send={send}
-            commands={context && profileCommands(context)} dialogs={profileDialog} chooseFolder={chooseFolder}
-            latest={() => client.getView().state} />
-        </div>
-        <Splitter orientation="h" label="Profile list size" value={sizes.list} min={PANE_LIMITS.list[0]} max={PANE_LIMITS.list[1]}
-          onResize={(value) => panes.resize('list', value)} onReset={() => panes.reset('list')} />
-        <PadStage state={state} locked={locked} send={send}
-          empty={<p className="loaded">Connect a duckyPad or open a folder to see its keys.</p>}
-          options={{ hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
-            onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal, modules }} />
-      </aside>
-      <Splitter orientation="v" label="Navigator width" value={sizes.nav} min={PANE_LIMITS.nav[0]} max={PANE_LIMITS.nav[1]}
-        onResize={(value) => panes.resize('nav', value)} onReset={() => panes.reset('nav')} /></>}
-      <EditorArea env={env} editor={editor} panes={panes} empty={
-        <EmptyState state={state} locked={locked} send={send}
-          chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} openDialog={menu.setDialog} />
-      } />
-    </>;
+    content = <EditRoom state={state} env={env} busy={busy} pending={awaitingReply} asking={!!view.question}
+      commands={commands} profileCommands={context && profileCommands(context)} profileDialogs={profileDialog}
+      editor={editor} panes={panes} modules={modules} send={send} chooseFolder={chooseFolder} latest={latest}
+      openDialog={menu.setDialog} />;
   }
 
   return (
