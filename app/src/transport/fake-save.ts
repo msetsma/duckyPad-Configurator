@@ -156,7 +156,8 @@ export async function fakeSave(host: SaveHost, to: SaveTarget = saveTarget(host)
   step('write');
   for (const name of names) host.progress(`Saving: profile_${name}/config.txt`);
   if (host.setup().failSync) {
-    await host.ask({ kind: 'showinfo', title: 'save_click', message: '[Errno 28] No space left on device\n\nYour edits are still in this window, ' +
+    host.status('Save failed');
+    await host.ask({ kind: 'showerror', title: 'Save failed', message: '[Errno 28] No space left on device\n\nYour edits are still in this window, ' +
       'and the new backup holds everything this Save would write. Connect replaces your edits.\n\nPress Save again when the cause is fixed.' });
     return;
   }

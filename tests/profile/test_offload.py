@@ -244,7 +244,7 @@ def test_save_through_the_worker_makes_the_folder_equal_to_the_model(tmp_path: P
         ('back_up_tree', DeviceBackupError('no room'), 'status:Save cancelled'),
         ('apply_sync', SyncDeleteError('locked'), 'error:locked'),
         ('apply_sync', MirrorUpdateError('no copy'), 'error:no copy'),
-        ('plan_sync', OSError('odd tree'), 'info:odd tree'),
+        ('plan_sync', OSError('odd tree'), 'error:odd tree'),
     ],
 )
 def test_save_handles_the_workers_errors_as_before(tmp_path: Path, name: str, error: Exception, last: str) -> None:
@@ -505,7 +505,7 @@ def test_a_failed_check_stops_save_before_the_sync(tmp_path: Path, monkeypatch: 
     before = run.state.skipped_on_load.report
     monkeypatch.setattr(stale_key_files, name, fail)
     run.save_click()
-    assert gui.calls[-1].splitlines()[0] == 'info:denied'
+    assert gui.calls[-1].splitlines()[0] == 'error:denied'
     assert 'status:Done!' not in gui.calls
     assert run.state.skipped_on_load.report == before
     assert (tmp_path / 'card' / OLD_PRESS).read_bytes() == b'STRING old\n'

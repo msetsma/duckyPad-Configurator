@@ -147,4 +147,4 @@ def test_failed_sync_releases_nothing(tmp_path: Path) -> None:
     glue = glue.with_steps(save_everything=_write_key3).with_deps(apply_sync=failing_sync)
     glue.save_click()
     assert skipped_global(glue).report.protected_paths == before
-    assert gui.calls[-1] == f'info:{save_errors.save_failed_text(OSError("drive gone"))}'
+    assert gui.calls[-1] == f'error:{save_errors.save_failed_text(OSError("drive gone"))}'

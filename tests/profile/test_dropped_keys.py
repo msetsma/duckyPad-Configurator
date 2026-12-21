@@ -138,7 +138,7 @@ def _save(tmp_path: Path, gui: AskGui, device: DuckyPadDevice, profiles: list[dp
 def test_no_cancels_save_before_the_backup(tmp_path: Path, connection: str) -> None:
     gui = AskGui(answer=False)
     _save(tmp_path, gui, _device(DP_MODEL_OG_DUCKYPAD, connection), [_profile('A', (*KEPT, 4))])
-    assert gui.calls == ['ask']
+    assert gui.calls == ['ask', 'status:Save cancelled']
     title, text = gui.questions[0]
     target = 'folder' if connection == 'local_dir' else 'duckyPad'
     assert title == dropped_keys.DROPPED_TITLE
