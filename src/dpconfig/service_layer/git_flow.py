@@ -1,0 +1,215 @@
+"""Manual commits and fast-forward sync for the open local profile tree."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
+
+from dpconfig.adapters.git_repo import GitAdapter
+from dpconfig.domain import git_rules
+from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.git_rules import GitRepoKind, GitStatus
+from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.ui_ports import Buttons, Dialogs, StatusLine
+from dpconfig.service_layer.worker import FileJob
+
+
+__all__ = ['GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push', 'sync']
+
+
+@dataclass(frozen=True)
+class GitPorts:
+    dialogs: Dialogs
+    status: StatusLine
+    git: GitAdapter
+    save_copy: Callable[[], object]
+    reload_tree: Callable[[], bool]
+    file_job: FileJob
+
+
+def inspect_session(session: Session, git: GitAdapter, file_job: FileJob) -> GitStatus | None:
+    if session.device.connection_type != session.device.local_dir or not session.root_path:
+        return None
+    try:
+        return file_job(partial(git.inspect, session.root_path))
+    except GitError as exc:
+        return GitStatus(GitRepoKind.ERROR, error=str(exc))
+
+
+def _inspect(session: Session, ports: GitPorts) -> GitStatus:
+    state = inspect_session(session, ports.git, ports.file_job)
+    if state is None:
+        raise GitError('Open a local profile folder first.')
+    if state.kind in {GitRepoKind.ERROR, GitRepoKind.UNAVAILABLE}:
+        raise GitError(state.error or 'Git is unavailable. Check the installation and repository.')
+    return state
+
+
+def _repository(state: GitStatus, *, remote: bool = False) -> str:
+    if not state.repo_root:
+        raise GitError('Initialize a Git repository first.')
+    if state.has_conflicts:
+        raise GitError('Resolve the conflicts in Git first.')
+    if remote and not state.upstream:
+        raise GitError('Set an upstream branch in Git first.')
+    return state.repo_root
+
+
+def _failed(session: Session, ports: GitPorts, title: str, error: GitError) -> GitStatus | None:
+    ports.dialogs.showerror(title, str(error))
+    return inspect_session(session, ports.git, ports.file_job)
+
+
+def init_repo(session: Session, ports: GitPorts) -> GitStatus | None:
+    try:
+        state = _inspect(session, ports)
+        if state.kind == GitRepoKind.REPO:
+            ports.dialogs.showinfo('Git init', 'This folder is already in a Git repository.')
+            return state
+        state = ports.file_job(partial(ports.git.init, session.root_path))
+        if state.kind != GitRepoKind.REPO:
+            raise GitError(state.error or 'Could not initialize the repository.')
+        ports.status.set('Initialized Git repository.')
+        return state
+    except GitError as exc:
+        return _failed(session, ports, 'Git init', exc)
+
+
+def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
+    try:
+        message = message.strip()
+        if not message:
+            raise GitError('Enter a commit message.')
+        state = _inspect(session, ports)
+        root = _repository(state)
+        if session.has_unsaved_changes():
+            if not ports.dialogs.askyesno_warning(
+                'Unsaved changes',
+                'Save your edits to the profile folder before committing?',
+                buttons=Buttons('Save and commit', 'Cancel'),
+            ):
+                ports.status.set('Commit cancelled')
+                return state
+            ports.save_copy()
+            if session.has_unsaved_changes():
+                return _inspect(session, ports)
+        ports.file_job(partial(ports.git.ensure_gitignore, root))
+        state = _inspect(session, ports)
+        root = _repository(state)
+        paths = git_rules.stageable_paths(state.changed_files)
+        if not paths:
+            ports.dialogs.showinfo('Git commit', 'Nothing to commit: working tree is clean.')
+            return state
+        scripts = ports.file_job(partial(ports.git.read_scripts, root, paths))
+        hits = git_rules.scan_script_strings(scripts)
+        if hits and not ports.dialogs.askyesno_warning(
+            'Possible typed passwords in scripts',
+            git_rules.format_password_warning(hits),
+            buttons=Buttons('Commit anyway', 'Cancel', danger=True),
+        ):
+            ports.status.set('Commit cancelled')
+            return state
+        summary = ports.file_job(partial(ports.git.commit, root, message, paths))
+        ports.status.set('Committed: ' + summary)
+        return _inspect(session, ports)
+    except GitError as exc:
+        return _failed(session, ports, 'Git commit', exc)
+
+
+def _confirm_incoming(session: Session, ports: GitPorts, root: str) -> bool:
+    changes = ports.file_job(partial(ports.git.incoming_changes, root))
+    prefix = ports.file_job(partial(ports.git.scope_prefix, root, session.root_path))
+    protected = session.skipped_on_load.report.protected_paths
+    hits = git_rules.incoming_protected_hits(changes, protected, prefix)
+    if hits and not ports.dialogs.askyesno_warning(
+        'Protected files in pull',
+        'Pull will change files skipped when loading this folder.\n\n' + '\n'.join(hits),
+        buttons=Buttons('Pull anyway', 'Cancel', danger=True),
+    ):
+        return False
+    names = [str(profile.name) for profile in session.profiles]
+    deletes = git_rules.incoming_profile_deletes(changes, names, prefix)
+    if not deletes:
+        return True
+    count = len(deletes)
+    return ports.dialogs.askyesno_warning(
+        'Delete profiles?',
+        'Pull will remove these profiles from the folder.\n\n' + '\n'.join(deletes),
+        buttons=Buttons(f'Pull and delete {count} profile{"s" if count > 1 else ""}', 'Cancel', danger=True),
+    )
+
+
+def pull(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
+    return _pull(session, ports, syncing=False)
+
+
+def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus) -> bool:
+    if session.has_unsaved_changes() and not ports.dialogs.askyesno_warning(
+        'Unsaved changes',
+        'If a pull updates this folder, reloading it discards your unsaved edits.',
+        buttons=Buttons('Pull without saving', 'Cancel', danger=True),
+    ):
+        ports.status.set('Pull cancelled')
+        return False
+    if git_rules.stageable_paths(state.changed_files):
+        ports.dialogs.showerror(
+            'Git pull', 'There are uncommitted changes in the repository. Commit or discard them before pulling.'
+        )
+        return False
+    return True
+
+
+def _apply_fetched_pull(
+    session: Session, ports: GitPorts, state: GitStatus, root: str
+) -> tuple[bool, GitStatus | None]:
+    if state.ahead:
+        ports.dialogs.showerror('Git pull', 'The branches have diverged. Reconcile them in Git before pulling.')
+        return False, state
+    if not _confirm_incoming(session, ports, root):
+        ports.status.set('Pull cancelled')
+        return False, state
+    ports.file_job(partial(ports.git.merge_ff_only, root))
+    if not ports.reload_tree():
+        raise GitError('Git updated the folder but could not reload it. Reopen the folder before saving.')
+    ports.status.set(f'Pulled from {state.upstream}')
+    return True, _inspect(session, ports)
+
+
+def _pull(session: Session, ports: GitPorts, *, syncing: bool) -> tuple[bool, GitStatus | None]:
+    try:
+        state = _inspect(session, ports)
+        root = _repository(state, remote=True)
+        if not _may_start_pull(session, ports, state):
+            return False, state
+        ports.file_job(partial(ports.git.fetch, root))
+        state = _inspect(session, ports)
+        root = _repository(state, remote=True)
+        if not state.behind:
+            ports.status.set('Already in sync.' if syncing and not state.ahead else 'Already up to date.')
+            return True, state
+        return _apply_fetched_pull(session, ports, state, root)
+    except GitError as exc:
+        return False, _failed(session, ports, 'Git pull', exc)
+
+
+def push(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
+    try:
+        state = _inspect(session, ports)
+        root = _repository(state, remote=True)
+        if state.behind:
+            ports.dialogs.showerror('Git push', 'The remote has newer commits. Pull before pushing.')
+            return False, state
+        if not state.ahead:
+            ports.dialogs.showinfo('Git push', 'Everything is already pushed.')
+            return True, state
+        ports.file_job(partial(ports.git.push, root))
+        ports.status.set(f'Pushed to {state.upstream}')
+        return True, _inspect(session, ports)
+    except GitError as exc:
+        return False, _failed(session, ports, 'Git push', exc)
+
+
+def sync(session: Session, ports: GitPorts) -> GitStatus | None:
+    ok, state = _pull(session, ports, syncing=True)
+    if ok and state and state.ahead:
+        return push(session, ports)[1]
+    return state

@@ -1,0 +1,86 @@
+from dpconfig.domain import git_rules as rules
+from dpconfig.domain.git_rules import StringHit
+
+
+def test_password_warning_only_identifies_commands_and_locations() -> None:
+    key = 'profile_Work/KEY1-release.TXT'
+    hits = rules.scan_script_strings(
+        {
+            key: (
+                'REM STRING private\n// STRING private\nREM_BLOCK\nSTRING private\nEND_REM\n'
+                'STRING  \n  STRING private\nstringln private\nSTRING_DELAY 20 private\nSTRINGLN_DELAY 20 private\n'
+                'STRING_BLOCK\nprivate\nEND_STRING\nSTRINGLN_BLOCK\nprivate\nEND_STRINGLN\n'
+                'STRING_BLOCK\n  \nEND_STRING\nSTRINGLN_BLOCK\nEND_STRINGLN\n'
+            ),
+            'user_header.txt': 'STRING private',
+            'notes.txt': 'STRING private',
+        }
+    )
+    assert hits == (
+        StringHit(key, 7, 'STRING'),
+        StringHit(key, 8, 'STRINGLN'),
+        StringHit(key, 9, 'STRING_DELAY'),
+        StringHit(key, 10, 'STRINGLN_DELAY'),
+        StringHit(key, 11, 'STRING_BLOCK'),
+        StringHit(key, 14, 'STRINGLN_BLOCK'),
+        StringHit('user_header.txt', 1, 'STRING'),
+    )
+    warning = rules.format_password_warning(hits)
+    assert 'private' not in warning
+    assert 'passwords' in warning and f'{key}:14' in warning and 'user_header.txt:1' in warning
+    assert '5 more' in rules.format_password_warning(hits, limit=2)
+
+
+def test_ignores_are_additive_and_stable() -> None:
+    assert rules.merge_gitignore(None) == '*.dsb\nstate_dpp.sps\n'
+    merged = rules.merge_gitignore('# custom\r\n*.dsb\r\nother')
+    assert merged == '# custom\n*.dsb\nother\nstate_dpp.sps\n'
+    assert rules.merge_gitignore(merged) == merged
+    assert rules.stageable_paths(['a\\z', 'b', 'a/z', 'a/test.DSB', 'STATE_DPP.sPs', 'b/key.dsb.txt']) == (
+        'a/z',
+        'b',
+        'b/key.dsb.txt',
+    )
+
+
+def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
+    status = rules.parse_porcelain_v2(
+        '# branch.head dev\n# branch.upstream origin/dev\n# branch.ab +2 -3\n'
+        '1 .M N... 100644 100644 100644 aaa aaa path with spaces\n'
+        '2 R. N... 100644 100644 100644 aaa aaa R100 new file\told file\n'
+        'u UU N... 100644 100644 100644 100644 a b c conflict here\n'
+        '? profile A/key1.txt\n? a.dsb\n? state_dpp.sps\n'
+    )
+    assert status == rules.ParsedPorcelain(
+        'dev',
+        False,
+        False,
+        'origin/dev',
+        2,
+        3,
+        ('conflict here', 'new file', 'path with spaces', 'profile A/key1.txt'),
+        True,
+    )
+    assert rules.parse_porcelain_v2('# branch.oid (initial)\0# branch.head main\0').unborn
+    assert rules.parse_porcelain_v2('# branch.head (detached)\n').detached
+
+
+def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
+    changes = rules.parse_name_status(
+        'R100\tpads/A/profile_Old Name/config.txt\tpads/A/profile_New/config.txt\n'
+        'D\tpads/B/profile_Keep/config.txt\nM\tpads/A/profile_X/key1.txt\nA\tpads/A/header.txt\n'
+    )
+    assert changes[:2] == (('D', 'pads/A/profile_Old Name/config.txt'), ('A', 'pads/A/profile_New/config.txt'))
+    assert rules.incoming_profile_deletes(changes, ['Old Name', 'Keep'], 'pads/A/') == ('Old Name',)
+    assert rules.incoming_profile_deletes([('D', 'profile_work/config.txt')], ['Work.'], '') == ('Work.',)
+    assert (
+        rules.incoming_profile_deletes(
+            [('D', 'profile_work/config.txt'), ('A', 'profile_Work/config.txt')], ['work'], ''
+        )
+        == ()
+    )
+    assert rules.incoming_protected_hits(changes, {'profile_X', 'header.txt'}, 'pads/A/') == (
+        'header.txt',
+        'profile_X/key1.txt',
+    )
+    assert rules.parse_name_status('R100\0old\0new\0M\0tab\tname\0') == (('D', 'old'), ('A', 'new'), ('M', 'tab\tname'))

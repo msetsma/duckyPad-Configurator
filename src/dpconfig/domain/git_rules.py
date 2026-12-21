@@ -1,0 +1,216 @@
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+
+from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.profile_names import folder_key
+from dpconfig.domain.sync_plan import is_protected
+
+
+__all__ = [
+    'GitRepoKind',
+    'GitStatus',
+    'ParsedPorcelain',
+    'StringHit',
+    'format_password_warning',
+    'incoming_profile_deletes',
+    'incoming_protected_hits',
+    'is_ignored_build_output',
+    'is_script_path',
+    'merge_gitignore',
+    'parse_name_status',
+    'parse_porcelain_v2',
+    'scan_script_strings',
+    'stageable_paths',
+]
+
+
+class GitRepoKind(StrEnum):
+    UNAVAILABLE = 'unavailable'
+    NOT_REPO = 'not_repo'
+    REPO = 'repo'
+    ERROR = 'error'
+
+
+@dataclass(frozen=True)
+class GitStatus:
+    kind: GitRepoKind
+    repo_root: str | None = None
+    branch: str | None = None
+    detached: bool = False
+    unborn: bool = False
+    upstream: str | None = None
+    ahead: int = 0
+    behind: int = 0
+    changed_files: tuple[str, ...] = ()
+    has_conflicts: bool = False
+    last_commit: str | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class StringHit:
+    path: str
+    line_number: int
+    command: str
+
+
+@dataclass(frozen=True)
+class ParsedPorcelain:
+    branch: str | None
+    detached: bool
+    unborn: bool
+    upstream: str | None
+    ahead: int
+    behind: int
+    changed_files: tuple[str, ...]
+    has_conflicts: bool
+
+
+def is_ignored_build_output(rel_path: str) -> bool:
+    name = rel_path.replace('\\', '/').rsplit('/', 1)[-1].lower()
+    return name.endswith('.dsb') or name == 'state_dpp.sps'
+
+
+def is_script_path(rel_path: str) -> bool:
+    name = rel_path.replace('\\', '/').rsplit('/', 1)[-1].lower()
+    return name == 'user_header.txt' or (name.startswith('key') and name.endswith('.txt'))
+
+
+def stageable_paths(paths: Sequence[str]) -> tuple[str, ...]:
+    return tuple(sorted({path.replace('\\', '/') for path in paths if not is_ignored_build_output(path)}))
+
+
+def merge_gitignore(existing: str | None) -> str:
+    text = (existing or '').replace('\r\n', '\n').replace('\r', '\n')
+    lines = text.split('\n')
+    if text and not text.endswith('\n'):
+        text += '\n'
+    return text + ''.join(rule + '\n' for rule in ('*.dsb', 'state_dpp.sps') if rule not in lines)
+
+
+def _consume_block(lines: Iterator[tuple[int, str]], end_marker: str) -> bool:
+    has_content = False
+    for _, body in lines:
+        if body.strip().upper() == end_marker:
+            break
+        has_content |= bool(body.strip())
+    return has_content
+
+
+def _script_hits(path: str, text: str) -> Iterator[StringHit]:
+    lines = enumerate(text.removeprefix('\ufeff').splitlines(), 1)
+    for number, line in lines:
+        words = line.split(maxsplit=1)
+        if not words:
+            continue
+        command = words[0].upper()
+        if command == 'REM_BLOCK':
+            _consume_block(lines, 'END_REM')
+        elif command in {'STRING_BLOCK', 'STRINGLN_BLOCK'}:
+            end = 'END_' + command.removesuffix('_BLOCK')
+            if _consume_block(lines, end):
+                yield StringHit(path, number, command)
+        elif command in {'STRING', 'STRINGLN', 'STRING_DELAY', 'STRINGLN_DELAY'} and len(words) == 2:
+            yield StringHit(path, number, command)
+
+
+def scan_script_strings(files: Mapping[str, str]) -> tuple[StringHit, ...]:
+    return tuple(hit for path, text in files.items() if is_script_path(path) for hit in _script_hits(path, text))
+
+
+def format_password_warning(hits: Sequence[StringHit], limit: int = 12) -> str:
+    lines = [
+        (
+            'These scripts type text. Check for passwords before committing. '
+            'Anyone with access to the repository can read them in Git history.'
+        ),
+        '',
+    ]
+    lines.extend(f'{hit.path}:{hit.line_number}  {hit.command}' for hit in hits[:limit])
+    if len(hits) > limit:
+        lines.append(f'And {len(hits) - limit} more.')
+    return '\n'.join(lines)
+
+
+def parse_porcelain_v2(output: str) -> ParsedPorcelain:
+    """Accept the NUL-delimited form used on disk and the line-oriented form."""
+    nul = '\0' in output
+    records = iter(output.split('\0') if nul else output.splitlines())
+    headers: dict[str, str] = {}
+    paths: list[str] = []
+    conflicts = False
+    for line in records:
+        tag, _, body = line.partition(' ')
+        if tag == '#':
+            name, _, value = body.partition(' ')
+            headers[name] = value
+        elif tag == '?':
+            paths.append(body)
+        elif tag == '1':
+            paths.append(line.split(' ', 8)[-1])
+        elif tag == '2':
+            dest = line.split(' ', 9)[-1]
+            paths.append(dest if nul else dest.partition('\t')[0])
+            if nul:
+                next(records, None)  # source path, already staged
+        elif tag == 'u':
+            conflicts = True
+            paths.append(line.split(' ', 10)[-1])
+    head = headers.get('branch.head')
+    detached = head == '(detached)'
+    ahead, behind = headers.get('branch.ab', '+0 -0').split()
+    return ParsedPorcelain(
+        None if detached else head,
+        detached,
+        headers.get('branch.oid') == '(initial)',
+        headers.get('branch.upstream'),
+        int(ahead),
+        -int(behind),
+        stageable_paths(paths),
+        conflicts,
+    )
+
+
+def parse_name_status(output: str) -> tuple[tuple[str, str], ...]:
+    changes: list[tuple[str, str]] = []
+    if '\0' in output:
+        fields = iter(output.rstrip('\0').split('\0'))
+    else:
+        fields = (field for line in output.splitlines() if line for field in line.split('\t'))
+    for code in fields:
+        path = next(fields, None)
+        if not code or not path:
+            raise GitError('Cannot read the incoming Git changes.')
+        if code.startswith(('R', 'C')):
+            destination = next(fields, None)
+            if not destination:
+                raise GitError('Cannot read the incoming Git rename.')
+            if code.startswith('R'):
+                changes.append(('D', path))
+            changes.append(('A', destination))
+        else:
+            changes.append((code[0], path))
+    return tuple(changes)
+
+
+def incoming_profile_deletes(
+    changes: Sequence[tuple[str, str]], existing_profiles: Collection[str], scope_prefix: str
+) -> tuple[str, ...]:
+    deleted: set[str] = set()
+    added: set[str] = set()
+    for code, path in changes:
+        if code not in {'D', 'A'} or not path.startswith(scope_prefix):
+            continue
+        folder, _, filename = path.removeprefix(scope_prefix).partition('/')
+        if filename.lower() == 'config.txt':
+            (deleted if code == 'D' else added).add(folder_key(folder))
+    removed = deleted - added
+    return tuple(sorted({name for name in existing_profiles if folder_key(f'profile_{name}') in removed}))
+
+
+def incoming_protected_hits(
+    changes: Sequence[tuple[str, str]], protected: Collection[str], scope_prefix: str
+) -> tuple[str, ...]:
+    relative = {path.removeprefix(scope_prefix) for _, path in changes if path.startswith(scope_prefix)}
+    return tuple(sorted(path for path in relative if is_protected(path, protected)))
