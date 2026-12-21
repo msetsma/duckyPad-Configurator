@@ -4,7 +4,11 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $Project = Split-Path -Parent $PSScriptRoot
 $bd = (mise which bd).Trim()
-$bash = Join-Path (Split-Path (Split-Path (Get-Command git.exe).Source)) 'bin/bash.exe'
+# git.exe is in Git\cmd from PowerShell but in Git\mingw64\bin from Git Bash.
+$gitRoot = Split-Path (Get-Command git.exe).Source
+while ($gitRoot -and !(Test-Path -LiteralPath "$gitRoot/bin/bash.exe")) { $gitRoot = Split-Path $gitRoot }
+if (!$gitRoot) { throw 'Git for Windows bash.exe not found' }
+$bash = Join-Path $gitRoot 'bin/bash.exe'
 $hook = (Get-Content -Raw -LiteralPath "$Project/.claude/settings.json" | ConvertFrom-Json).hooks.SessionStart[0].hooks[0].command
 if ($hook -cne 'if command -v bd >/dev/null 2>&1; then bd prime --hook-json --no-memories; fi') {
     throw 'Review the changed startup hook before running it.'
