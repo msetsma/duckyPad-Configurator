@@ -28,7 +28,11 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     warning = rules.format_password_warning(hits)
     assert 'private' not in warning
     assert 'passwords' in warning and f'{key}:14' in warning and 'user_header.txt:1' in warning
-    assert '5 more' in rules.format_password_warning(hits, limit=2)
+    assert rules.scan_script_blobs({'profile_Work/key1.txt': b'STRING secret\n\xff\xfe'}) == rules.ScriptScan(
+        (StringHit('profile_Work/key1.txt', 1, 'STRING'),), ('profile_Work/key1.txt',)
+    )
+    bad_warning = rules.format_password_warning((), unreadable=('profile_Work/key1.txt',))
+    assert 'unreadable UTF-8' in bad_warning and 'profile_Work/key1.txt' in bad_warning
 
 
 def test_ignores_are_additive_and_stable() -> None:
@@ -47,6 +51,7 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
     status = rules.parse_porcelain_v2(
         '# branch.head dev\n# branch.upstream origin/dev\n# branch.ab +2 -3\n'
         '1 .M N... 100644 100644 100644 aaa aaa path with spaces\n'
+        '1 .M N... 100644 100644 100644 aaa aaa tracked.dsb\n'
         '2 R. N... 100644 100644 100644 aaa aaa R100 new file\told file\n'
         'u UU N... 100644 100644 100644 100644 a b c conflict here\n'
         '? profile A/key1.txt\n? a.dsb\n? state_dpp.sps\n'
@@ -58,7 +63,7 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
         'origin/dev',
         2,
         3,
-        ('conflict here', 'new file', 'path with spaces', 'profile A/key1.txt'),
+        ('conflict here', 'new file', 'path with spaces', 'profile A/key1.txt', 'tracked.dsb'),
         True,
     )
     assert rules.parse_porcelain_v2('# branch.oid (initial)\0# branch.head main\0').unborn
@@ -71,11 +76,14 @@ def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
         'D\tpads/B/profile_Keep/config.txt\nM\tpads/A/profile_X/key1.txt\nA\tpads/A/header.txt\n'
     )
     assert changes[:2] == (('D', 'pads/A/profile_Old Name/config.txt'), ('A', 'pads/A/profile_New/config.txt'))
-    assert rules.incoming_profile_deletes(changes, ['Old Name', 'Keep'], 'pads/A/') == ('Old Name',)
-    assert rules.incoming_profile_deletes([('D', 'profile_work/config.txt')], ['Work.'], '') == ('Work.',)
+    assert rules.incoming_profile_deletes(changes, ['profile_Old Name', 'profile_Keep'], 'pads/A/') == ('Old Name',)
+    assert rules.incoming_profile_deletes([('D', 'profile_work/config.txt')], ['profile_Work.'], '') == ('Work.',)
+    assert rules.incoming_profile_deletes([('D', 'profile2_Example2/config.txt')], ['profile2_Example2'], '') == (
+        'Example2',
+    )
     assert (
         rules.incoming_profile_deletes(
-            [('D', 'profile_work/config.txt'), ('A', 'profile_Work/config.txt')], ['work'], ''
+            [('D', 'profile_work/config.txt'), ('A', 'profile_Work/config.txt')], ['profile_work'], ''
         )
         == ()
     )

@@ -11,6 +11,7 @@ __all__ = [
     'GitRepoKind',
     'GitStatus',
     'ParsedPorcelain',
+    'ScriptScan',
     'StringHit',
     'format_password_warning',
     'incoming_profile_deletes',
@@ -20,6 +21,8 @@ __all__ = [
     'merge_gitignore',
     'parse_name_status',
     'parse_porcelain_v2',
+    'profile_folder_name',
+    'scan_script_blobs',
     'scan_script_strings',
     'stageable_paths',
 ]
@@ -53,6 +56,16 @@ class StringHit:
     path: str
     line_number: int
     command: str
+
+
+@dataclass(frozen=True)
+class ScriptScan:
+    hits: tuple[StringHit, ...]
+    unreadable: tuple[str, ...]
+
+    @property
+    def needs_warning(self) -> bool:
+        return bool(self.hits or self.unreadable)
 
 
 @dataclass(frozen=True)
@@ -119,22 +132,40 @@ def scan_script_strings(files: Mapping[str, str]) -> tuple[StringHit, ...]:
     return tuple(hit for path, text in files.items() if is_script_path(path) for hit in _script_hits(path, text))
 
 
-def format_password_warning(hits: Sequence[StringHit], limit: int = 12) -> str:
+def scan_script_blobs(files: Mapping[str, bytes]) -> ScriptScan:
+    hits: list[StringHit] = []
+    unreadable: list[str] = []
+    for path, raw in sorted(files.items()):
+        if not is_script_path(path):
+            continue
+        try:
+            text = raw.decode('utf-8')
+        except UnicodeDecodeError:
+            unreadable.append(path)
+            text = raw.decode('utf-8', errors='replace')
+        hits.extend(_script_hits(path, text))
+    return ScriptScan(tuple(hits), tuple(unreadable))
+
+
+def format_password_warning(hits: Sequence[StringHit], limit: int = 12, unreadable: Sequence[str] = ()) -> str:
     lines = [
         (
-            'These scripts type text. Check for passwords before committing. '
+            'These scripts type text or could not be decoded cleanly. Check for passwords before committing. '
             'Anyone with access to the repository can read them in Git history.'
         ),
         '',
     ]
-    lines.extend(f'{hit.path}:{hit.line_number}  {hit.command}' for hit in hits[:limit])
-    if len(hits) > limit:
-        lines.append(f'And {len(hits) - limit} more.')
+    items = [
+        *(f'{hit.path}:{hit.line_number}  {hit.command}' for hit in hits),
+        *(f'{p}  (unreadable UTF-8)' for p in unreadable),
+    ]
+    lines.extend(items[:limit])
+    if len(items) > limit:
+        lines.append(f'And {len(items) - limit} more.')
     return '\n'.join(lines)
 
 
-def parse_porcelain_v2(output: str) -> ParsedPorcelain:
-    """Accept the NUL-delimited form used on disk and the line-oriented form."""
+def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool]:
     nul = '\0' in output
     records = iter(output.split('\0') if nul else output.splitlines())
     headers: dict[str, str] = {}
@@ -146,7 +177,8 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
             name, _, value = body.partition(' ')
             headers[name] = value
         elif tag == '?':
-            paths.append(body)
+            if not is_ignored_build_output(body):
+                paths.append(body)
         elif tag == '1':
             paths.append(line.split(' ', 8)[-1])
         elif tag == '2':
@@ -157,9 +189,16 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
         elif tag == 'u':
             conflicts = True
             paths.append(line.split(' ', 10)[-1])
+    return headers, paths, conflicts
+
+
+def parse_porcelain_v2(output: str) -> ParsedPorcelain:
+    """Accept the NUL-delimited form used on disk and the line-oriented form."""
+    headers, paths, conflicts = _porcelain_paths(output)
     head = headers.get('branch.head')
     detached = head == '(detached)'
     ahead, behind = headers.get('branch.ab', '+0 -0').split()
+    normalized = tuple(sorted({path.replace('\\', '/') for path in paths}))
     return ParsedPorcelain(
         None if detached else head,
         detached,
@@ -167,7 +206,7 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
         headers.get('branch.upstream'),
         int(ahead),
         -int(behind),
-        stageable_paths(paths),
+        normalized,
         conflicts,
     )
 
@@ -194,8 +233,20 @@ def parse_name_status(output: str) -> tuple[tuple[str, str], ...]:
     return tuple(changes)
 
 
+def profile_folder_name(folder: str) -> str | None:
+    if not folder.lower().startswith('profile') or '_' not in folder:
+        return None
+    prefix, _, rest = folder.partition('_')
+    if not rest:
+        return None
+    digits = prefix[len('profile') :]
+    if digits and not (digits.isascii() and digits.isdigit()):
+        return None
+    return rest
+
+
 def incoming_profile_deletes(
-    changes: Sequence[tuple[str, str]], existing_profiles: Collection[str], scope_prefix: str
+    changes: Sequence[tuple[str, str]], disk_profile_folders: Collection[str], scope_prefix: str
 ) -> tuple[str, ...]:
     deleted: set[str] = set()
     added: set[str] = set()
@@ -206,7 +257,12 @@ def incoming_profile_deletes(
         if filename.lower() == 'config.txt':
             (deleted if code == 'D' else added).add(folder_key(folder))
     removed = deleted - added
-    return tuple(sorted({name for name in existing_profiles if folder_key(f'profile_{name}') in removed}))
+    matched = [
+        name
+        for folder in disk_profile_folders
+        if folder_key(folder) in removed and (name := profile_folder_name(folder)) is not None
+    ]
+    return tuple(sorted(set(matched)))
 
 
 def incoming_protected_hits(

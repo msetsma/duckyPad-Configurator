@@ -54,6 +54,7 @@ class Session:
         'saved',
         'settings',
         'skipped_on_load',
+        'source_is_pro',
     )
 
     def __init__(
@@ -75,6 +76,7 @@ class Session:
         self.pad_copy: PadCopy | None = None
         self.pad: Mapping[str, Any] | None = None
         self.pad_changed = False
+        self.source_is_pro: bool | None = None
 
     def mark_saved(self) -> None:
         """The model now equals what was loaded or saved."""

@@ -1,7 +1,7 @@
 import os
 import shutil
 import subprocess
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -63,7 +63,14 @@ def peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
         client.close()
 
 
-def _command(peer: Peer, name: str, answers: Sequence[bool] = (), **fields: object) -> dict[str, Any]:
+def _command(
+    peer: Peer,
+    name: str,
+    answers: Sequence[bool | None] = (),
+    *,
+    on_question: Callable[[dict[str, Any]], None] | None = None,
+    **fields: object,
+) -> dict[str, Any]:
     peer.send({'type': 'cmd', 'id': 1, 'command': {'name': name, **fields}})
     remaining = list(answers)
     questions = []
@@ -73,6 +80,8 @@ def _command(peer: Peer, name: str, answers: Sequence[bool] = (), **fields: obje
         if message['type'] == 'question':
             assert remaining, message
             questions.append(message)
+            if on_question is not None:
+                on_question(message)
             peer.answer(message['id'], remaining.pop(0))
         if message['type'] == 'state':
             state = message
@@ -163,7 +172,7 @@ def test_push_pull_sync_and_protected_deletions(peer: Peer, tmp_path: Path) -> N
     assert _command(peer, 'git_commit', message='adjust delay')['git']['ahead'] == 1
     assert _command(peer, 'git_sync')['git']['ahead'] == 0
     git.fetch(str(other))
-    git.merge_ff_only(str(other))
+    git.merge_ff_only(str(other), git.resolve_ref(str(other), '@{u}'))
     desk = other / 'pads' / 'desk'
     assert text_io.read_text(desk / 'profile_Keep/key1.txt') == 'DELAY 30\n'
     _git(other, 'rm', '-r', 'pads/desk/profile_Remove')
@@ -183,3 +192,230 @@ def test_push_pull_sync_and_protected_deletions(peer: Peer, tmp_path: Path) -> N
     assert pulled['git']['behind'] == 0
     assert text_io.read_text(keep / 'key3.txt') == 'REM edited\n'
     assert 'profile_Keep/key3.txt' in peer.core.app.session.skipped_on_load.report.protected_paths
+
+
+def _clone_pair(tmp_path: Path) -> tuple[Path, Path, Path]:
+    remote = tmp_path / 'remote.git'
+    _git(tmp_path, 'init', '--bare', '--initial-branch=main', str(remote))
+    local = tmp_path / 'local'
+    other = tmp_path / 'other'
+    _git(tmp_path, 'clone', str(remote), str(local))
+    return remote, local, other
+
+
+def test_pull_refuses_to_overwrite_ignored_local_script(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    (desk / 'key1.txt').unlink()
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(local / '.gitignore', '*.dsb\nstate_dpp.sps\nprofile_Desk/key1.txt\n')
+    _git(local, 'add', '.gitignore', 'profile_info.txt', 'profile_Desk/config.txt')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(desk / 'key1.txt', 'REM local ignored secret\n')
+    text_io.write_text(other / 'profile_Desk/key1.txt', 'REM upstream replacement\n')
+    _git(other, 'add', '-f', 'profile_Desk/key1.txt')
+    _git(other, 'commit', '-m', 'add key1 upstream')
+    _git(other, 'push', 'origin', 'main')
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    blocked = _command(peer, 'git_sync', [None])
+    assert blocked['questions'][0]['kind'] == 'showerror'
+    assert 'profile_Desk/key1.txt' in blocked['questions'][0]['message']
+    assert text_io.read_text(desk / 'key1.txt') == 'REM local ignored secret\n'
+
+
+def test_commit_warns_on_undecodable_script_and_commits_scanned_blob(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'repo'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    (desk / 'key1.txt').write_bytes(b'STRING topsecret\n\xff\xfe')
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    _command(peer, 'git_init')
+    cancelled = _command(peer, 'git_commit', [False], message='bad bytes')
+    assert cancelled['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'topsecret' not in cancelled['questions'][0]['message']
+    assert 'profile_Desk/key1.txt:1' in cancelled['questions'][0]['message']
+    assert 'unreadable UTF-8' in cancelled['questions'][0]['message']
+    assert cancelled['git']['unborn']
+
+    (desk / 'key1.txt').write_bytes(b'\x80\x81\x82')
+    binary_warn = _command(peer, 'git_commit', [False], message='binary only')
+    assert binary_warn['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'unreadable UTF-8' in binary_warn['questions'][0]['message']
+
+    text_io.write_text(desk / 'key1.txt', 'STRING approved\n')
+
+    def tamper(_question: dict[str, Any]) -> None:
+        text_io.write_text(desk / 'key1.txt', 'STRING tampered_after_scan\n')
+
+    committed = _command(peer, 'git_commit', [True], on_question=tamper, message='checked blob')
+    assert committed['git']['last_commit'].endswith(' checked blob')
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'STRING approved'
+
+
+def test_pull_confirms_legacy_numbered_and_unsaved_renamed_deletes(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    legacy = local / 'profile2_Example2'
+    legacy.mkdir(parents=True)
+    text_io.write_text(legacy / 'config.txt', 'z1 Test\n')
+    text_io.write_text(legacy / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'add', 'profile2_Example2')
+    _git(local, 'commit', '-m', 'legacy profile')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    _git(other, 'rm', '-r', 'profile2_Example2')
+    _git(other, 'commit', '-m', 'drop legacy')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    _command(peer, 'rename_profile', new_name='RenamedInMemory')
+    refused = _command(peer, 'git_pull', [True, False])
+    assert [q['title'] for q in refused['questions']] == ['Unsaved changes', 'Delete profiles?']
+    assert 'Example2' in refused['questions'][1]['message']
+    assert (legacy / 'config.txt').is_file()
+
+
+def test_pull_pins_previewed_commit_sha_against_concurrent_fetch(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    _profile(local, 'Keep')
+    _profile(local, 'Remove')
+    text_io.write_text(local / 'profile_info.txt', '1 Keep\n2 Remove\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+
+    _git(other, 'rm', '-r', 'profile_Remove')
+    text_io.write_text(other / 'profile_info.txt', '1 Keep\n')
+    _git(other, 'add', 'profile_info.txt')
+    _git(other, 'commit', '-m', 'delete remove')
+    first_sha = _git(other, 'rev-parse', 'HEAD')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+
+    def advance_upstream(_question: dict[str, Any]) -> None:
+        _git(other, 'rm', '-r', 'profile_Keep')
+        text_io.write_text(other / 'profile_info.txt', '')
+        _git(other, 'add', 'profile_info.txt')
+        _git(other, 'commit', '-m', 'delete keep too')
+        _git(other, 'push', 'origin', 'main')
+        _git(local, 'fetch', 'origin')
+
+    pulled = _command(peer, 'git_pull', [True], on_question=advance_upstream)
+    assert pulled['questions'][0]['title'] == 'Delete profiles?'
+    assert _git(local, 'rev-parse', 'HEAD') == first_sha
+    assert (local / 'profile_Keep/config.txt').is_file()
+    assert pulled['git']['behind'] == 1
+
+
+def test_pull_preserves_2020_source_layout_opened_for_pro(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = local / 'profile_Desk'
+    desk.mkdir(parents=True)
+    text_io.write_text(desk / 'config.txt', 'z4 KeyFour\n')
+    text_io.write_text(desk / 'key4.txt', 'DELAY 10\n')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'dp20 tree')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(other / 'notes.txt', 'readme\n')
+    _git(other, 'add', 'notes.txt')
+    _git(other, 'commit', '-m', 'notes only')
+    _git(other, 'push', 'origin', 'main')
+
+    opened = _command(peer, 'open_folder', [False, True], path=str(local))
+    assert opened['device_model'] == 'pro'
+    assert [key['slot'] for key in opened['profile']['keys']] == [4]
+    pulled = _command(peer, 'git_pull')
+    assert pulled['device_model'] == 'pro'
+    assert [key['slot'] for key in pulled['profile']['keys']] == [4]
+
+
+def test_failed_reload_after_pull_disables_save_and_editing(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(other / 'profile_Desk/key1.txt', 'DELAY 99\n')
+    (other / 'profile_info.txt').unlink()
+    (other / 'profile_info.txt').mkdir()
+    text_io.write_text(other / 'profile_info.txt/block', 'x\n')
+    _git(other, 'add', 'profile_Desk/key1.txt', 'profile_info.txt')
+    _git(other, 'commit', '-m', 'corrupt profile_info')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    failed = _command(peer, 'git_pull', [None, None])
+    assert failed['editable'] is False
+    assert failed['target_unknown'] is True
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 99\n'
+    refused_save = _command(peer, 'save', [None])
+    assert refused_save['questions'][0]['kind'] == 'showerror'
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 99\n'
+
+
+def test_push_targets_upstream_remote_ignoring_push_default(peer: Peer, tmp_path: Path) -> None:
+    remote, local, _ = _clone_pair(tmp_path)
+    mirror = tmp_path / 'mirror.git'
+    _git(tmp_path, 'init', '--bare', '--initial-branch=main', str(mirror))
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(local, 'remote', 'add', 'mirror', str(mirror))
+    _git(local, 'push', 'mirror', 'main')
+    _git(local, 'config', 'remote.pushDefault', 'mirror')
+    mirror_before = _git(mirror, 'rev-parse', 'refs/heads/main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    text_io.write_text(desk / 'key1.txt', 'DELAY 42\n')
+    _command(peer, 'git_commit', message='for origin')
+    pushed = _command(peer, 'git_push')
+    head_sha = _git(local, 'rev-parse', 'HEAD')
+    assert pushed['git']['ahead'] == 0
+    assert _git(remote, 'rev-parse', 'refs/heads/main') == head_sha
+    assert _git(mirror, 'rev-parse', 'refs/heads/main') == mirror_before
+
+
+def test_tracked_build_outputs_are_reported_and_untracked_without_undoing_rm_cached(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'tracked'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    (desk / 'key1.dsb').write_bytes(b'old-bytecode')
+    _git(folder, 'init')
+    _git(
+        folder,
+        'add',
+        '-f',
+        'profile_info.txt',
+        'profile_Desk/config.txt',
+        'profile_Desk/key1.txt',
+        'profile_Desk/key1.dsb',
+    )
+    _git(folder, 'commit', '-m', 'tracked dsb')
+
+    (desk / 'key1.dsb').write_bytes(b'new-bytecode')
+    opened = _command(peer, 'open_folder', [True, True], path=str(folder))
+    assert opened['git']['dirty_count'] == 1
+    cleaned = _command(peer, 'git_commit', message='untrack dsb')
+    assert cleaned['git']['dirty_count'] == 0
+    assert 'profile_Desk/key1.dsb' not in _git(folder, 'ls-files').splitlines()
+    assert (desk / 'key1.dsb').read_bytes() == b'new-bytecode'
+
+    (desk / 'state_dpp.sps').write_bytes(b'state1')
+    _git(folder, 'add', '-f', 'profile_Desk/state_dpp.sps')
+    _git(folder, 'commit', '-m', 'track state')
+    _git(folder, 'rm', '--cached', 'profile_Desk/state_dpp.sps')
+    refreshed = _command(peer, 'git_refresh')
+    assert refreshed['git']['dirty_count'] == 1
+    removed = _command(peer, 'git_commit', message='keep staged removal')
+    assert removed['git']['dirty_count'] == 0
+    assert 'profile_Desk/state_dpp.sps' not in _git(folder, 'ls-files').splitlines()
+    assert (desk / 'state_dpp.sps').read_bytes() == b'state1'

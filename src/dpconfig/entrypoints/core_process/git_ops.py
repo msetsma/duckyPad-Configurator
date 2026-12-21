@@ -6,7 +6,7 @@ from dpconfig.adapters.git_repo import GitAdapter
 from dpconfig.domain.git_rules import GitStatus
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import Editor
-from dpconfig.entrypoints.core_process.operations import Operations
+from dpconfig.entrypoints.core_process.operations import CoreGrid, Operations
 from dpconfig.entrypoints.core_process.pad_copies import PadCopies
 from dpconfig.entrypoints.core_process.protocol import (
     Connect,
@@ -70,20 +70,33 @@ class GitOps:
 
     def reload_tree(self) -> bool:
         session = self.app.session
-        loaded = connect_flow.open_copy_folder(
+        target_is_pro = session.device.device_type == session.device.dp24
+        source_is_pro = target_is_pro if session.source_is_pro is None else session.source_is_pro
+        loaded = connect_flow.reload_folder(
             session,
             self.ops.connect_ports(),
             session.root_path,
-            is_pro=session.device.device_type == session.device.dp24,
+            source_is_pro=source_is_pro,
+            target_is_pro=target_is_pro,
             ask=False,
         )
         if loaded and session.pad_copy is not None:
             self.pad_copies.refresh_list()
         return loaded
 
+    def invalidate_loaded(self) -> None:
+        self.app.session.mark_sync_started()
+        CoreGrid(self.editor).ui_reset()
+
     def handlers(self) -> Mapping[type[Record], Handler]:
         ports = git_flow.GitPorts(
-            self.dialogs, self.status, self.git, lambda: self.ops.save(Save()), self.reload_tree, self._file_job
+            self.dialogs,
+            self.status,
+            self.git,
+            lambda: self.ops.save(Save()),
+            self.reload_tree,
+            self.invalidate_loaded,
+            self._file_job,
         )
         session = self.app.session
         actions: dict[type[Record], Callable[[Any], GitStatus | None]] = {
@@ -101,14 +114,21 @@ class GitOps:
         return dict.fromkeys(actions, self.ops.flushed_first(run))
 
     def observe_tree_handlers(self, handlers: dict[type[Record], Handler]) -> None:
-        def observed(handler: Handler) -> Handler:
+        def observed(command_type: type[Record], handler: Handler) -> Handler:
             def run(command: Record) -> object:
                 try:
                     return handler(command)
                 finally:
+                    session = self.app.session
+                    if (
+                        command_type is Save
+                        and session.device.connection_type == session.device.local_dir
+                        and not session.has_unsaved_changes()
+                    ):
+                        session.source_is_pro = session.device.device_type == session.device.dp24
                     self.refresh_view()
 
             return run
 
         for command in (OpenFolder, Save, Connect, OpenPadCopy, NewPadCopy, SetLibraryRoot):
-            handlers[command] = observed(handlers[command])
+            handlers[command] = observed(command, handlers[command])

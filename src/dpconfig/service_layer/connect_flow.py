@@ -34,6 +34,7 @@ __all__ = [
     'may_replace_model',
     'open_copy_folder',
     'open_folder',
+    'reload_folder',
     'select_root_folder',
 ]
 
@@ -103,6 +104,7 @@ def select_root_folder(
     state.profiles = loaded.profiles
     state.skipped_on_load.loaded(loaded.report)
     state.settings.user_header_line_list = loaded.user_header
+    state.source_is_pro = is_dir_for_dp24
     state.mark_saved()
 
     ports.grid.ui_reset()
@@ -121,6 +123,7 @@ class _ModelBefore:
     user_header: list[str]
     skipped: SkippedOnLoad
     saved: SavedModel
+    source_is_pro: bool | None
 
 
 def _capture_model(state: Session) -> _ModelBefore:
@@ -130,6 +133,7 @@ def _capture_model(state: Session) -> _ModelBefore:
         user_header=state.settings.user_header_line_list,
         skipped=copy.copy(state.skipped_on_load),
         saved=state.saved,
+        source_is_pro=state.source_is_pro,
     )
 
 
@@ -148,6 +152,7 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     state.settings.user_header_line_list = before.user_header
     state.skipped_on_load = before.skipped
     state.saved = before.saved
+    state.source_is_pro = before.source_is_pro
     ports.grid.ui_reset()
 
 
@@ -199,15 +204,22 @@ def open_copy_folder(state: Session, ports: ConnectPorts, root_path: str, *, is_
 
     ``ask`` False: the caller asked about unsaved changes already. The caller sets ``Session.pad_copy``.
     """
+    return reload_folder(state, ports, root_path, source_is_pro=is_pro, target_is_pro=is_pro, ask=ask)
+
+
+def reload_folder(
+    state: Session, ports: ConnectPorts, root_path: str, *, source_is_pro: bool, target_is_pro: bool, ask: bool = False
+) -> bool:
+    """Reload a local folder preserving both its on-disk source key layout and its target device model."""
 
     def load(state: Session, ports: ConnectPorts) -> bool:
         _forget_device(state)
-        state.device.device_type = state.device.dp24 if is_pro else state.device.dp20
-        if is_pro:
+        state.device.device_type = state.device.dp24 if target_is_pro else state.device.dp20
+        if target_is_pro:
             ports.grid.show_relf()
         else:
             ports.grid.hide_relf()
-        return select_root_folder(state, ports, root_path, is_dir_for_dp24=is_pro)
+        return select_root_folder(state, ports, root_path, is_dir_for_dp24=source_is_pro)
 
     return _replace_model(state, ports, load, ask=ask)
 

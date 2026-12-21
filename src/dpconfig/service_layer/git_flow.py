@@ -23,6 +23,7 @@ class GitPorts:
     git: GitAdapter
     save_copy: Callable[[], object]
     reload_tree: Callable[[], bool]
+    invalidate_loaded: Callable[[], object]
     file_job: FileJob
 
 
@@ -74,6 +75,30 @@ def init_repo(session: Session, ports: GitPorts) -> GitStatus | None:
         return _failed(session, ports, 'Git init', exc)
 
 
+def _save_before_commit(session: Session, ports: GitPorts) -> bool:
+    if not session.has_unsaved_changes():
+        return True
+    if not ports.dialogs.askyesno_warning(
+        'Unsaved changes',
+        'Save your edits to the profile folder before committing?',
+        buttons=Buttons('Save and commit', 'Cancel'),
+    ):
+        ports.status.set('Commit cancelled')
+        return False
+    ports.save_copy()
+    return not session.has_unsaved_changes()
+
+
+def _confirm_staged_scripts(ports: GitPorts, scan: git_rules.ScriptScan) -> bool:
+    if not scan.needs_warning:
+        return True
+    return ports.dialogs.askyesno_warning(
+        'Possible typed passwords in scripts',
+        git_rules.format_password_warning(scan.hits, unreadable=scan.unreadable),
+        buttons=Buttons('Commit anyway', 'Cancel', danger=True),
+    )
+
+
 def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
     try:
         message = message.strip()
@@ -81,42 +106,41 @@ def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
             raise GitError('Enter a commit message.')
         state = _inspect(session, ports)
         root = _repository(state)
-        if session.has_unsaved_changes():
-            if not ports.dialogs.askyesno_warning(
-                'Unsaved changes',
-                'Save your edits to the profile folder before committing?',
-                buttons=Buttons('Save and commit', 'Cancel'),
-            ):
-                ports.status.set('Commit cancelled')
-                return state
-            ports.save_copy()
-            if session.has_unsaved_changes():
-                return _inspect(session, ports)
-        ports.file_job(partial(ports.git.ensure_gitignore, root))
-        state = _inspect(session, ports)
-        root = _repository(state)
-        paths = git_rules.stageable_paths(state.changed_files)
-        if not paths:
+        if not _save_before_commit(session, ports):
+            return _inspect(session, ports)
+        staged = ports.file_job(partial(ports.git.prepare_commit, root))
+        if not staged.staged_paths:
             ports.dialogs.showinfo('Git commit', 'Nothing to commit: working tree is clean.')
-            return state
-        scripts = ports.file_job(partial(ports.git.read_scripts, root, paths))
-        hits = git_rules.scan_script_strings(scripts)
-        if hits and not ports.dialogs.askyesno_warning(
-            'Possible typed passwords in scripts',
-            git_rules.format_password_warning(hits),
-            buttons=Buttons('Commit anyway', 'Cancel', danger=True),
-        ):
+            return _inspect(session, ports)
+        confirmed = False
+        try:
+            confirmed = _confirm_staged_scripts(ports, git_rules.scan_script_blobs(staged.scripts))
+            if confirmed:
+                summary = ports.file_job(partial(ports.git.finalize_commit, root, message, staged.previous_index))
+        except Exception:
+            if not confirmed:
+                ports.file_job(partial(ports.git.abort_commit, root, staged.previous_index))
+            raise
+        if not confirmed:
+            ports.file_job(partial(ports.git.abort_commit, root, staged.previous_index))
             ports.status.set('Commit cancelled')
-            return state
-        summary = ports.file_job(partial(ports.git.commit, root, message, paths))
+            return _inspect(session, ports)
         ports.status.set('Committed: ' + summary)
         return _inspect(session, ports)
     except GitError as exc:
         return _failed(session, ports, 'Git commit', exc)
 
 
-def _confirm_incoming(session: Session, ports: GitPorts, root: str) -> bool:
-    changes = ports.file_job(partial(ports.git.incoming_changes, root))
+def _confirm_incoming(session: Session, ports: GitPorts, root: str, changes: tuple[tuple[str, str], ...]) -> bool:
+    ignored = ports.file_job(partial(ports.git.conflicting_ignored_files, root, changes))
+    if ignored:
+        ports.dialogs.showerror(
+            'Git pull',
+            'Pull would overwrite ignored local files:\n\n'
+            + '\n'.join(ignored)
+            + '\n\nMove or remove them before pulling.',
+        )
+        return False
     prefix = ports.file_job(partial(ports.git.scope_prefix, root, session.root_path))
     protected = session.skipped_on_load.report.protected_paths
     hits = git_rules.incoming_protected_hits(changes, protected, prefix)
@@ -126,8 +150,8 @@ def _confirm_incoming(session: Session, ports: GitPorts, root: str) -> bool:
         buttons=Buttons('Pull anyway', 'Cancel', danger=True),
     ):
         return False
-    names = [str(profile.name) for profile in session.profiles]
-    deletes = git_rules.incoming_profile_deletes(changes, names, prefix)
+    disk_folders = ports.file_job(partial(ports.git.list_profile_folders, session.root_path))
+    deletes = git_rules.incoming_profile_deletes(changes, disk_folders, prefix)
     if not deletes:
         return True
     count = len(deletes)
@@ -150,12 +174,27 @@ def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus) -> bool
     ):
         ports.status.set('Pull cancelled')
         return False
-    if git_rules.stageable_paths(state.changed_files):
+    if state.changed_files:
         ports.dialogs.showerror(
             'Git pull', 'There are uncommitted changes in the repository. Commit or discard them before pulling.'
         )
         return False
     return True
+
+
+def _revalidate_before_merge(
+    session: Session, ports: GitPorts, root: str, local_sha: str, changes: tuple[tuple[str, str], ...]
+) -> None:
+    current = _inspect(session, ports)
+    if (
+        current.has_conflicts
+        or current.changed_files
+        or ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD')) != local_sha
+    ):
+        raise GitError('The repository changed while waiting for confirmation. Review changes and try again.')
+    ignored = ports.file_job(partial(ports.git.conflicting_ignored_files, root, changes))
+    if ignored:
+        raise GitError('Pull would overwrite ignored local files:\n\n' + '\n'.join(ignored))
 
 
 def _apply_fetched_pull(
@@ -164,12 +203,20 @@ def _apply_fetched_pull(
     if state.ahead:
         ports.dialogs.showerror('Git pull', 'The branches have diverged. Reconcile them in Git before pulling.')
         return False, state
-    if not _confirm_incoming(session, ports, root):
+    local_sha = ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD'))
+    target_sha = ports.file_job(partial(ports.git.resolve_ref, root, '@{u}'))
+    changes = ports.file_job(partial(ports.git.incoming_changes, root, target_sha))
+    if not _confirm_incoming(session, ports, root, changes):
         ports.status.set('Pull cancelled')
         return False, state
-    ports.file_job(partial(ports.git.merge_ff_only, root))
+    _revalidate_before_merge(session, ports, root, local_sha, changes)
+    ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
     if not ports.reload_tree():
-        raise GitError('Git updated the folder but could not reload it. Reopen the folder before saving.')
+        ports.invalidate_loaded()
+        raise GitError(
+            'Git updated the folder, but the updated profiles could not be loaded. '
+            'Editing and Save are disabled until you fix the files and reopen the folder.'
+        )
     ports.status.set(f'Pulled from {state.upstream}')
     return True, _inspect(session, ports)
 
