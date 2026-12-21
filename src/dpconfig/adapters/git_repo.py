@@ -1,5 +1,6 @@
 """Non-interactive Git operations on a local working tree."""
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
 
 
-__all__ = ['GitAdapter', 'StagedCommit', 'SystemGit']
+__all__ = ['CommitOutcome', 'GitAdapter', 'StagedCommit', 'SystemGit']
 
 _IN_PROGRESS_MARKERS = (
     ('MERGE_HEAD', 'merge'),
@@ -38,13 +39,20 @@ class StagedCommit:
     previous_index: bytes | None
 
 
+@dataclass(frozen=True)
+class CommitOutcome:
+    summary: str
+    tree_changed: bool = False
+
+
 class GitAdapter(Protocol):
     def inspect(self, folder: str) -> GitStatus: ...
     def init(self, folder: str) -> GitStatus: ...
-    def ensure_gitignore(self, repo_root: str) -> bool: ...
     def in_progress_operation(self, repo_root: str) -> str | None: ...
+    def head_ref(self, repo_root: str) -> str | None: ...
+    def partially_staged_paths(self, repo_root: str) -> tuple[str, ...]: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
-    def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> str: ...
+    def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
     def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str: ...
     def fetch(self, repo_root: str) -> None: ...
     def resolve_ref(self, repo_root: str, ref: str) -> str: ...
@@ -63,6 +71,7 @@ _MISSING = 'Install Git and make sure git is on your PATH, then refresh.'
 @dataclass(frozen=True)
 class SystemGit:
     git_bin: str | None = None
+    commit_timeout: float = 180.0
 
     def _env(self, *, index_file: Path | None = None) -> dict[str, str]:
         env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_LITERAL_PATHSPECS='1', LC_ALL='C')
@@ -87,21 +96,19 @@ class SystemGit:
             raise GitError(_MISSING)
         return binary
 
-    def _run(
+    def _exec(
         self, folder: str, command: str, *args: str, allow: tuple[int, ...] = (), index_file: Path | None = None
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> subprocess.CompletedProcess[bytes]:
         binary = self._binary()
+        timeout = self.commit_timeout if command == 'commit' else (60 if command in {'fetch', 'push'} else 15)
         try:
             result = subprocess.run(
                 [binary, '-C', folder, '-c', 'core.quotepath=false', command, *args],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
                 env=self._env(index_file=index_file),
                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-                timeout=60 if command in {'fetch', 'push'} else 15,
+                timeout=timeout,
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -109,34 +116,30 @@ class SystemGit:
         except (OSError, ValueError) as exc:
             raise GitError(f'Could not run git {command}. Check Git and the folder permissions.') from exc
         if result.returncode and result.returncode not in allow:
+            stderr = result.stderr.decode('utf-8', errors='replace')
             # Hooks, filters and remote errors can contain script contents or credentials.
-            if 'Author identity unknown' in result.stderr or 'Committer identity unknown' in result.stderr:
+            if 'Author identity unknown' in stderr or 'Committer identity unknown' in stderr:
                 raise GitError('Set user.name and user.email in Git before committing.')
             raise GitError(f'git {command} failed. Check the repository in Git and try again.')
         return result
 
+    def _run(
+        self, folder: str, command: str, *args: str, allow: tuple[int, ...] = (), index_file: Path | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        raw = self._exec(folder, command, *args, allow=allow, index_file=index_file)
+        stdout = raw.stdout.decode('utf-8', errors='replace').replace('\r\n', '\n')
+        stderr = raw.stderr.decode('utf-8', errors='replace').replace('\r\n', '\n')
+        return subprocess.CompletedProcess(raw.args, raw.returncode, stdout, stderr)
+
     def _run_bytes(self, folder: str, command: str, *args: str, index_file: Path | None = None) -> bytes:
-        binary = self._binary()
-        try:
-            result = subprocess.run(
-                [binary, '-C', folder, '-c', 'core.quotepath=false', command, *args],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                env=self._env(index_file=index_file),
-                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-                timeout=15,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise GitError(f'git {command} timed out.') from exc
-        except (OSError, ValueError) as exc:
-            raise GitError(f'Could not run git {command}. Check Git and the folder permissions.') from exc
-        if result.returncode:
-            raise GitError(f'git {command} failed. Check the repository in Git and try again.')
-        return result.stdout
+        return self._exec(folder, command, *args, index_file=index_file).stdout
 
     def _last_commit(self, root: str) -> str:
         return self._run(root, 'log', '-n', '1', '--format=%h%x20%s').stdout.strip()
+
+    def _status(self, repo_root: str, *, index_file: Path | None = None) -> git_rules.ParsedPorcelain:
+        raw = self._run(repo_root, 'status', '--porcelain=v2', '--branch', '-uall', '-z', index_file=index_file)
+        return git_rules.parse_porcelain_v2(raw.stdout)
 
     def inspect(self, folder: str) -> GitStatus:
         if not shutil.which(self.git_bin or 'git'):
@@ -148,8 +151,7 @@ class SystemGit:
                     return GitStatus(GitRepoKind.NOT_REPO)
                 return GitStatus(GitRepoKind.ERROR, error='Git cannot open this working tree. Check folder access.')
             root = top.stdout.rstrip('\n')
-            raw = self._run(root, 'status', '--porcelain=v2', '--branch', '-uall', '-z')
-            state = git_rules.parse_porcelain_v2(raw.stdout)
+            state = self._status(root)
             return GitStatus(
                 kind=GitRepoKind.REPO,
                 repo_root=root,
@@ -168,22 +170,20 @@ class SystemGit:
 
     def init(self, folder: str) -> GitStatus:
         self._run(folder, 'init')
-        self.ensure_gitignore(folder)
+        self._ensure_gitignore(folder)
         return self.inspect(folder)
 
-    def ensure_gitignore(self, repo_root: str) -> bool:
+    def _ensure_gitignore(self, repo_root: str) -> None:
         path = Path(repo_root) / '.gitignore'
         try:
             if path.is_symlink():
                 raise GitError('Cannot update a symbolic link for .gitignore.')
             existing = text_io.read_text(path) if path.exists() else None
             merged = git_rules.merge_gitignore(existing)
-            if merged == existing:
-                return False
-            text_io.write_text(path, merged)
+            if merged != existing:
+                text_io.write_text(path, merged)
         except (OSError, UnicodeError) as exc:
             raise GitError('Cannot update .gitignore. Check the file and its permissions.') from exc
-        return True
 
     def _git_dir(self, repo_root: str) -> Path:
         raw = self._run(repo_root, 'rev-parse', '--git-dir').stdout.strip()
@@ -192,40 +192,27 @@ class SystemGit:
 
     def in_progress_operation(self, repo_root: str) -> str | None:
         git_dir = self._git_dir(repo_root)
-        for marker, label in _IN_PROGRESS_MARKERS:
-            if (git_dir / marker).exists():
-                return label
-        return None
-
-    def _index_path(self, repo_root: str) -> Path:
-        raw = self._run(repo_root, 'rev-parse', '--git-path', 'index').stdout.strip()
-        path = Path(raw)
-        return path if path.is_absolute() else Path(repo_root) / path
+        return next((label for marker, label in _IN_PROGRESS_MARKERS if (git_dir / marker).exists()), None)
 
     def _read_index_bytes(self, repo_root: str) -> bytes | None:
-        index_path = self._index_path(repo_root)
+        raw = self._run(repo_root, 'rev-parse', '--git-path', 'index').stdout.strip()
+        index_path = Path(raw) if Path(raw).is_absolute() else Path(repo_root) / raw
         try:
             return index_path.read_bytes() if index_path.exists() else None
         except OSError as exc:
             raise GitError('Could not read the Git index.') from exc
 
-    def _restore_index(self, repo_root: str, previous_index: bytes | None) -> None:
-        index_path = self._index_path(repo_root)
-        try:
-            if previous_index is None:
-                index_path.unlink(missing_ok=True)
-            else:
-                index_path.write_bytes(previous_index)
-        except OSError as exc:
-            raise GitError('Could not restore the Git index.') from exc
-
-    def _head_ref(self, repo_root: str) -> str | None:
-        result = self._run(repo_root, 'symbolic-ref', '--quiet', 'HEAD', allow=(1,))
-        return result.stdout.strip() or None
+    def head_ref(self, repo_root: str) -> str | None:
+        return self._run(repo_root, 'symbolic-ref', '--quiet', 'HEAD', allow=(1,)).stdout.strip() or None
 
     def _head_sha(self, repo_root: str) -> str | None:
-        result = self._run(repo_root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', allow=(1, 128))
-        return result.stdout.strip() or None
+        return (
+            self._run(repo_root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', allow=(1, 128)).stdout.strip()
+            or None
+        )
+
+    def partially_staged_paths(self, repo_root: str) -> tuple[str, ...]:
+        return self._status(repo_root).partially_staged
 
     def _make_temp_index(self, previous_index: bytes | None) -> Path:
         fd, raw_temp = tempfile.mkstemp(prefix='dpconfig-git-index-')
@@ -245,8 +232,6 @@ class SystemGit:
         self, repo_root: str, head_sha: str | None, *, diff_filter: str | None = None, index_file: Path | None = None
     ) -> list[str]:
         if head_sha is None:
-            if diff_filter == 'D':
-                return []
             raw = self._run(repo_root, 'ls-files', '-z', index_file=index_file).stdout
         else:
             filter_args = (f'--diff-filter={diff_filter}',) if diff_filter else ()
@@ -263,45 +248,55 @@ class SystemGit:
             ).stdout
         return [p for p in raw.split('\0') if p]
 
-    def _untrack_build_outputs(self, repo_root: str, *, index_file: Path | None) -> None:
+    def _require_clean_preconditions(self, repo_root: str, verb: str) -> None:
+        operation = self.in_progress_operation(repo_root)
+        if operation is not None:
+            raise GitError(f'Finish or abort the in-progress git {operation} before {verb}.')
+        partial = self._status(repo_root).partially_staged
+        if partial:
+            raise GitError(git_rules.format_partially_staged(partial))
+
+    def _stage_working_changes(
+        self, repo_root: str, *, head_sha: str | None, index_file: Path | None, newly_staged: list[str] | None = None
+    ) -> None:
+        already_staged = set(self._cached_paths(repo_root, head_sha, index_file=index_file))
         tracked = self._run(repo_root, 'ls-files', '-z', index_file=index_file).stdout.split('\0')
         outputs = [p for p in tracked if p and git_rules.is_ignored_build_output(p)]
         for chunk in batched(outputs, 50, strict=False):
+            if newly_staged is not None:
+                newly_staged.extend(p for p in chunk if p not in already_staged)
             self._run(repo_root, 'rm', '--cached', '--ignore-unmatch', '--', *chunk, index_file=index_file)
-
-    def _stage_working_changes(self, repo_root: str, *, head_sha: str | None, index_file: Path | None) -> None:
-        self.ensure_gitignore(repo_root)
-        self._untrack_build_outputs(repo_root, index_file=index_file)
-        raw = self._run(repo_root, 'status', '--porcelain=v2', '--branch', '-uall', '-z', index_file=index_file)
-        changed = git_rules.parse_porcelain_v2(raw.stdout).changed_files
-        removed = set(self._cached_paths(repo_root, head_sha, diff_filter='D', index_file=index_file))
-        paths = git_rules.stageable_paths([*changed, '.gitignore'])
-        additions = (p for p in paths if p not in removed or (Path(repo_root) / p).exists())
-        for chunk in batched(additions, 50, strict=False):
+        status = self._status(repo_root, index_file=index_file)
+        if status.partially_staged:
+            raise GitError(git_rules.format_partially_staged(status.partially_staged))
+        to_stage = [p for p in git_rules.stageable_paths(status.changed_files) if p not in already_staged]
+        for chunk in batched(to_stage, 50, strict=False):
+            if newly_staged is not None:
+                newly_staged.extend(chunk)
             self._run(repo_root, 'add', '--', *chunk, index_file=index_file)
-        staged_added = self._cached_paths(repo_root, head_sha, diff_filter='AMCT', index_file=index_file)
-        extra_outputs = [p for p in staged_added if git_rules.is_ignored_build_output(p)]
-        for chunk in batched(extra_outputs, 50, strict=False):
-            self._run(repo_root, 'rm', '--cached', '--ignore-unmatch', '--', *chunk, index_file=index_file)
 
     def _read_staged_scripts(
         self, repo_root: str, head_sha: str | None, *, index_file: Path | None
     ) -> dict[str, bytes]:
         staged = self._cached_paths(repo_root, head_sha, diff_filter='AMCT', index_file=index_file)
-        scripts: dict[str, bytes] = {}
-        for rel in staged:
-            if git_rules.is_script_path(rel):
-                scripts[rel] = self._run_bytes(repo_root, 'cat-file', 'blob', f':{rel}', index_file=index_file)
-        return scripts
+        return {
+            rel: self._run_bytes(repo_root, 'cat-file', 'blob', f':{rel}', index_file=index_file)
+            for rel in staged
+            if git_rules.is_script_path(rel)
+        }
 
-    def _require_no_in_progress(self, repo_root: str, verb: str) -> None:
-        operation = self.in_progress_operation(repo_root)
-        if operation is not None:
-            raise GitError(f'Finish or abort the in-progress git {operation} before {verb}.')
+    def _unstage(self, repo_root: str, paths: Sequence[str]) -> None:
+        for chunk in batched(dict.fromkeys(paths), 50, strict=False):
+            with contextlib.suppress(GitError):
+                self._run(repo_root, 'reset', '-q', '--', *chunk)
+
+    def _finish_commit(self, repo_root: str, staged: StagedCommit) -> CommitOutcome:
+        committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()
+        return CommitOutcome(self._last_commit(repo_root), tree_changed=committed_tree != staged.tree_sha)
 
     def prepare_commit(self, repo_root: str) -> StagedCommit:
-        self._require_no_in_progress(repo_root, 'committing')
-        head_ref = self._head_ref(repo_root)
+        self._require_clean_preconditions(repo_root, 'committing')
+        head_ref = self.head_ref(repo_root)
         head_sha = self._head_sha(repo_root)
         previous_index = self._read_index_bytes(repo_root)
         temp_index = self._make_temp_index(previous_index)
@@ -316,33 +311,35 @@ class SystemGit:
         finally:
             temp_index.unlink(missing_ok=True)
 
-    def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> str:
+    def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome:
         if not staged.tree_sha:
             raise GitError('Nothing to commit: working tree is clean.')
-        self._require_no_in_progress(repo_root, 'committing')
-        if self._head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
+        self._require_clean_preconditions(repo_root, 'committing')
+        if self.head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
             raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
         if self._read_index_bytes(repo_root) != staged.previous_index:
             raise GitError('The Git index changed while waiting for confirmation. Review changes and commit again.')
+        newly_staged: list[str] = []
         try:
-            self._stage_working_changes(repo_root, head_sha=staged.head_sha, index_file=None)
-            actual_tree = self._run(repo_root, 'write-tree').stdout.strip()
-            if actual_tree != staged.tree_sha:
+            self._stage_working_changes(repo_root, head_sha=staged.head_sha, index_file=None, newly_staged=newly_staged)
+            if self._run(repo_root, 'write-tree').stdout.strip() != staged.tree_sha:
                 raise GitError('Files changed while waiting for confirmation. Review changes and commit again.')
-            if self._head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
+            if self.head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
                 raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
             self._run(repo_root, 'commit', '-m', message)
         except Exception:
-            self._restore_index(repo_root, staged.previous_index)
+            if self._head_sha(repo_root) != staged.head_sha:
+                return self._finish_commit(repo_root, staged)
+            self._unstage(repo_root, newly_staged)
             raise
-        return self._last_commit(repo_root)
+        return self._finish_commit(repo_root, staged)
 
     def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str:
         del paths
         staged = self.prepare_commit(repo_root)
         if not staged.staged_paths:
             raise GitError('Nothing to commit: working tree is clean.')
-        return self.finalize_commit(repo_root, message, staged)
+        return self.finalize_commit(repo_root, message, staged).summary
 
     def fetch(self, repo_root: str) -> None:
         self._run(repo_root, 'fetch')
@@ -355,17 +352,13 @@ class SystemGit:
         return git_rules.parse_name_status(result.stdout)
 
     def conflicting_ignored_files(self, repo_root: str, changes: Sequence[tuple[str, str]]) -> tuple[str, ...]:
-        written = {path for code, path in changes if code in {'A', 'M', 'T'}}
+        written = {path.replace('\\', '/').casefold() for code, path in changes if code in {'A', 'M', 'T'}}
         if not written:
             return ()
-        ignored = {
-            path
-            for path in self._run(
-                repo_root, 'ls-files', '--others', '--ignored', '--exclude-standard', '-z'
-            ).stdout.split('\0')
-            if path
-        }
-        return tuple(sorted(written & ignored))
+        ignored = self._run(repo_root, 'ls-files', '--others', '--ignored', '--exclude-standard', '-z').stdout.split(
+            '\0'
+        )
+        return tuple(sorted(path for path in ignored if path and path.replace('\\', '/').casefold() in written))
 
     def list_profile_folders(self, folder: str) -> tuple[str, ...]:
         root = Path(folder)

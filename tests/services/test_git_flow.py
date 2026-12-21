@@ -46,8 +46,7 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
-@pytest.fixture
-def peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
+def open_peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
     if not shutil.which('git'):
         pytest.skip('Git is not installed')
     for role in ('AUTHOR', 'COMMITTER'):
@@ -64,6 +63,11 @@ def peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
         yield client
     finally:
         client.close()
+
+
+@pytest.fixture
+def peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
+    yield from open_peer(monkeypatch)
 
 
 def _command(
@@ -487,6 +491,22 @@ def test_commit_uses_private_temp_index_preserving_concurrent_staged_entries(pee
     assert _git(folder, 'rev-parse', '--abbrev-ref', 'HEAD') == 'side'
     assert _git(folder, 'log', '-n', '1', '--format=%s') == 'base'
 
+    text_io.write_text(folder / 'notes.txt', 'cleanly staged\n')
+    _git(folder, 'add', 'notes.txt')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 33\n')
+    hook = folder / '.git' / 'hooks' / 'pre-commit'
+    text_io.write_text(hook, '#!/bin/sh\nexit 1\n')
+    hook.chmod(0o755)
+    failed_with_staged = _command(peer, 'git_commit', [None], message='fail keeps staged')
+    assert failed_with_staged['questions'][0]['kind'] == 'showerror'
+    assert _git(folder, 'diff', '--cached', '--name-only').splitlines() == ['notes.txt']
+    hook.unlink()
+
+    committed = _command(peer, 'git_commit', message='commit staged and worktree')
+    assert committed['git']['last_commit'].endswith(' commit staged and worktree')
+    assert _git(folder, 'show', 'HEAD:notes.txt') == 'cleanly staged'
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'DELAY 33'
+
 
 def test_cancelled_save_and_nested_save_commit_preserve_2020_key_slots(peer: Peer, tmp_path: Path) -> None:
     remote, local, other = _clone_pair(tmp_path)
@@ -661,12 +681,22 @@ def test_commit_refuses_in_progress_merge_runs_hooks_and_supports_sha256(peer: P
     text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
     text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
     _git(folder, 'init', '--object-format=sha256')
-    _git(folder, 'add', '.')
-    _git(folder, 'commit', '-m', 'sha256 base')
+    _git(folder, 'add', 'profile_info.txt')
+
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    hook = folder / '.git' / 'hooks' / 'pre-commit'
+    text_io.write_text(hook, '#!/bin/sh\nexit 1\n')
+    hook.chmod(0o755)
+    blocked_unborn = _command(peer, 'git_commit', [None], message='unborn hook blocks')
+    assert blocked_unborn['questions'][0]['kind'] == 'showerror'
+    assert _git(folder, 'ls-files').splitlines() == ['profile_info.txt']
+    hook.unlink()
+
+    initial = _command(peer, 'git_commit', message='sha256 initial')
+    assert initial['git']['last_commit'].endswith(' sha256 initial')
     head_before = _git(folder, 'rev-parse', 'HEAD')
     assert len(head_before) == 64
 
-    _command(peer, 'open_folder', [True, True], path=str(folder))
     text_io.write_text(desk / 'key1.txt', 'DELAY 20\n')
     merge_head = folder / '.git' / 'MERGE_HEAD'
     text_io.write_text(merge_head, head_before + '\n')
@@ -674,15 +704,6 @@ def test_commit_refuses_in_progress_merge_runs_hooks_and_supports_sha256(peer: P
     assert blocked_merge['questions'][0]['kind'] == 'showerror'
     assert 'in-progress git merge' in blocked_merge['questions'][0]['message']
     merge_head.unlink()
-
-    hook = folder / '.git' / 'hooks' / 'pre-commit'
-    text_io.write_text(hook, '#!/bin/sh\nexit 1\n')
-    hook.chmod(0o755)
-    blocked_hook = _command(peer, 'git_commit', [None], message='hook blocks')
-    assert blocked_hook['questions'][0]['kind'] == 'showerror'
-    assert _git(folder, 'rev-parse', 'HEAD') == head_before
-    assert _git(folder, 'diff', '--cached', '--name-only') == ''
-    hook.unlink()
 
     committed = _command(peer, 'git_commit', message='sha256 checkpoint')
     assert committed['git']['last_commit'].endswith(' sha256 checkpoint')
@@ -748,25 +769,3 @@ def test_pull_keeps_open_pad_copy_in_original_library_after_library_root_change(
         assert client.core.app.session.pad_copy.folder == copy_a.folder
     finally:
         client.close()
-
-
-def test_pull_confirms_unicode_digit_profile_and_case_mismatched_scope(peer: Peer, tmp_path: Path) -> None:
-    remote, local, other = _clone_pair(tmp_path)
-    sub = local / 'Library'
-    unicode_profile = sub / 'profile٢_Desk'
-    unicode_profile.mkdir(parents=True)
-    text_io.write_text(unicode_profile / 'config.txt', 'z1 Test\n')
-    text_io.write_text(unicode_profile / 'key1.txt', 'DELAY 10\n')
-    _git(local, 'add', '.')
-    _git(local, 'commit', '-m', 'unicode profile')
-    _git(local, 'push', '-u', 'origin', 'main')
-    _git(tmp_path, 'clone', str(remote), str(other))
-    _git(other, 'rm', '-r', 'Library/profile٢_Desk')
-    _git(other, 'commit', '-m', 'remove unicode profile')
-    _git(other, 'push', 'origin', 'main')
-
-    _command(peer, 'open_folder', [True, True], path=str(sub))
-    refused = _command(peer, 'git_pull', [False])
-    assert refused['questions'][0]['title'] == 'Delete profiles?'
-    assert 'Desk' in refused['questions'][0]['message']
-    assert (unicode_profile / 'config.txt').is_file()

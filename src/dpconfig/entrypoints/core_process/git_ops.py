@@ -92,16 +92,19 @@ class GitOps:
             target_is_pro=target_is_pro,
             ask=False,
         )
-        if loaded and updated_copy is not None and updated_copy.record is not None:
-            old_serial = None if copy is None or copy.record is None else copy.record.serial
-            session.pad_copy = updated_copy
-            if old_serial != updated_copy.record.serial:
-                session.pad = None
-                session.pad_changed = False
+        if loaded:
+            self.editor.view.history.clear()
+            if updated_copy is not None and updated_copy.record is not None:
+                old_serial = None if copy is None or copy.record is None else copy.record.serial
+                session.pad_copy = updated_copy
+                if old_serial != updated_copy.record.serial:
+                    session.pad = None
+                    session.pad_changed = False
         return loaded
 
     def invalidate_loaded(self) -> None:
         self.app.session.mark_sync_started()
+        self.editor.view.history.clear()
         CoreGrid(self.editor).ui_reset()
 
     def handlers(self) -> Mapping[type[Record], Handler]:

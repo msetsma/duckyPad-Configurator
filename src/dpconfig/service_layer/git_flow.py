@@ -9,7 +9,7 @@ from dpconfig.domain import git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import Buttons, Dialogs, StatusLine
+from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
 
 
@@ -18,7 +18,7 @@ __all__ = ['GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push',
 
 @dataclass(frozen=True)
 class GitPorts:
-    dialogs: Dialogs
+    dialogs: SaveDialogs
     status: StatusLine
     git: GitAdapter
     save_copy: Callable[[], object]
@@ -99,6 +99,15 @@ def _confirm_staged_scripts(ports: GitPorts, scan: git_rules.ScriptScan) -> bool
     )
 
 
+def _check_commit_preconditions(ports: GitPorts, root: str) -> None:
+    operation = ports.file_job(partial(ports.git.in_progress_operation, root))
+    if operation is not None:
+        raise GitError(f'Finish or abort the in-progress git {operation} before committing.')
+    partial_paths = ports.file_job(partial(ports.git.partially_staged_paths, root))
+    if partial_paths:
+        raise GitError(git_rules.format_partially_staged(partial_paths))
+
+
 def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
     try:
         message = message.strip()
@@ -106,6 +115,7 @@ def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
             raise GitError('Enter a commit message.')
         state = _inspect(session, ports)
         root = _repository(state)
+        _check_commit_preconditions(ports, root)
         if not _save_before_commit(session, ports):
             return _inspect(session, ports)
         staged = ports.file_job(partial(ports.git.prepare_commit, root))
@@ -115,8 +125,14 @@ def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
         if not _confirm_staged_scripts(ports, git_rules.scan_script_blobs(staged.scripts)):
             ports.status.set('Commit cancelled')
             return _inspect(session, ports)
-        summary = ports.file_job(partial(ports.git.finalize_commit, root, message, staged))
-        ports.status.set('Committed: ' + summary)
+        outcome = ports.file_job(partial(ports.git.finalize_commit, root, message, staged))
+        if outcome.tree_changed:
+            ports.dialogs.showwarning(
+                'Git commit changed by hook',
+                'A Git hook changed the committed files after the password check. '
+                'Review the commit in Git before pushing.',
+            )
+        ports.status.set('Committed: ' + outcome.summary)
         return _inspect(session, ports)
     except GitError as exc:
         return _failed(session, ports, 'Git commit', exc)
@@ -181,12 +197,20 @@ def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus, root: s
 
 
 def _revalidate_before_merge(
-    session: Session, ports: GitPorts, root: str, local_sha: str, changes: tuple[tuple[str, str], ...]
+    session: Session,
+    ports: GitPorts,
+    root: str,
+    *,
+    local_ref: str | None,
+    local_sha: str,
+    changes: tuple[tuple[str, str], ...],
 ) -> None:
     current = _inspect(session, ports)
     if (
-        current.has_conflicts
+        ports.file_job(partial(ports.git.in_progress_operation, root)) is not None
+        or current.has_conflicts
         or current.changed_files
+        or ports.file_job(partial(ports.git.head_ref, root)) != local_ref
         or ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD')) != local_sha
     ):
         raise GitError('The repository changed while waiting for confirmation. Review changes and try again.')
@@ -201,13 +225,14 @@ def _apply_fetched_pull(
     if state.ahead:
         ports.dialogs.showerror('Git pull', 'The branches have diverged. Reconcile them in Git before pulling.')
         return False, state
+    local_ref = ports.file_job(partial(ports.git.head_ref, root))
     local_sha = ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD'))
     target_sha = ports.file_job(partial(ports.git.resolve_ref, root, '@{u}'))
     changes = ports.file_job(partial(ports.git.incoming_changes, root, target_sha))
     if not _confirm_incoming(session, ports, root, target_sha, changes):
         ports.status.set('Pull cancelled')
         return False, state
-    _revalidate_before_merge(session, ports, root, local_sha, changes)
+    _revalidate_before_merge(session, ports, root, local_ref=local_ref, local_sha=local_sha, changes=changes)
     try:
         ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
     except GitError:

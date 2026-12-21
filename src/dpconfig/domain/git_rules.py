@@ -1,3 +1,4 @@
+import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -13,6 +14,7 @@ __all__ = [
     'ParsedPorcelain',
     'ScriptScan',
     'StringHit',
+    'format_partially_staged',
     'format_password_warning',
     'incoming_profile_deletes',
     'incoming_protected_hits',
@@ -78,6 +80,7 @@ class ParsedPorcelain:
     behind: int
     changed_files: tuple[str, ...]
     has_conflicts: bool
+    partially_staged: tuple[str, ...] = ()
 
 
 def is_ignored_build_output(rel_path: str) -> bool:
@@ -102,28 +105,26 @@ def merge_gitignore(existing: str | None) -> str:
     return text + ''.join(rule + '\n' for rule in ('*.dsb', 'state_dpp.sps') if rule not in lines)
 
 
-def _consume_block(lines: Iterator[tuple[int, str]], end_marker: str) -> bool:
-    has_content = False
-    for _, body in lines:
-        words = body.split(maxsplit=1)
-        if words and words[0].upper() == end_marker:
-            break
-        has_content |= bool(words)
-    return has_content
+_TYPING_COMMANDS = frozenset({'STRING', 'STRINGLN', 'STRING_DELAY', 'STRINGLN_DELAY', 'STRING_BLOCK', 'STRINGLN_BLOCK'})
+_WORD_RE = re.compile(r'[A-Za-z0-9_]+')
+_NUMBER_RE = re.compile(r'^[+-]?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+(?:\.\d+)?)$')
+
+
+def _line_hit(line: str) -> str | None:
+    for word in _WORD_RE.findall(line):
+        upper = word.upper()
+        if upper in _TYPING_COMMANDS:
+            return upper
+    parts = line.split(maxsplit=2)
+    if parts and parts[0].upper() == 'DEFINE' and (len(parts) < 3 or not _NUMBER_RE.fullmatch(parts[2].strip())):
+        return 'DEFINE'
+    return None
 
 
 def _script_hits(path: str, text: str) -> Iterator[StringHit]:
-    lines = enumerate(text.removeprefix('\ufeff').splitlines(), 1)
-    for number, line in lines:
-        words = line.split(maxsplit=1)
-        if not words:
-            continue
-        command = words[0].upper()
-        if command in {'STRING_BLOCK', 'STRINGLN_BLOCK'}:
-            end = 'END_' + command.removesuffix('_BLOCK')
-            if _consume_block(lines, end):
-                yield StringHit(path, number, command)
-        elif command in {'STRING', 'STRINGLN', 'STRING_DELAY', 'STRINGLN_DELAY'} and len(words) == 2:
+    for number, line in enumerate(text.removeprefix('\ufeff').splitlines(), 1):
+        command = _line_hit(line)
+        if command is not None:
             yield StringHit(path, number, command)
 
 
@@ -146,10 +147,20 @@ def scan_script_blobs(files: Mapping[str, bytes]) -> ScriptScan:
     return ScriptScan(tuple(hits), tuple(unreadable))
 
 
+def format_partially_staged(paths: Sequence[str], limit: int = 12) -> str:
+    listed = '\n'.join(paths[:limit])
+    more = f'\nAnd {len(paths) - limit} more.' if len(paths) > limit else ''
+    return (
+        'Some files are partially staged in Git (staged version differs from working copy):\n\n'
+        f'{listed}{more}\n\nCommit or unstage them in Git first.'
+    )
+
+
 def format_password_warning(hits: Sequence[StringHit], limit: int = 12, unreadable: Sequence[str] = ()) -> str:
     lines = [
         (
-            'These scripts type text or could not be decoded cleanly. Check for passwords before committing. '
+            'These scripts type text, define non-numeric macros, or could not be decoded cleanly. '
+            'Check for passwords before committing. '
             'Anyone with access to the repository can read them in Git history.'
         ),
         '',
@@ -164,36 +175,49 @@ def format_password_warning(hits: Sequence[StringHit], limit: int = 12, unreadab
     return '\n'.join(lines)
 
 
-def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool]:
+def _porcelain_tracked(tag: str, line: str, records: Iterator[str], *, nul: bool) -> tuple[str, str]:
+    raw_path = line.split(' ', 8 if tag == '1' else 9)[-1]
+    path = raw_path if tag == '1' or nul else raw_path.partition('\t')[0]
+    if tag == '2' and nul:
+        next(records, None)  # source path, already staged
+    return line[2:4], path
+
+
+def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tuple[str, ...]]:
     nul = '\0' in output
     records = iter(output.split('\0') if nul else output.splitlines())
     headers: dict[str, str] = {}
     paths: list[str] = []
+    partial: set[str] = set()
+    staged_deleted: set[str] = set()
+    untracked: list[str] = []
     conflicts = False
     for line in records:
         tag, _, body = line.partition(' ')
         if tag == '#':
             name, _, value = body.partition(' ')
             headers[name] = value
-        elif tag == '?':
-            if not is_ignored_build_output(body):
-                paths.append(body)
-        elif tag == '1':
-            paths.append(line.split(' ', 8)[-1])
-        elif tag == '2':
-            dest = line.split(' ', 9)[-1]
-            paths.append(dest if nul else dest.partition('\t')[0])
-            if nul:
-                next(records, None)  # source path, already staged
+        elif tag == '?' and not is_ignored_build_output(body):
+            paths.append(body)
+            untracked.append(body)
+        elif tag in {'1', '2'}:
+            xy, path = _porcelain_tracked(tag, line, records, nul=nul)
+            paths.append(path)
+            if not is_ignored_build_output(path):
+                if '.' not in xy:
+                    partial.add(path)
+                elif xy == 'D.':
+                    staged_deleted.add(path.replace('\\', '/').casefold())
         elif tag == 'u':
             conflicts = True
             paths.append(line.split(' ', 10)[-1])
-    return headers, paths, conflicts
+    partial.update(path for path in untracked if path.replace('\\', '/').casefold() in staged_deleted)
+    return headers, paths, conflicts, tuple(sorted(p.replace('\\', '/') for p in partial))
 
 
 def parse_porcelain_v2(output: str) -> ParsedPorcelain:
     """Accept the NUL-delimited form used on disk and the line-oriented form."""
-    headers, paths, conflicts = _porcelain_paths(output)
+    headers, paths, conflicts, partial = _porcelain_paths(output)
     head = headers.get('branch.head')
     detached = head == '(detached)'
     ahead, behind = headers.get('branch.ab', '+0 -0').split()
@@ -207,6 +231,7 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
         -int(behind),
         normalized,
         conflicts,
+        partial,
     )
 
 
@@ -301,5 +326,8 @@ def incoming_profile_deletes(
 def incoming_protected_hits(
     changes: Sequence[tuple[str, str]], protected: Collection[str], scope_prefix: str
 ) -> tuple[str, ...]:
+    folded_protected = tuple(item.replace('\\', '/').casefold() for item in protected)
     relative = {scoped for _, path in changes if (scoped := _strip_scope(path, scope_prefix)) is not None}
-    return tuple(sorted(path for path in relative if is_protected(path, protected)))
+    return tuple(
+        sorted(path for path in relative if is_protected(path.replace('\\', '/').casefold(), folded_protected))
+    )
