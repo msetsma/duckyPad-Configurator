@@ -85,11 +85,20 @@ describe('script editor', () => {
     expect(screen.getByRole('heading', { name: 'Renamed' })).toBeInTheDocument();
   });
 
-  it('hides the script panel for an empty slot (G5)', async () => {
+  it('shows an empty script box for an empty slot and makes a draft key when typed into (G5)', async () => {
     const { fake } = await openFolder();
     await selectKey(fake, 0);
     await act(() => fake.send({ type: 'cmd', id: 2, command: { name: 'select_key', slot: 1 } }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Script', hidden: true })).toBeNull());
+    await screen.findByText(/^Empty slot: type a script to make key K2/);
+    const box = screen.getByRole('textbox', { name: 'On Press script' });
+    expect(textOf(box)).toBe('');
+    type(box, 'STRING hi');
+    await waitFor(
+      () => expect(commands(fake)).toContainEqual({ name: 'store_script', profile: 0, slot: 1, tab: 'press', text: 'STRING hi' }),
+      { timeout: 2000 },
+    );
+    expect(commands(fake)).toContainEqual({ name: 'rename_key', profile: 0, slot: 1, text: 'K2' });
+    await waitFor(() => expect(screen.queryByText(/^Empty slot: type a script to make key K2/)).toBeNull());
   });
 
   it('sends the text after a pause, then the check, and marks the error line', async () => {
