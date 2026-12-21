@@ -184,6 +184,7 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     session.settings.user_header_line_list = scratch.settings.user_header_line_list
     session.skipped_on_load = scratch.skipped_on_load
     session.saved = scratch.saved
+    session.source_is_pro = scratch.source_is_pro
     session.open_copy(None)
     ports.status.set('Selected: ' + scratch.root_path)
     ports.grid.ui_reset()
@@ -219,6 +220,7 @@ def _copy_session(scratch: Session, copy: PadCopy) -> Session:
     )
     target.device.device_type = scratch.device.device_type
     target.device.connection_type = target.device.local_dir
+    target.source_is_pro = scratch.source_is_pro
     target.open_copy(copy)
     return target
 

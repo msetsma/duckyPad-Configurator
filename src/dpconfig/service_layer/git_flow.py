@@ -75,7 +75,33 @@ def init_repo(session: Session, ports: GitPorts) -> GitStatus | None:
         return _failed(session, ports, 'Git init', exc)
 
 
-def _save_before_commit(session: Session, ports: GitPorts) -> bool:
+@dataclass(frozen=True)
+class _PinnedHead:
+    ref: str | None
+    sha: str | None
+
+
+def _capture_head(ports: GitPorts, root: str) -> _PinnedHead:
+    return _PinnedHead(
+        ports.file_job(partial(ports.git.head_ref, root)), ports.file_job(partial(ports.git.head_sha, root))
+    )
+
+
+def _verify_pinned(ports: GitPorts, root: str, pinned: _PinnedHead, *, verb: str | None = None) -> None:
+    if verb is not None:
+        operation = ports.file_job(partial(ports.git.in_progress_operation, root))
+        if operation is not None:
+            raise GitError(f'Finish or abort the in-progress git {operation} before {verb}.')
+    if (
+        ports.file_job(partial(ports.git.head_ref, root)) != pinned.ref
+        or ports.file_job(partial(ports.git.head_sha, root)) != pinned.sha
+    ):
+        raise GitError(
+            'The repository changed (HEAD changed) while waiting for confirmation. Review changes and try again.'
+        )
+
+
+def _save_before_commit(session: Session, ports: GitPorts, root: str, pinned: _PinnedHead) -> bool:
     if not session.has_unsaved_changes():
         return True
     if not ports.dialogs.askyesno_warning(
@@ -85,6 +111,8 @@ def _save_before_commit(session: Session, ports: GitPorts) -> bool:
     ):
         ports.status.set('Commit cancelled')
         return False
+    _verify_pinned(ports, root, pinned, verb='committing')
+    _check_commit_preconditions(ports, root)
     ports.save_copy()
     return not session.has_unsaved_changes()
 
@@ -115,9 +143,11 @@ def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
             raise GitError('Enter a commit message.')
         state = _inspect(session, ports)
         root = _repository(state)
+        pinned = _capture_head(ports, root)
         _check_commit_preconditions(ports, root)
-        if not _save_before_commit(session, ports):
+        if not _save_before_commit(session, ports, root, pinned):
             return _inspect(session, ports)
+        _verify_pinned(ports, root, pinned, verb='committing')
         staged = ports.file_job(partial(ports.git.prepare_commit, root))
         if not staged.staged_paths:
             ports.dialogs.showinfo('Git commit', 'Nothing to commit: working tree is clean.')
@@ -125,6 +155,7 @@ def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
         if not _confirm_staged_scripts(ports, git_rules.scan_script_blobs(staged.scripts)):
             ports.status.set('Commit cancelled')
             return _inspect(session, ports)
+        _verify_pinned(ports, root, pinned, verb='committing')
         outcome = ports.file_job(partial(ports.git.finalize_commit, root, message, staged))
         if outcome.tree_changed:
             ports.dialogs.showwarning(
@@ -173,7 +204,8 @@ def _confirm_incoming(
 
 
 def pull(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
-    return _pull(session, ports, syncing=False)
+    ok, state, _ = _pull(session, ports, syncing=False)
+    return ok, state
 
 
 def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus, root: str) -> bool:
@@ -197,22 +229,11 @@ def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus, root: s
 
 
 def _revalidate_before_merge(
-    session: Session,
-    ports: GitPorts,
-    root: str,
-    *,
-    local_ref: str | None,
-    local_sha: str,
-    changes: tuple[tuple[str, str], ...],
+    session: Session, ports: GitPorts, root: str, pinned: _PinnedHead, changes: tuple[tuple[str, str], ...]
 ) -> None:
+    _verify_pinned(ports, root, pinned, verb='pulling')
     current = _inspect(session, ports)
-    if (
-        ports.file_job(partial(ports.git.in_progress_operation, root)) is not None
-        or current.has_conflicts
-        or current.changed_files
-        or ports.file_job(partial(ports.git.head_ref, root)) != local_ref
-        or ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD')) != local_sha
-    ):
+    if current.has_conflicts or current.changed_files:
         raise GitError('The repository changed while waiting for confirmation. Review changes and try again.')
     ignored = ports.file_job(partial(ports.git.conflicting_ignored_files, root, changes))
     if ignored:
@@ -220,19 +241,17 @@ def _revalidate_before_merge(
 
 
 def _apply_fetched_pull(
-    session: Session, ports: GitPorts, state: GitStatus, root: str
-) -> tuple[bool, GitStatus | None]:
+    session: Session, ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead
+) -> tuple[bool, GitStatus | None, _PinnedHead]:
     if state.ahead:
         ports.dialogs.showerror('Git pull', 'The branches have diverged. Reconcile them in Git before pulling.')
-        return False, state
-    local_ref = ports.file_job(partial(ports.git.head_ref, root))
-    local_sha = ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD'))
+        return False, state, pinned
     target_sha = ports.file_job(partial(ports.git.resolve_ref, root, '@{u}'))
     changes = ports.file_job(partial(ports.git.incoming_changes, root, target_sha))
     if not _confirm_incoming(session, ports, root, target_sha, changes):
         ports.status.set('Pull cancelled')
-        return False, state
-    _revalidate_before_merge(session, ports, root, local_ref=local_ref, local_sha=local_sha, changes=changes)
+        return False, state, pinned
+    _revalidate_before_merge(session, ports, root, pinned, changes)
     try:
         ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
     except GitError:
@@ -244,31 +263,36 @@ def _apply_fetched_pull(
             'Git updated the folder, but the updated profiles could not be loaded. '
             'Editing and Save are disabled until you fix the files and reopen the folder.'
         )
+    updated_pinned = _PinnedHead(pinned.ref, ports.file_job(partial(ports.git.head_sha, root)))
     ports.status.set(f'Pulled from {state.upstream}')
-    return True, _inspect(session, ports)
+    return True, _inspect(session, ports), updated_pinned
 
 
-def _pull(session: Session, ports: GitPorts, *, syncing: bool) -> tuple[bool, GitStatus | None]:
+def _pull(session: Session, ports: GitPorts, *, syncing: bool) -> tuple[bool, GitStatus | None, _PinnedHead | None]:
     try:
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
+        pinned = _capture_head(ports, root)
         if not _may_start_pull(session, ports, state, root):
-            return False, state
+            return False, state, pinned
+        _verify_pinned(ports, root, pinned, verb='pulling')
         ports.file_job(partial(ports.git.fetch, root))
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
         if not state.behind:
             ports.status.set('Already in sync.' if syncing and not state.ahead else 'Already up to date.')
-            return True, state
-        return _apply_fetched_pull(session, ports, state, root)
+            return True, state, pinned
+        return _apply_fetched_pull(session, ports, state, root, pinned)
     except GitError as exc:
-        return False, _failed(session, ports, 'Git pull', exc)
+        return False, _failed(session, ports, 'Git pull', exc), None
 
 
-def push(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
+def _push(session: Session, ports: GitPorts, *, pinned: _PinnedHead | None = None) -> tuple[bool, GitStatus | None]:
     try:
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
+        active = _capture_head(ports, root) if pinned is None else pinned
+        _verify_pinned(ports, root, active, verb='pushing')
         if state.behind:
             ports.dialogs.showerror('Git push', 'The remote has newer commits. Pull before pushing.')
             return False, state
@@ -282,8 +306,12 @@ def push(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
         return False, _failed(session, ports, 'Git push', exc)
 
 
+def push(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
+    return _push(session, ports)
+
+
 def sync(session: Session, ports: GitPorts) -> GitStatus | None:
-    ok, state = _pull(session, ports, syncing=True)
+    ok, state, pinned = _pull(session, ports, syncing=True)
     if ok and state and state.ahead:
-        return push(session, ports)[1]
+        return _push(session, ports, pinned=pinned)[1]
     return state

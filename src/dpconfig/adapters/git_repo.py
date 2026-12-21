@@ -50,6 +50,7 @@ class GitAdapter(Protocol):
     def init(self, folder: str) -> GitStatus: ...
     def in_progress_operation(self, repo_root: str) -> str | None: ...
     def head_ref(self, repo_root: str) -> str | None: ...
+    def head_sha(self, repo_root: str) -> str | None: ...
     def partially_staged_paths(self, repo_root: str) -> tuple[str, ...]: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
@@ -205,7 +206,7 @@ class SystemGit:
     def head_ref(self, repo_root: str) -> str | None:
         return self._run(repo_root, 'symbolic-ref', '--quiet', 'HEAD', allow=(1,)).stdout.strip() or None
 
-    def _head_sha(self, repo_root: str) -> str | None:
+    def head_sha(self, repo_root: str) -> str | None:
         return (
             self._run(repo_root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', allow=(1, 128)).stdout.strip()
             or None
@@ -259,6 +260,9 @@ class SystemGit:
     def _stage_working_changes(
         self, repo_root: str, *, head_sha: str | None, index_file: Path | None, newly_staged: list[str] | None = None
     ) -> None:
+        status = self._status(repo_root, index_file=index_file)
+        if status.partially_staged:
+            raise GitError(git_rules.format_partially_staged(status.partially_staged))
         already_staged = set(self._cached_paths(repo_root, head_sha, index_file=index_file))
         tracked = self._run(repo_root, 'ls-files', '-z', index_file=index_file).stdout.split('\0')
         outputs = [p for p in tracked if p and git_rules.is_ignored_build_output(p)]
@@ -266,10 +270,7 @@ class SystemGit:
             if newly_staged is not None:
                 newly_staged.extend(p for p in chunk if p not in already_staged)
             self._run(repo_root, 'rm', '--cached', '--ignore-unmatch', '--', *chunk, index_file=index_file)
-        status = self._status(repo_root, index_file=index_file)
-        if status.partially_staged:
-            raise GitError(git_rules.format_partially_staged(status.partially_staged))
-        to_stage = [p for p in git_rules.stageable_paths(status.changed_files) if p not in already_staged]
+        to_stage = git_rules.stageable_paths(status.worktree_changed)
         for chunk in batched(to_stage, 50, strict=False):
             if newly_staged is not None:
                 newly_staged.extend(chunk)
@@ -290,6 +291,11 @@ class SystemGit:
             with contextlib.suppress(GitError):
                 self._run(repo_root, 'reset', '-q', '--', *chunk)
 
+    def _write_tree_or_none(self, repo_root: str) -> str | None:
+        with contextlib.suppress(GitError):
+            return self._run(repo_root, 'write-tree').stdout.strip()
+        return None
+
     def _finish_commit(self, repo_root: str, staged: StagedCommit) -> CommitOutcome:
         committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()
         return CommitOutcome(self._last_commit(repo_root), tree_changed=committed_tree != staged.tree_sha)
@@ -297,7 +303,7 @@ class SystemGit:
     def prepare_commit(self, repo_root: str) -> StagedCommit:
         self._require_clean_preconditions(repo_root, 'committing')
         head_ref = self.head_ref(repo_root)
-        head_sha = self._head_sha(repo_root)
+        head_sha = self.head_sha(repo_root)
         previous_index = self._read_index_bytes(repo_root)
         temp_index = self._make_temp_index(previous_index)
         try:
@@ -311,12 +317,15 @@ class SystemGit:
         finally:
             temp_index.unlink(missing_ok=True)
 
+    def _require_head_unchanged(self, repo_root: str, staged: StagedCommit) -> None:
+        if self.head_ref(repo_root) != staged.head_ref or self.head_sha(repo_root) != staged.head_sha:
+            raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
+
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome:
         if not staged.tree_sha:
             raise GitError('Nothing to commit: working tree is clean.')
         self._require_clean_preconditions(repo_root, 'committing')
-        if self.head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
-            raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
+        self._require_head_unchanged(repo_root, staged)
         if self._read_index_bytes(repo_root) != staged.previous_index:
             raise GitError('The Git index changed while waiting for confirmation. Review changes and commit again.')
         newly_staged: list[str] = []
@@ -324,13 +333,18 @@ class SystemGit:
             self._stage_working_changes(repo_root, head_sha=staged.head_sha, index_file=None, newly_staged=newly_staged)
             if self._run(repo_root, 'write-tree').stdout.strip() != staged.tree_sha:
                 raise GitError('Files changed while waiting for confirmation. Review changes and commit again.')
-            if self.head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
-                raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
+            self._require_head_unchanged(repo_root, staged)
+        except Exception:
+            if self.head_sha(repo_root) == staged.head_sha:
+                self._unstage(repo_root, newly_staged)
+            raise
+        try:
             self._run(repo_root, 'commit', '-m', message)
         except Exception:
-            if self._head_sha(repo_root) != staged.head_sha:
+            if self.head_sha(repo_root) != staged.head_sha:
                 return self._finish_commit(repo_root, staged)
-            self._unstage(repo_root, newly_staged)
+            if self._write_tree_or_none(repo_root) == staged.tree_sha:
+                self._unstage(repo_root, newly_staged)
             raise
         return self._finish_commit(repo_root, staged)
 

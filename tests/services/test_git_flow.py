@@ -73,7 +73,7 @@ def peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
 def _command(
     peer: Peer,
     name: str,
-    answers: Sequence[bool | None] = (),
+    answers: Sequence[bool | str | None] = (),
     *,
     on_question: Callable[[dict[str, Any]], None] | None = None,
     **fields: object,
@@ -531,7 +531,7 @@ def test_cancelled_save_and_nested_save_commit_preserve_2020_key_slots(peer: Pee
     after_cancelled_save = _command(peer, 'git_pull')
     assert [key['slot'] for key in after_cancelled_save['profile']['keys']] == [4]
 
-    _command(peer, 'store_header', text='DEFINE X 1\n')
+    _command(peer, 'store_header', text='REM pro layout\n')
     _command(peer, 'git_commit', [True, True], message='save and commit pro layout')
     _command(peer, 'git_push')
     _git(other, 'pull', '--ff-only', 'origin', 'main')

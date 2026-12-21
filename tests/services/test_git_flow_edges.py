@@ -1,16 +1,23 @@
 import shutil
+import subprocess
 import threading
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from core_process.core_support import Peer
 
-from dpconfig.adapters import text_io
+from dpconfig.adapters import ds_stdlib, text_io
 from dpconfig.adapters.git_repo import SystemGit
 from dpconfig.domain.domain_errors import GitError
+from dpconfig.entrypoints.core_process.core import Core, build_core
+from dpconfig.entrypoints.core_process.operations import Adapters
+from dpconfig.entrypoints.core_process.transport import LineWriter
+from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.app_state import AppState
 from services.test_git_flow import _clone_pair, _command, _git, _profile, open_peer
 
 
@@ -196,7 +203,7 @@ def test_failed_commit_uses_git_reset_and_preserves_concurrent_staged_work(tmp_p
     assert len(errors) == 1
     assert _git(folder, 'show', ':profile_Desk/key1.txt') == 'DELAY 777'
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 888\n'
-    assert 'profile_Desk/key2.txt' not in _git(folder, 'diff', '--cached', '--name-only').splitlines()
+    assert _git(folder, 'show', ':profile_Desk/key2.txt') == 'DELAY 200'
 
 
 def test_slow_post_commit_timeout_reports_committed_without_unstaging(tmp_path: Path) -> None:
@@ -368,3 +375,313 @@ def test_commit_refuses_in_progress_merge_before_nested_save(peer: Peer, tmp_pat
     assert refused['questions'][0]['kind'] == 'showerror'
     assert 'in-progress git merge' in refused['questions'][0]['message']
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 999\n'
+
+
+def test_use_uh_and_numeric_define_trigger_password_warning(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'header_pin'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(folder / 'user_header.txt', 'DEFINE TYPE STRING\nDEFINE PIN 123456\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    text_io.write_text(desk / 'key2.txt', 'USE_UH\nSTRING PIN\n')
+    _git(folder, 'init')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'base')
+
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+
+    text_io.write_text(desk / 'key1.txt', 'USE_UH\nTYPE synthetic_pw\n')
+    use_uh_warn = _command(peer, 'git_commit', [False], message='uses unchanged header alias')
+    assert use_uh_warn['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'profile_Desk/key1.txt:1' in use_uh_warn['questions'][0]['message']
+    assert 'USE_UH' in use_uh_warn['questions'][0]['message']
+    assert 'synthetic_pw' not in use_uh_warn['questions'][0]['message']
+
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    text_io.write_text(folder / 'user_header.txt', 'DEFINE TYPE STRING\nDEFINE PIN 846291\n')
+    pin_warn = _command(peer, 'git_commit', [False], message='changed numeric pin')
+    assert pin_warn['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'user_header.txt:2' in pin_warn['questions'][0]['message']
+    assert 'DEFINE' in pin_warn['questions'][0]['message']
+    assert '846291' not in pin_warn['questions'][0]['message']
+
+
+def test_failed_commit_leaves_index_alone_when_same_file_restaged_during_hook(tmp_path: Path) -> None:
+    if not shutil.which('git'):
+        pytest.skip('Git is not installed')
+    folder = tmp_path / 'same_file_hook'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(folder, 'init')
+    _git(folder, 'config', 'user.name', 'Test')
+    _git(folder, 'config', 'user.email', 'test@example.invalid')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'base')
+
+    ready = tmp_path / 'same_ready'
+    release = tmp_path / 'same_release'
+    hook = folder / '.git' / 'hooks' / 'pre-commit'
+    text_io.write_text(
+        hook,
+        f'#!/bin/sh\ntouch "{ready.as_posix()}"\n'
+        f'i=0\nwhile [ ! -f "{release.as_posix()}" ] && [ "$i" -lt 100 ]; do sleep 0.05; i=$((i+1)); done\n'
+        'exit 1\n',
+    )
+    hook.chmod(0o755)
+
+    text_io.write_text(desk / 'key1.txt', 'DELAY 200\n')
+    git = SystemGit()
+    staged = git.prepare_commit(str(folder))
+    errors: list[GitError] = []
+
+    def run_finalize() -> None:
+        try:
+            git.finalize_commit(str(folder), 'rejected commit', staged)
+        except GitError as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=run_finalize)
+    thread.start()
+    deadline = time.monotonic() + 10.0
+    while not ready.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert ready.exists()
+
+    text_io.write_text(desk / 'key1.txt', 'DELAY 777\n')
+    _git(folder, 'add', 'profile_Desk/key1.txt')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 888\n')
+    release.write_text('go', encoding='utf-8')
+    thread.join(timeout=15.0)
+
+    assert len(errors) == 1
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'DELAY 10'
+    assert _git(folder, 'show', ':profile_Desk/key1.txt') == 'DELAY 777'
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 888\n'
+
+
+def _setup_two_branch_repo(tmp_path: Path) -> tuple[Path, Path, Path, Path, str, str]:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+
+    _git(local, 'checkout', '-b', 'side')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 999\n')
+    _git(local, 'add', 'profile_Desk/key1.txt')
+    _git(local, 'commit', '-m', 'side base')
+    _git(local, 'push', '-u', 'origin', 'side')
+    side_remote_before = _git(remote, 'rev-parse', 'refs/heads/side')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 666\n')
+    _git(local, 'add', 'profile_Desk/key1.txt')
+    _git(local, 'commit', '-m', 'unpushed on side')
+
+    _git(local, 'checkout', 'main')
+    _git(local, 'branch', 'same_sha')
+    same_sha_before = _git(local, 'rev-parse', 'refs/heads/same_sha')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    return remote, local, other, desk, side_remote_before, same_sha_before
+
+
+def test_branch_switch_or_merge_during_early_questions_aborts_commit_pull_and_sync(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other, desk, side_remote_before, same_sha_before = _setup_two_branch_repo(tmp_path)
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    _command(peer, 'store_header', text='REM edit\n')
+
+    def switch_to_side(q: dict[str, Any]) -> None:
+        if q['title'] == 'Unsaved changes':
+            _git(local, 'switch', 'side')
+
+    refused_switch = _command(peer, 'git_commit', [True, None], on_question=switch_to_side, message='wrong branch')
+    assert refused_switch['questions'][1]['kind'] == 'showerror'
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 666\n'
+    _git(local, 'switch', 'main')
+
+    def start_merge(q: dict[str, Any]) -> None:
+        if q['title'] == 'Unsaved changes':
+            _git(local, 'merge', '--no-ff', '--no-commit', 'side')
+
+    refused_merge = _command(peer, 'git_commit', [True, None], on_question=start_merge, message='merge during prompt')
+    assert refused_merge['questions'][1]['kind'] == 'showerror'
+    assert 'in-progress git merge' in refused_merge['questions'][1]['message']
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 666\n'
+    _git(local, 'merge', '--abort')
+
+    def switch_during_preview(q: dict[str, Any]) -> None:
+        if q['kind'] == 'save_preview':
+            _git(local, 'switch', 'same_sha')
+
+    refused_preview = _command(
+        peer, 'git_commit', [True, True, None], on_question=switch_during_preview, message='preview switch'
+    )
+    assert refused_preview['questions'][-1]['kind'] == 'showerror'
+    assert _git(local, 'rev-parse', 'refs/heads/same_sha') == same_sha_before
+    _git(local, 'checkout', '--', '.')
+    (local / 'user_header.txt').unlink(missing_ok=True)
+    _git(local, 'switch', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    _command(peer, 'store_header', text='REM sync edit\n')
+    refused_sync = _command(peer, 'git_sync', [True, None], on_question=switch_to_side)
+    assert refused_sync['questions'][1]['kind'] == 'showerror'
+    assert _git(remote, 'rev-parse', 'refs/heads/side') == side_remote_before
+    _git(local, 'switch', 'main')
+
+    _git(other, 'checkout', 'side')
+    text_io.write_text(other / 'profile_Desk' / 'key1.txt', 'DELAY 444\n')
+    _git(other, 'add', 'profile_Desk/key1.txt')
+    _git(other, 'commit', '-m', 'remote side update')
+    _git(other, 'push', 'origin', 'side')
+    _git(local, 'switch', 'side')
+    _git(local, 'reset', '--hard', 'origin/side~1')
+    side_local_before = _git(local, 'rev-parse', 'HEAD')
+    _git(local, 'switch', 'main')
+
+    refused_pull = _command(peer, 'git_pull', [True, None], on_question=switch_to_side)
+    assert refused_pull['questions'][1]['kind'] == 'showerror'
+    assert _git(local, 'rev-parse', 'refs/heads/side') == side_local_before
+
+
+def test_connect_folder_fallback_preserves_2020_layout_across_pull(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    if not shutil.which('git'):
+        pytest.skip('Git is not installed')
+    for role in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    remote, local, other = _clone_pair(tmp_path)
+    desk = local / 'profile_Desk'
+    desk.mkdir(parents=True)
+    text_io.write_text(desk / 'config.txt', 'z4 KeyFour\n')
+    text_io.write_text(desk / 'key4.txt', 'DELAY 10\n')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'dp20 base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(other / 'notes.txt', 'only notes\n')
+    _git(other, 'add', 'notes.txt')
+    _git(other, 'commit', '-m', 'notes only')
+    _git(other, 'push', 'origin', 'main')
+
+    def build(writer: LineWriter, app: AppState) -> Core:
+        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
+        base = Adapters.real(AppConfig.from_env({}))
+        adapters = replace(base, connect_deps=lambda ui: replace(base.connect_deps(ui), scan=list))
+        return build_core(writer, app, adapters)
+
+    client = Peer(build=build)
+    try:
+        client.hello()
+        opened = _command(client, 'connect', [True, str(local), False, True])
+        assert [key['slot'] for key in opened['profile']['keys']] == [4]
+        pulled = _command(client, 'git_pull')
+        assert [key['slot'] for key in pulled['profile']['keys']] == [4]
+    finally:
+        client.close()
+
+
+def test_commit_stages_intent_to_add_and_recreated_rename_source(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'intent_and_rename'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    text_io.write_text(folder / 'notes.txt', 'original\n')
+    _git(folder, 'init')
+    _git(folder, 'add', '-N', 'profile_Desk/key1.txt')
+
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    first = _command(peer, 'git_commit', message='unborn intent-to-add')
+    assert first['git']['dirty_count'] == 0
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'DELAY 10'
+
+    text_io.write_text(desk / 'key2.txt', 'DELAY 222\n')
+    _git(folder, 'add', '-N', 'profile_Desk/key2.txt')
+    second = _command(peer, 'git_commit', message='normal intent-to-add')
+    assert second['git']['dirty_count'] == 0
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key2.txt') == 'DELAY 222'
+
+    _git(folder, 'mv', 'notes.txt', 'archive.txt')
+    text_io.write_text(folder / 'notes.txt', 'replacement\n')
+    third = _command(peer, 'git_commit', message='recreated rename source')
+    assert third['git']['dirty_count'] == 0
+    assert _git(folder, 'show', 'HEAD:archive.txt') == 'original'
+    assert _git(folder, 'show', 'HEAD:notes.txt') == 'replacement'
+
+
+def test_commit_refuses_partially_staged_build_outputs_without_losing_index_blob(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'staged_build'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(folder, 'init')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'base')
+
+    (desk / 'state_dpp.sps').write_bytes(b'staged-state')
+    _git(folder, 'add', '-f', 'profile_Desk/state_dpp.sps')
+    (desk / 'state_dpp.sps').unlink()
+    text_io.write_text(desk / 'key1.txt', 'DELAY 20\n')
+    hook = folder / '.git' / 'hooks' / 'pre-commit'
+    text_io.write_text(hook, '#!/bin/sh\nexit 1\n')
+    hook.chmod(0o755)
+
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    refused_ad = _command(peer, 'git_commit', [None], message='ad build output')
+    assert refused_ad['questions'][0]['kind'] == 'showerror'
+    assert 'state_dpp.sps' in refused_ad['questions'][0]['message']
+    assert _git(folder, 'show', ':profile_Desk/state_dpp.sps') == 'staged-state'
+
+    _git(folder, 'reset', '-q', '--', 'profile_Desk/state_dpp.sps')
+    (desk / 'key1.dsb').write_bytes(b'staged-dsb')
+    _git(folder, 'add', '-f', 'profile_Desk/key1.dsb')
+    (desk / 'key1.dsb').write_bytes(b'worktree-dsb')
+    refused_am = _command(peer, 'git_commit', [None], message='am build output')
+    assert refused_am['questions'][0]['kind'] == 'showerror'
+    assert 'key1.dsb' in refused_am['questions'][0]['message']
+    assert _git(folder, 'show', ':profile_Desk/key1.dsb') == 'staged-dsb'
+
+    _git(folder, 'commit', '--no-verify', '-m', 'track dsb')
+    (desk / 'key1.dsb').write_bytes(b'staged-dsb-v2')
+    _git(folder, 'add', '-f', 'profile_Desk/key1.dsb')
+    (desk / 'key1.dsb').write_bytes(b'worktree-dsb-v3')
+    refused_mm = _command(peer, 'git_commit', [None], message='mm build output')
+    assert refused_mm['questions'][0]['kind'] == 'showerror'
+    assert 'key1.dsb' in refused_mm['questions'][0]['message']
+    assert _git(folder, 'show', ':profile_Desk/key1.dsb') == 'staged-dsb-v2'
+
+
+def test_finalize_commit_raises_when_head_moves_before_git_commit_starts(tmp_path: Path) -> None:
+    if not shutil.which('git'):
+        pytest.skip('Git is not installed')
+    folder = tmp_path / 'head_race'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(folder, 'init')
+    _git(folder, 'config', 'user.name', 'Test')
+    _git(folder, 'config', 'user.email', 'test@example.invalid')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'base')
+
+    text_io.write_text(desk / 'key1.txt', 'DELAY 50\n')
+    staged = SystemGit().prepare_commit(str(folder))
+    raced = {'done': False}
+
+    class _HeadRacingGit(SystemGit):
+        def _run(
+            self, folder: str, command: str, *args: str, allow: tuple[int, ...] = (), index_file: Path | None = None
+        ) -> subprocess.CompletedProcess[str]:
+            result = super()._run(folder, command, *args, allow=allow, index_file=index_file)
+            if command == 'write-tree' and index_file is None and not raced['done']:
+                raced['done'] = True
+                _git(Path(folder), 'commit', '--allow-empty', '-m', 'other writer')
+            return result
+
+    with pytest.raises(GitError, match='HEAD changed'):
+        _HeadRacingGit().finalize_commit(str(folder), 'our commit', staged)

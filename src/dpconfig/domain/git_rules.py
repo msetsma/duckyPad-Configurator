@@ -81,6 +81,7 @@ class ParsedPorcelain:
     changed_files: tuple[str, ...]
     has_conflicts: bool
     partially_staged: tuple[str, ...] = ()
+    worktree_changed: tuple[str, ...] = ()
 
 
 def is_ignored_build_output(rel_path: str) -> bool:
@@ -105,19 +106,17 @@ def merge_gitignore(existing: str | None) -> str:
     return text + ''.join(rule + '\n' for rule in ('*.dsb', 'state_dpp.sps') if rule not in lines)
 
 
-_TYPING_COMMANDS = frozenset({'STRING', 'STRINGLN', 'STRING_DELAY', 'STRINGLN_DELAY', 'STRING_BLOCK', 'STRINGLN_BLOCK'})
+_PASSWORD_WORDS = frozenset(
+    {'STRING', 'STRINGLN', 'STRING_DELAY', 'STRINGLN_DELAY', 'STRING_BLOCK', 'STRINGLN_BLOCK', 'DEFINE', 'USE_UH'}
+)
 _WORD_RE = re.compile(r'[A-Za-z0-9_]+')
-_NUMBER_RE = re.compile(r'^[+-]?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+(?:\.\d+)?)$')
 
 
 def _line_hit(line: str) -> str | None:
     for word in _WORD_RE.findall(line):
         upper = word.upper()
-        if upper in _TYPING_COMMANDS:
+        if upper in _PASSWORD_WORDS:
             return upper
-    parts = line.split(maxsplit=2)
-    if parts and parts[0].upper() == 'DEFINE' and (len(parts) < 3 or not _NUMBER_RE.fullmatch(parts[2].strip())):
-        return 'DEFINE'
     return None
 
 
@@ -159,7 +158,7 @@ def format_partially_staged(paths: Sequence[str], limit: int = 12) -> str:
 def format_password_warning(hits: Sequence[StringHit], limit: int = 12, unreadable: Sequence[str] = ()) -> str:
     lines = [
         (
-            'These scripts type text, define non-numeric macros, or could not be decoded cleanly. '
+            'These scripts type text, define macros, import the user header, or could not be decoded cleanly. '
             'Check for passwords before committing. '
             'Anyone with access to the repository can read them in Git history.'
         ),
@@ -183,11 +182,21 @@ def _porcelain_tracked(tag: str, line: str, records: Iterator[str], *, nul: bool
     return line[2:4], path
 
 
-def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tuple[str, ...]]:
+def _classify_tracked(xy: str, path: str, partial: set[str], staged_deleted: set[str], worktree: list[str]) -> None:
+    if '.' not in xy:
+        partial.add(path)
+    elif xy == 'D.' and not is_ignored_build_output(path):
+        staged_deleted.add(path.replace('\\', '/').casefold())
+    if xy[1] != '.' and not is_ignored_build_output(path):
+        worktree.append(path)
+
+
+def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tuple[str, ...], tuple[str, ...]]:
     nul = '\0' in output
     records = iter(output.split('\0') if nul else output.splitlines())
     headers: dict[str, str] = {}
     paths: list[str] = []
+    worktree: list[str] = []
     partial: set[str] = set()
     staged_deleted: set[str] = set()
     untracked: list[str] = []
@@ -199,25 +208,24 @@ def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tupl
             headers[name] = value
         elif tag == '?' and not is_ignored_build_output(body):
             paths.append(body)
+            worktree.append(body)
             untracked.append(body)
         elif tag in {'1', '2'}:
             xy, path = _porcelain_tracked(tag, line, records, nul=nul)
             paths.append(path)
-            if not is_ignored_build_output(path):
-                if '.' not in xy:
-                    partial.add(path)
-                elif xy == 'D.':
-                    staged_deleted.add(path.replace('\\', '/').casefold())
+            _classify_tracked(xy, path, partial, staged_deleted, worktree)
         elif tag == 'u':
             conflicts = True
             paths.append(line.split(' ', 10)[-1])
     partial.update(path for path in untracked if path.replace('\\', '/').casefold() in staged_deleted)
-    return headers, paths, conflicts, tuple(sorted(p.replace('\\', '/') for p in partial))
+    norm_partial = tuple(sorted(p.replace('\\', '/') for p in partial))
+    norm_worktree = tuple(sorted({p.replace('\\', '/') for p in worktree}))
+    return headers, paths, conflicts, norm_partial, norm_worktree
 
 
 def parse_porcelain_v2(output: str) -> ParsedPorcelain:
     """Accept the NUL-delimited form used on disk and the line-oriented form."""
-    headers, paths, conflicts, partial = _porcelain_paths(output)
+    headers, paths, conflicts, partial, worktree = _porcelain_paths(output)
     head = headers.get('branch.head')
     detached = head == '(detached)'
     ahead, behind = headers.get('branch.ab', '+0 -0').split()
@@ -232,6 +240,7 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
         normalized,
         conflicts,
         partial,
+        worktree,
     )
 
 

@@ -7,36 +7,37 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     hits = rules.scan_script_strings(
         {
             key: (
-                'REM substring note\nVAR $MY_STRING = 1\nDEFINE NUM 42\nDEFINE HEX 0x1F\n'
+                'REM substring note\nVAR $MY_STRING = 1\nDELAY 42\n'
                 'REM STRING private\n// STRING private\nSTRING  \n  STRING private\nstringln private\n'
                 'STRING_DELAY 20 private\nSTRINGLN_DELAY 20 private\n'
                 'STRING_BLOCK\nprivate\nEND_STRING\nSTRINGLN_BLOCK\nprivate\nEND_STRINGLN\n'
-                'DEFINE TYPE STRING\nDEFINE LOGIN STRING private\nDEFINE SECRET private\n'
+                'DEFINE TYPE STRING\nDEFINE PIN 846291\nUSE_UH\n'
             ),
-            'user_header.txt': 'DEFINE HEADER_SECRET private\nDEFINE OK 10\n',
+            'user_header.txt': 'DEFINE HEADER_SECRET private\nDEFINE PIN 1234\n',
             'notes.txt': 'STRING private',
         }
     )
     assert hits == (
+        StringHit(key, 4, 'STRING'),
         StringHit(key, 5, 'STRING'),
         StringHit(key, 6, 'STRING'),
         StringHit(key, 7, 'STRING'),
-        StringHit(key, 8, 'STRING'),
-        StringHit(key, 9, 'STRINGLN'),
-        StringHit(key, 10, 'STRING_DELAY'),
-        StringHit(key, 11, 'STRINGLN_DELAY'),
-        StringHit(key, 12, 'STRING_BLOCK'),
-        StringHit(key, 15, 'STRINGLN_BLOCK'),
-        StringHit(key, 18, 'STRING'),
-        StringHit(key, 19, 'STRING'),
-        StringHit(key, 20, 'DEFINE'),
+        StringHit(key, 8, 'STRINGLN'),
+        StringHit(key, 9, 'STRING_DELAY'),
+        StringHit(key, 10, 'STRINGLN_DELAY'),
+        StringHit(key, 11, 'STRING_BLOCK'),
+        StringHit(key, 14, 'STRINGLN_BLOCK'),
+        StringHit(key, 17, 'DEFINE'),
+        StringHit(key, 18, 'DEFINE'),
+        StringHit(key, 19, 'USE_UH'),
         StringHit('user_header.txt', 1, 'DEFINE'),
+        StringHit('user_header.txt', 2, 'DEFINE'),
     )
     warning = rules.format_password_warning(hits)
-    assert 'private' not in warning
-    assert 'passwords' in warning and f'{key}:15' in warning and 'And 1 more.' in warning
+    assert 'private' not in warning and '846291' not in warning and '1234' not in warning
+    assert 'passwords' in warning and f'{key}:14' in warning and 'And 2 more.' in warning
     full_warning = rules.format_password_warning(hits, limit=20)
-    assert 'user_header.txt:1' in full_warning and 'private' not in full_warning
+    assert 'user_header.txt:1' in full_warning and 'user_header.txt:2' in full_warning and 'private' not in full_warning
     assert rules.scan_script_strings(
         {
             'profile_Work/key1.txt': 'DEFINE DONE END_REM\nREM_BLOCK\nDONE\nSTRING synthetic_pw\n',
@@ -84,17 +85,23 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
         3,
         ('conflict here', 'new file', 'path with spaces', 'profile A/key1.txt', 'tracked.dsb'),
         True,
+        (),
+        ('path with spaces', 'profile A/key1.txt'),
     )
     assert rules.parse_porcelain_v2('# branch.oid (initial)\0# branch.head main\0').unborn
     assert rules.parse_porcelain_v2('# branch.head (detached)\n').detached
     partial = rules.parse_porcelain_v2(
         '# branch.head main\n'
         '1 MM N... 100644 100644 100644 a b notes.txt\n'
+        '1 AD N... 000000 100644 000000 000000 b state_dpp.sps\n'
+        '1 AM N... 000000 100644 100644 000000 b key1.dsb\n'
+        '1 .A N... 000000 000000 100644 000000 000000 intent.txt\n'
         '1 D. N... 100644 000000 000000 a 000000 kept.txt\n'
         '1 D. N... 100644 000000 000000 a 000000 build.dsb\n'
         '? kept.txt\n? build.dsb\n'
     )
-    assert partial.partially_staged == ('kept.txt', 'notes.txt')
+    assert partial.partially_staged == ('kept.txt', 'key1.dsb', 'notes.txt', 'state_dpp.sps')
+    assert partial.worktree_changed == ('intent.txt', 'kept.txt', 'notes.txt')
 
 
 def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
