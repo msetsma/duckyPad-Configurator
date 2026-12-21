@@ -112,26 +112,19 @@ def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
         if not staged.staged_paths:
             ports.dialogs.showinfo('Git commit', 'Nothing to commit: working tree is clean.')
             return _inspect(session, ports)
-        confirmed = False
-        try:
-            confirmed = _confirm_staged_scripts(ports, git_rules.scan_script_blobs(staged.scripts))
-            if confirmed:
-                summary = ports.file_job(partial(ports.git.finalize_commit, root, message, staged.previous_index))
-        except Exception:
-            if not confirmed:
-                ports.file_job(partial(ports.git.abort_commit, root, staged.previous_index))
-            raise
-        if not confirmed:
-            ports.file_job(partial(ports.git.abort_commit, root, staged.previous_index))
+        if not _confirm_staged_scripts(ports, git_rules.scan_script_blobs(staged.scripts)):
             ports.status.set('Commit cancelled')
             return _inspect(session, ports)
+        summary = ports.file_job(partial(ports.git.finalize_commit, root, message, staged))
         ports.status.set('Committed: ' + summary)
         return _inspect(session, ports)
     except GitError as exc:
         return _failed(session, ports, 'Git commit', exc)
 
 
-def _confirm_incoming(session: Session, ports: GitPorts, root: str, changes: tuple[tuple[str, str], ...]) -> bool:
+def _confirm_incoming(
+    session: Session, ports: GitPorts, root: str, target_sha: str, changes: tuple[tuple[str, str], ...]
+) -> bool:
     ignored = ports.file_job(partial(ports.git.conflicting_ignored_files, root, changes))
     if ignored:
         ports.dialogs.showerror(
@@ -151,7 +144,8 @@ def _confirm_incoming(session: Session, ports: GitPorts, root: str, changes: tup
     ):
         return False
     disk_folders = ports.file_job(partial(ports.git.list_profile_folders, session.root_path))
-    deletes = git_rules.incoming_profile_deletes(changes, disk_folders, prefix)
+    target_folders = ports.file_job(partial(ports.git.list_tree_profile_folders, root, target_sha, prefix))
+    deletes = git_rules.incoming_profile_deletes(changes, disk_folders, prefix, target_folders)
     if not deletes:
         return True
     count = len(deletes)
@@ -206,11 +200,15 @@ def _apply_fetched_pull(
     local_sha = ports.file_job(partial(ports.git.resolve_ref, root, 'HEAD'))
     target_sha = ports.file_job(partial(ports.git.resolve_ref, root, '@{u}'))
     changes = ports.file_job(partial(ports.git.incoming_changes, root, target_sha))
-    if not _confirm_incoming(session, ports, root, changes):
+    if not _confirm_incoming(session, ports, root, target_sha, changes):
         ports.status.set('Pull cancelled')
         return False, state
     _revalidate_before_merge(session, ports, root, local_sha, changes)
-    ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
+    try:
+        ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
+    except GitError:
+        ports.invalidate_loaded()
+        raise
     if not ports.reload_tree():
         ports.invalidate_loaded()
         raise GitError(

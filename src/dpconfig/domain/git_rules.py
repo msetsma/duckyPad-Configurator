@@ -105,9 +105,10 @@ def merge_gitignore(existing: str | None) -> str:
 def _consume_block(lines: Iterator[tuple[int, str]], end_marker: str) -> bool:
     has_content = False
     for _, body in lines:
-        if body.strip().upper() == end_marker:
+        words = body.split(maxsplit=1)
+        if words and words[0].upper() == end_marker:
             break
-        has_content |= bool(body.strip())
+        has_content |= bool(words)
     return has_content
 
 
@@ -246,17 +247,29 @@ def profile_folder_name(folder: str) -> str | None:
 
 
 def incoming_profile_deletes(
-    changes: Sequence[tuple[str, str]], disk_profile_folders: Collection[str], scope_prefix: str
+    changes: Sequence[tuple[str, str]],
+    disk_profile_folders: Collection[str],
+    scope_prefix: str,
+    target_profile_folders: Collection[str] | None = None,
 ) -> tuple[str, ...]:
-    deleted: set[str] = set()
-    added: set[str] = set()
+    deleted_configs: set[str] = set()
+    added_configs: set[str] = set()
+    folders_with_deletes: set[str] = set()
     for code, path in changes:
         if code not in {'D', 'A'} or not path.startswith(scope_prefix):
             continue
-        folder, _, filename = path.removeprefix(scope_prefix).partition('/')
+        folder, sep, filename = path.removeprefix(scope_prefix).partition('/')
+        if not sep:
+            continue
+        key = folder_key(folder)
+        if code == 'D':
+            folders_with_deletes.add(key)
         if filename.lower() == 'config.txt':
-            (deleted if code == 'D' else added).add(folder_key(folder))
-    removed = deleted - added
+            (deleted_configs if code == 'D' else added_configs).add(key)
+    removed = deleted_configs - added_configs
+    if target_profile_folders is not None:
+        target_keys = {folder_key(folder) for folder in target_profile_folders}
+        removed |= folders_with_deletes - target_keys
     matched = [
         name
         for folder in disk_profile_folders

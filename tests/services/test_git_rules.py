@@ -28,6 +28,12 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     warning = rules.format_password_warning(hits)
     assert 'private' not in warning
     assert 'passwords' in warning and f'{key}:14' in warning and 'user_header.txt:1' in warning
+    assert rules.scan_script_strings(
+        {
+            'profile_Work/key1.txt': 'REM_BLOCK\nexplanation\nEND_REM // done\nSTRING synthetic_pw\n',
+            'profile_Work/key2.txt': 'STRING_BLOCK\nsecret\nEND_STRING // end\nDELAY 10\n',
+        }
+    ) == (StringHit('profile_Work/key1.txt', 4, 'STRING'), StringHit('profile_Work/key2.txt', 1, 'STRING_BLOCK'))
     assert rules.scan_script_blobs({'profile_Work/key1.txt': b'STRING secret\n\xff\xfe'}) == rules.ScriptScan(
         (StringHit('profile_Work/key1.txt', 1, 'STRING'),), ('profile_Work/key1.txt',)
     )
@@ -81,6 +87,9 @@ def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
     assert rules.incoming_profile_deletes([('D', 'profile2_Example2/config.txt')], ['profile2_Example2'], '') == (
         'Example2',
     )
+    assert rules.incoming_profile_deletes(
+        [('D', 'profile_Empty/.keep')], ['profile_Empty', 'profile_Keep'], '', ['profile_Keep']
+    ) == ('Empty',)
     assert (
         rules.incoming_profile_deletes(
             [('D', 'profile_work/config.txt'), ('A', 'profile_Work/config.txt')], ['profile_work'], ''

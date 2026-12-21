@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,8 @@ from core_process.core_support import Peer
 
 from dpconfig.adapters import ds_stdlib, text_io
 from dpconfig.adapters.git_repo import SystemGit
+from dpconfig.adapters.pad_copy_store import PadCopyStore
+from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind
 from dpconfig.entrypoints.core_process.core import Core, build_core
 from dpconfig.entrypoints.core_process.operations import Adapters
@@ -419,3 +422,216 @@ def test_tracked_build_outputs_are_reported_and_untracked_without_undoing_rm_cac
     assert removed['git']['dirty_count'] == 0
     assert 'profile_Desk/state_dpp.sps' not in _git(folder, 'ls-files').splitlines()
     assert (desk / 'state_dpp.sps').read_bytes() == b'state1'
+
+
+def test_end_rem_with_trailing_comment_still_triggers_password_warning(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'rem'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'REM_BLOCK\nexplanation\nEND_REM // done\nSTRING synthetic_pw\n')
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    _command(peer, 'git_init')
+    cancelled = _command(peer, 'git_commit', [False], message='after rem')
+    assert cancelled['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'profile_Desk/key1.txt:4' in cancelled['questions'][0]['message']
+    assert 'synthetic_pw' not in cancelled['questions'][0]['message']
+
+
+def test_commit_uses_private_temp_index_preserving_concurrent_staged_entries(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'isolated'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(folder, 'init')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'base')
+
+    text_io.write_text(desk / 'key1.txt', 'STRING pending\n')
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+
+    staged = SystemGit().prepare_commit(str(folder))
+    assert staged.tree_sha
+    assert _git(folder, 'diff', '--cached', '--name-only') == ''
+
+    def stage_concurrent(_question: dict[str, Any]) -> None:
+        text_io.write_text(desk / 'key2.txt', 'STRING concurrent_pw\n')
+        _git(folder, 'add', 'profile_Desk/key2.txt')
+
+    cancelled = _command(peer, 'git_commit', [False], on_question=stage_concurrent, message='cancel')
+    assert cancelled['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert _git(folder, 'diff', '--cached', '--name-only').splitlines() == ['profile_Desk/key2.txt']
+
+    _git(folder, 'reset', '-q', 'HEAD', '--', 'profile_Desk/key2.txt')
+    (desk / 'key2.txt').unlink()
+
+    committed = _command(peer, 'git_commit', [True], on_question=stage_concurrent, message='confirm only scanned')
+    assert committed['git']['last_commit'].endswith(' confirm only scanned')
+    assert 'profile_Desk/key2.txt' not in _git(folder, 'ls-tree', '-r', '--name-only', 'HEAD').splitlines()
+    assert (desk / 'key2.txt').is_file()
+
+
+def test_cancelled_save_and_nested_save_commit_preserve_2020_key_slots(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = local / 'profile_Desk'
+    desk.mkdir(parents=True)
+    text_io.write_text(desk / 'config.txt', 'z4 KeyFour\n')
+    text_io.write_text(desk / 'key4.txt', 'DELAY 10\n')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'dp20 base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+
+    opened = _command(peer, 'open_folder', [False, True], path=str(local))
+    assert [key['slot'] for key in opened['profile']['keys']] == [4]
+
+    _command(peer, 'save', [False])
+    text_io.write_text(other / 'notes1.txt', 'first\n')
+    _git(other, 'add', 'notes1.txt')
+    _git(other, 'commit', '-m', 'notes 1')
+    _git(other, 'push', 'origin', 'main')
+    after_cancelled_save = _command(peer, 'git_pull')
+    assert [key['slot'] for key in after_cancelled_save['profile']['keys']] == [4]
+
+    _command(peer, 'store_header', text='DEFINE X 1\n')
+    _command(peer, 'git_commit', [True, True], message='save and commit pro layout')
+    _command(peer, 'git_push')
+    _git(other, 'pull', '--ff-only', 'origin', 'main')
+    text_io.write_text(other / 'notes2.txt', 'second\n')
+    _git(other, 'add', 'notes2.txt')
+    _git(other, 'commit', '-m', 'notes 2')
+    _git(other, 'push', 'origin', 'main')
+    after_nested_save = _command(peer, 'git_pull')
+    assert [key['slot'] for key in after_nested_save['profile']['keys']] == [4]
+
+
+def test_partial_merge_failure_disables_save_and_editing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    if not shutil.which('git'):
+        pytest.skip('Git is not installed')
+    for role in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(other / 'profile_Desk/key1.txt', 'DELAY 400\n')
+    _git(other, 'add', 'profile_Desk/key1.txt')
+    _git(other, 'commit', '-m', 'update key1')
+    _git(other, 'push', 'origin', 'main')
+
+    class _PartialFailGit(SystemGit):
+        def merge_ff_only(self, repo_root: str, target_sha: str) -> str:
+            del repo_root, target_sha
+            text_io.write_text(desk / 'key1.txt', 'DELAY 400\n')
+            raise GitError('git merge failed on locked file.')
+
+    def build(writer: LineWriter, app: AppState) -> Core:
+        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
+        adapters = replace(Adapters.real(AppConfig.from_env({})), git=_PartialFailGit())
+        return build_core(writer, app, adapters)
+
+    client = Peer(build=build)
+    try:
+        client.hello()
+        _command(client, 'open_folder', [True, True], path=str(local))
+        failed = _command(client, 'git_pull', [None])
+        assert failed['editable'] is False
+        assert failed['target_unknown'] is True
+        refused_save = _command(client, 'save', [None])
+        assert refused_save['questions'][0]['kind'] == 'showerror'
+        assert text_io.read_text(desk / 'key1.txt') == 'DELAY 400\n'
+    finally:
+        client.close()
+
+
+def test_pull_refreshes_open_pad_copy_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    if not shutil.which('git'):
+        pytest.skip('Git is not installed')
+    for role in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    remote, local, other = _clone_pair(tmp_path)
+    store = PadCopyStore(local)
+    copy = store.create('pro', name='Desk', serial='ABC12345')
+    _profile(copy.folder, 'Main')
+    text_io.write_text(copy.folder / 'profile_info.txt', '1 Main\n')
+    text_io.write_text(local / '.gitignore', '*.dsb\nstate_dpp.sps\nlast_open.json\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'pad copy')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    other_pad_json = other / 'pads' / copy.folder.name / 'pad.json'
+    updated_json = text_io.read_text(other_pad_json).replace('"Desk"', '"Home"').replace('"ABC12345"', '"DEF45678"')
+    text_io.write_text(other_pad_json, updated_json)
+    _git(other, 'add', str(other_pad_json.relative_to(other)))
+    _git(other, 'commit', '-m', 'update pad metadata')
+    _git(other, 'push', 'origin', 'main')
+
+    def build(writer: LineWriter, app: AppState) -> Core:
+        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
+        adapters = replace(Adapters.real(AppConfig.from_env({})), library_root=local)
+        return build_core(writer, app, adapters)
+
+    client = Peer(build=build)
+    try:
+        client.hello()
+        opened = _command(client, 'open_pad_copy', folder=copy.folder.name)
+        assert opened['pad_copy']['pad_name'] == 'Desk'
+        assert opened['pad_copy']['serial'] == 'ABC12345'
+        client.core.app.session.pad = {'serial': 'ABC12345'}
+        pulled = _command(client, 'git_pull')
+        assert pulled['pad_copy']['pad_name'] == 'Home'
+        assert pulled['pad_copy']['serial'] == 'DEF45678'
+        assert client.core.app.session.pad is None
+    finally:
+        client.close()
+
+
+def test_pull_confirms_empty_profile_folder_deletion(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    _profile(local, 'Keep')
+    empty = local / 'profile_Empty'
+    empty.mkdir(parents=True)
+    text_io.write_text(empty / '.keep', '')
+    text_io.write_text(local / 'profile_info.txt', '1 Keep\n2 Empty\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'with empty profile')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    _git(other, 'rm', '-r', 'profile_Empty')
+    text_io.write_text(other / 'profile_info.txt', '1 Keep\n')
+    _git(other, 'add', 'profile_info.txt')
+    _git(other, 'commit', '-m', 'delete empty profile')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    refused = _command(peer, 'git_pull', [False])
+    assert refused['questions'][0]['title'] == 'Delete profiles?'
+    assert 'Empty' in refused['questions'][0]['message']
+    assert (empty / '.keep').is_file()
+
+
+def test_push_refuses_ambiguous_multiple_merge_refs(peer: Peer, tmp_path: Path) -> None:
+    remote, local, _ = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(local, 'push', 'origin', 'HEAD:refs/heads/other')
+    _git(local, 'config', '--add', 'branch.main.merge', 'refs/heads/other')
+    main_before = _git(remote, 'rev-parse', 'refs/heads/main')
+    other_before = _git(remote, 'rev-parse', 'refs/heads/other')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    text_io.write_text(desk / 'key1.txt', 'DELAY 55\n')
+    _command(peer, 'git_commit', message='ambiguous upstream')
+    refused = _command(peer, 'git_push', [None])
+    assert refused['questions'][0]['kind'] == 'showerror'
+    assert 'multiple upstream' in refused['questions'][0]['message']
+    assert _git(remote, 'rev-parse', 'refs/heads/main') == main_before
+    assert _git(remote, 'rev-parse', 'refs/heads/other') == other_before
