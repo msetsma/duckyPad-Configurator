@@ -17,6 +17,7 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
         }
     )
     assert hits == (
+        StringHit(key, 4, 'STRING'),
         StringHit(key, 7, 'STRING'),
         StringHit(key, 8, 'STRINGLN'),
         StringHit(key, 9, 'STRING_DELAY'),
@@ -30,7 +31,7 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     assert 'passwords' in warning and f'{key}:14' in warning and 'user_header.txt:1' in warning
     assert rules.scan_script_strings(
         {
-            'profile_Work/key1.txt': 'REM_BLOCK\nexplanation\nEND_REM // done\nSTRING synthetic_pw\n',
+            'profile_Work/key1.txt': 'DEFINE DONE END_REM\nREM_BLOCK\nDONE\nSTRING synthetic_pw\n',
             'profile_Work/key2.txt': 'STRING_BLOCK\nsecret\nEND_STRING // end\nDELAY 10\n',
         }
     ) == (StringHit('profile_Work/key1.txt', 4, 'STRING'), StringHit('profile_Work/key2.txt', 1, 'STRING_BLOCK'))
@@ -86,6 +87,13 @@ def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
     assert rules.incoming_profile_deletes([('D', 'profile_work/config.txt')], ['profile_Work.'], '') == ('Work.',)
     assert rules.incoming_profile_deletes([('D', 'profile2_Example2/config.txt')], ['profile2_Example2'], '') == (
         'Example2',
+    )
+    assert rules.incoming_profile_deletes([('D', 'profile٢_Desk/config.txt')], ['profile٢_Desk'], '') == ('Desk',)
+    assert rules.incoming_profile_deletes([('D', 'library/profile_Desk/config.txt')], ['profile_Desk'], 'Library/') == (
+        'Desk',
+    )
+    assert rules.incoming_protected_hits([('M', 'library/profile_X/key1.txt')], {'profile_X'}, 'Library/') == (
+        'profile_X/key1.txt',
     )
     assert rules.incoming_profile_deletes(
         [('D', 'profile_Empty/.keep')], ['profile_Empty', 'profile_Keep'], '', ['profile_Keep']

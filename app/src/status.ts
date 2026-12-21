@@ -67,6 +67,14 @@ export function statusLine(view: CoreView): StatusLine {
     };
   // A sync that started and failed (B144, DV-29, DV-31): the core's dialog said why, this line says what to do.
   if (state.target_unknown) {
+    if (!state.editable) {
+      return {
+        tone: 'err',
+        title: 'Folder could not be reloaded',
+        sub: state.root_path,
+        note: 'Editing and Save are off. Fix the files and reopen the folder before saving.',
+      };
+    }
     const where = state.connection === 'local_dir' ? 'The folder' : 'The duckyPad';
     return { tone: 'err', title: 'Save did not finish', sub: state.root_path, note: `${where} may hold old and new files. Save again.` };
   }

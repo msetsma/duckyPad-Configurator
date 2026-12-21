@@ -160,7 +160,11 @@ def pull(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
     return _pull(session, ports, syncing=False)
 
 
-def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus) -> bool:
+def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus, root: str) -> bool:
+    operation = ports.file_job(partial(ports.git.in_progress_operation, root))
+    if operation is not None:
+        ports.dialogs.showerror('Git pull', f'Finish or abort the in-progress git {operation} before pulling.')
+        return False
     if session.has_unsaved_changes() and not ports.dialogs.askyesno_warning(
         'Unsaved changes',
         'If a pull updates this folder, reloading it discards your unsaved edits.',
@@ -223,7 +227,7 @@ def _pull(session: Session, ports: GitPorts, *, syncing: bool) -> tuple[bool, Gi
     try:
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
-        if not _may_start_pull(session, ports, state):
+        if not _may_start_pull(session, ports, state, root):
             return False, state
         ports.file_job(partial(ports.git.fetch, root))
         state = _inspect(session, ports)

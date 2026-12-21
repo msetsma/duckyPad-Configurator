@@ -252,9 +252,11 @@ def test_commit_warns_on_undecodable_script_and_commits_scanned_blob(peer: Peer,
     def tamper(_question: dict[str, Any]) -> None:
         text_io.write_text(desk / 'key1.txt', 'STRING tampered_after_scan\n')
 
-    committed = _command(peer, 'git_commit', [True], on_question=tamper, message='checked blob')
-    assert committed['git']['last_commit'].endswith(' checked blob')
-    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'STRING approved'
+    refused = _command(peer, 'git_commit', [True, None], on_question=tamper, message='checked blob')
+    assert refused['questions'][1]['kind'] == 'showerror'
+    assert 'Files changed while waiting for confirmation' in refused['questions'][1]['message']
+    assert refused['git']['unborn']
+    assert _git(folder, 'diff', '--cached', '--name-only') == ''
 
 
 def test_pull_confirms_legacy_numbered_and_unsaved_renamed_deletes(peer: Peer, tmp_path: Path) -> None:
@@ -453,7 +455,9 @@ def test_commit_uses_private_temp_index_preserving_concurrent_staged_entries(pee
     assert staged.tree_sha
     assert _git(folder, 'diff', '--cached', '--name-only') == ''
 
-    def stage_concurrent(_question: dict[str, Any]) -> None:
+    def stage_concurrent(question: dict[str, Any]) -> None:
+        if question['kind'] != 'askyesno_warning':
+            return
         text_io.write_text(desk / 'key2.txt', 'STRING concurrent_pw\n')
         _git(folder, 'add', 'profile_Desk/key2.txt')
 
@@ -464,10 +468,24 @@ def test_commit_uses_private_temp_index_preserving_concurrent_staged_entries(pee
     _git(folder, 'reset', '-q', 'HEAD', '--', 'profile_Desk/key2.txt')
     (desk / 'key2.txt').unlink()
 
-    committed = _command(peer, 'git_commit', [True], on_question=stage_concurrent, message='confirm only scanned')
-    assert committed['git']['last_commit'].endswith(' confirm only scanned')
-    assert 'profile_Desk/key2.txt' not in _git(folder, 'ls-tree', '-r', '--name-only', 'HEAD').splitlines()
-    assert (desk / 'key2.txt').is_file()
+    refused_index = _command(peer, 'git_commit', [True, None], on_question=stage_concurrent, message='confirm')
+    assert refused_index['questions'][1]['kind'] == 'showerror'
+    assert 'Git index changed' in refused_index['questions'][1]['message']
+    assert _git(folder, 'diff', '--cached', '--name-only').splitlines() == ['profile_Desk/key2.txt']
+
+    _git(folder, 'reset', '-q', 'HEAD', '--', 'profile_Desk/key2.txt')
+    (desk / 'key2.txt').unlink()
+
+    def switch_branch(question: dict[str, Any]) -> None:
+        if question['kind'] != 'askyesno_warning':
+            return
+        _git(folder, 'checkout', '-b', 'side')
+
+    refused_branch = _command(peer, 'git_commit', [True, None], on_question=switch_branch, message='on main')
+    assert refused_branch['questions'][1]['kind'] == 'showerror'
+    assert 'HEAD changed' in refused_branch['questions'][1]['message']
+    assert _git(folder, 'rev-parse', '--abbrev-ref', 'HEAD') == 'side'
+    assert _git(folder, 'log', '-n', '1', '--format=%s') == 'base'
 
 
 def test_cancelled_save_and_nested_save_commit_preserve_2020_key_slots(peer: Peer, tmp_path: Path) -> None:
@@ -635,3 +653,120 @@ def test_push_refuses_ambiguous_multiple_merge_refs(peer: Peer, tmp_path: Path) 
     assert 'multiple upstream' in refused['questions'][0]['message']
     assert _git(remote, 'rev-parse', 'refs/heads/main') == main_before
     assert _git(remote, 'rev-parse', 'refs/heads/other') == other_before
+
+
+def test_commit_refuses_in_progress_merge_runs_hooks_and_supports_sha256(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'sha256_repo'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(folder, 'init', '--object-format=sha256')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'sha256 base')
+    head_before = _git(folder, 'rev-parse', 'HEAD')
+    assert len(head_before) == 64
+
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    text_io.write_text(desk / 'key1.txt', 'DELAY 20\n')
+    merge_head = folder / '.git' / 'MERGE_HEAD'
+    text_io.write_text(merge_head, head_before + '\n')
+    blocked_merge = _command(peer, 'git_commit', [None], message='during merge')
+    assert blocked_merge['questions'][0]['kind'] == 'showerror'
+    assert 'in-progress git merge' in blocked_merge['questions'][0]['message']
+    merge_head.unlink()
+
+    hook = folder / '.git' / 'hooks' / 'pre-commit'
+    text_io.write_text(hook, '#!/bin/sh\nexit 1\n')
+    hook.chmod(0o755)
+    blocked_hook = _command(peer, 'git_commit', [None], message='hook blocks')
+    assert blocked_hook['questions'][0]['kind'] == 'showerror'
+    assert _git(folder, 'rev-parse', 'HEAD') == head_before
+    assert _git(folder, 'diff', '--cached', '--name-only') == ''
+    hook.unlink()
+
+    committed = _command(peer, 'git_commit', message='sha256 checkpoint')
+    assert committed['git']['last_commit'].endswith(' sha256 checkpoint')
+    assert len(_git(folder, 'rev-parse', 'HEAD')) == 64
+
+
+def test_define_alias_end_rem_still_triggers_password_warning(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'define_rem'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DEFINE DONE END_REM\nREM_BLOCK\nDONE\nSTRING synthetic_pw\n')
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    _command(peer, 'git_init')
+    cancelled = _command(peer, 'git_commit', [False], message='define alias')
+    assert cancelled['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'profile_Desk/key1.txt:4' in cancelled['questions'][0]['message']
+    assert 'synthetic_pw' not in cancelled['questions'][0]['message']
+
+
+def test_pull_keeps_open_pad_copy_in_original_library_after_library_root_change(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    if not shutil.which('git'):
+        pytest.skip('Git is not installed')
+    for role in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    remote, lib_a, other = _clone_pair(tmp_path)
+    store_a = PadCopyStore(lib_a)
+    copy_a = store_a.create('pro', name='LibA', serial='AAA11111')
+    _profile(copy_a.folder, 'Main')
+    text_io.write_text(copy_a.folder / 'profile_info.txt', '1 Main\n')
+    text_io.write_text(lib_a / '.gitignore', '*.dsb\nstate_dpp.sps\nlast_open.json\n')
+    _git(lib_a, 'add', '.')
+    _git(lib_a, 'commit', '-m', 'lib a')
+    _git(lib_a, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    other_pad = other / 'pads' / copy_a.folder.name / 'pad.json'
+    text_io.write_text(other_pad, text_io.read_text(other_pad).replace('"LibA"', '"LibAUpdated"'))
+    _git(other, 'add', str(other_pad.relative_to(other)))
+    _git(other, 'commit', '-m', 'rename in lib a')
+    _git(other, 'push', 'origin', 'main')
+
+    lib_b = tmp_path / 'lib_b'
+    store_b = PadCopyStore(lib_b)
+    copy_b = store_b.create('pro', name='WrongLibB', serial='AAA11111')
+    _profile(copy_b.folder, 'Wrong')
+    text_io.write_text(copy_b.folder / 'profile_info.txt', '1 Wrong\n')
+
+    def build(writer: LineWriter, app: AppState) -> Core:
+        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
+        adapters = replace(Adapters.real(AppConfig.from_env({})), library_root=lib_a)
+        return build_core(writer, app, adapters)
+
+    client = Peer(build=build)
+    try:
+        client.hello()
+        _command(client, 'open_pad_copy', folder=copy_a.folder.name)
+        _command(client, 'set_library_root', path=str(lib_b))
+        pulled = _command(client, 'git_pull')
+        assert pulled['pad_copy']['pad_name'] == 'LibAUpdated'
+        assert client.core.app.session.pad_copy is not None
+        assert client.core.app.session.pad_copy.folder == copy_a.folder
+    finally:
+        client.close()
+
+
+def test_pull_confirms_unicode_digit_profile_and_case_mismatched_scope(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    sub = local / 'Library'
+    unicode_profile = sub / 'profile٢_Desk'
+    unicode_profile.mkdir(parents=True)
+    text_io.write_text(unicode_profile / 'config.txt', 'z1 Test\n')
+    text_io.write_text(unicode_profile / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'unicode profile')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    _git(other, 'rm', '-r', 'Library/profile٢_Desk')
+    _git(other, 'commit', '-m', 'remove unicode profile')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(sub))
+    refused = _command(peer, 'git_pull', [False])
+    assert refused['questions'][0]['title'] == 'Delete profiles?'
+    assert 'Desk' in refused['questions'][0]['message']
+    assert (unicode_profile / 'config.txt').is_file()

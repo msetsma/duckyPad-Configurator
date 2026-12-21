@@ -18,7 +18,14 @@ from dpconfig.domain.git_rules import GitRepoKind, GitStatus
 
 __all__ = ['GitAdapter', 'StagedCommit', 'SystemGit']
 
-_ZERO_OID = '0' * 40
+_IN_PROGRESS_MARKERS = (
+    ('MERGE_HEAD', 'merge'),
+    ('REBASE_HEAD', 'rebase'),
+    ('rebase-merge', 'rebase'),
+    ('rebase-apply', 'rebase'),
+    ('CHERRY_PICK_HEAD', 'cherry-pick'),
+    ('REVERT_HEAD', 'revert'),
+)
 
 
 @dataclass(frozen=True)
@@ -26,13 +33,16 @@ class StagedCommit:
     staged_paths: tuple[str, ...]
     scripts: Mapping[str, bytes]
     tree_sha: str
+    head_ref: str | None
     head_sha: str | None
+    previous_index: bytes | None
 
 
 class GitAdapter(Protocol):
     def inspect(self, folder: str) -> GitStatus: ...
     def init(self, folder: str) -> GitStatus: ...
     def ensure_gitignore(self, repo_root: str) -> bool: ...
+    def in_progress_operation(self, repo_root: str) -> str | None: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> str: ...
     def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str: ...
@@ -175,23 +185,55 @@ class SystemGit:
             raise GitError('Cannot update .gitignore. Check the file and its permissions.') from exc
         return True
 
+    def _git_dir(self, repo_root: str) -> Path:
+        raw = self._run(repo_root, 'rev-parse', '--git-dir').stdout.strip()
+        path = Path(raw)
+        return path if path.is_absolute() else Path(repo_root) / path
+
+    def in_progress_operation(self, repo_root: str) -> str | None:
+        git_dir = self._git_dir(repo_root)
+        for marker, label in _IN_PROGRESS_MARKERS:
+            if (git_dir / marker).exists():
+                return label
+        return None
+
     def _index_path(self, repo_root: str) -> Path:
         raw = self._run(repo_root, 'rev-parse', '--git-path', 'index').stdout.strip()
         path = Path(raw)
         return path if path.is_absolute() else Path(repo_root) / path
 
+    def _read_index_bytes(self, repo_root: str) -> bytes | None:
+        index_path = self._index_path(repo_root)
+        try:
+            return index_path.read_bytes() if index_path.exists() else None
+        except OSError as exc:
+            raise GitError('Could not read the Git index.') from exc
+
+    def _restore_index(self, repo_root: str, previous_index: bytes | None) -> None:
+        index_path = self._index_path(repo_root)
+        try:
+            if previous_index is None:
+                index_path.unlink(missing_ok=True)
+            else:
+                index_path.write_bytes(previous_index)
+        except OSError as exc:
+            raise GitError('Could not restore the Git index.') from exc
+
+    def _head_ref(self, repo_root: str) -> str | None:
+        result = self._run(repo_root, 'symbolic-ref', '--quiet', 'HEAD', allow=(1,))
+        return result.stdout.strip() or None
+
     def _head_sha(self, repo_root: str) -> str | None:
         result = self._run(repo_root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', allow=(1, 128))
         return result.stdout.strip() or None
 
-    def _make_temp_index(self, repo_root: str) -> Path:
-        real_index = self._index_path(repo_root)
+    def _make_temp_index(self, previous_index: bytes | None) -> Path:
         fd, raw_temp = tempfile.mkstemp(prefix='dpconfig-git-index-')
         os.close(fd)
         temp_index = Path(raw_temp)
         try:
-            if real_index.exists():
-                shutil.copyfile(real_index, temp_index)
+            if previous_index is not None:
+                temp_index.write_bytes(previous_index)
             else:
                 temp_index.unlink(missing_ok=True)
         except OSError as exc:
@@ -199,90 +241,100 @@ class SystemGit:
             raise GitError('Could not prepare a temporary Git index.') from exc
         return temp_index
 
-    def _untrack_build_outputs(self, repo_root: str, *, index_file: Path) -> None:
+    def _cached_paths(
+        self, repo_root: str, head_sha: str | None, *, diff_filter: str | None = None, index_file: Path | None = None
+    ) -> list[str]:
+        if head_sha is None:
+            if diff_filter == 'D':
+                return []
+            raw = self._run(repo_root, 'ls-files', '-z', index_file=index_file).stdout
+        else:
+            filter_args = (f'--diff-filter={diff_filter}',) if diff_filter else ()
+            raw = self._run(
+                repo_root,
+                'diff-index',
+                '--cached',
+                '--no-renames',
+                *filter_args,
+                '--name-only',
+                '-z',
+                head_sha,
+                index_file=index_file,
+            ).stdout
+        return [p for p in raw.split('\0') if p]
+
+    def _untrack_build_outputs(self, repo_root: str, *, index_file: Path | None) -> None:
         tracked = self._run(repo_root, 'ls-files', '-z', index_file=index_file).stdout.split('\0')
         outputs = [p for p in tracked if p and git_rules.is_ignored_build_output(p)]
         for chunk in batched(outputs, 50, strict=False):
             self._run(repo_root, 'rm', '--cached', '--ignore-unmatch', '--', *chunk, index_file=index_file)
 
-    def _stage_working_changes(self, repo_root: str, *, index_file: Path) -> None:
+    def _stage_working_changes(self, repo_root: str, *, head_sha: str | None, index_file: Path | None) -> None:
         self.ensure_gitignore(repo_root)
         self._untrack_build_outputs(repo_root, index_file=index_file)
         raw = self._run(repo_root, 'status', '--porcelain=v2', '--branch', '-uall', '-z', index_file=index_file)
         changed = git_rules.parse_porcelain_v2(raw.stdout).changed_files
-        deleted = self._run(
-            repo_root, 'diff', '--cached', '--no-renames', '--diff-filter=D', '--name-only', '-z', index_file=index_file
-        )
-        removed = set(deleted.stdout.split('\0'))
+        removed = set(self._cached_paths(repo_root, head_sha, diff_filter='D', index_file=index_file))
         paths = git_rules.stageable_paths([*changed, '.gitignore'])
         additions = (p for p in paths if p not in removed or (Path(repo_root) / p).exists())
         for chunk in batched(additions, 50, strict=False):
             self._run(repo_root, 'add', '--', *chunk, index_file=index_file)
-        staged_added = self._run(
-            repo_root,
-            'diff',
-            '--cached',
-            '--no-renames',
-            '--diff-filter=AMCT',
-            '--name-only',
-            '-z',
-            index_file=index_file,
-        )
-        extra_outputs = [p for p in staged_added.stdout.split('\0') if p and git_rules.is_ignored_build_output(p)]
+        staged_added = self._cached_paths(repo_root, head_sha, diff_filter='AMCT', index_file=index_file)
+        extra_outputs = [p for p in staged_added if git_rules.is_ignored_build_output(p)]
         for chunk in batched(extra_outputs, 50, strict=False):
             self._run(repo_root, 'rm', '--cached', '--ignore-unmatch', '--', *chunk, index_file=index_file)
 
-    def _read_staged_scripts(self, repo_root: str, *, index_file: Path) -> dict[str, bytes]:
-        staged = self._run(
-            repo_root,
-            'diff',
-            '--cached',
-            '--no-renames',
-            '--diff-filter=AMCT',
-            '--name-only',
-            '-z',
-            index_file=index_file,
-        )
+    def _read_staged_scripts(
+        self, repo_root: str, head_sha: str | None, *, index_file: Path | None
+    ) -> dict[str, bytes]:
+        staged = self._cached_paths(repo_root, head_sha, diff_filter='AMCT', index_file=index_file)
         scripts: dict[str, bytes] = {}
-        for rel in staged.stdout.split('\0'):
-            if rel and git_rules.is_script_path(rel):
+        for rel in staged:
+            if git_rules.is_script_path(rel):
                 scripts[rel] = self._run_bytes(repo_root, 'cat-file', 'blob', f':{rel}', index_file=index_file)
         return scripts
 
+    def _require_no_in_progress(self, repo_root: str, verb: str) -> None:
+        operation = self.in_progress_operation(repo_root)
+        if operation is not None:
+            raise GitError(f'Finish or abort the in-progress git {operation} before {verb}.')
+
     def prepare_commit(self, repo_root: str) -> StagedCommit:
+        self._require_no_in_progress(repo_root, 'committing')
+        head_ref = self._head_ref(repo_root)
         head_sha = self._head_sha(repo_root)
-        temp_index = self._make_temp_index(repo_root)
+        previous_index = self._read_index_bytes(repo_root)
+        temp_index = self._make_temp_index(previous_index)
         try:
-            self._stage_working_changes(repo_root, index_file=temp_index)
-            staged = [
-                p
-                for p in self._run(
-                    repo_root, 'diff', '--cached', '--no-renames', '--name-only', '-z', index_file=temp_index
-                ).stdout.split('\0')
-                if p
-            ]
+            self._stage_working_changes(repo_root, head_sha=head_sha, index_file=temp_index)
+            staged = self._cached_paths(repo_root, head_sha, index_file=temp_index)
             if not staged:
-                return StagedCommit((), {}, '', head_sha)
-            scripts = self._read_staged_scripts(repo_root, index_file=temp_index)
+                return StagedCommit((), {}, '', head_ref, head_sha, previous_index)
+            scripts = self._read_staged_scripts(repo_root, head_sha, index_file=temp_index)
             tree_sha = self._run(repo_root, 'write-tree', index_file=temp_index).stdout.strip()
-            return StagedCommit(tuple(staged), scripts, tree_sha, head_sha)
+            return StagedCommit(tuple(staged), scripts, tree_sha, head_ref, head_sha, previous_index)
         finally:
             temp_index.unlink(missing_ok=True)
 
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> str:
         if not staged.tree_sha:
             raise GitError('Nothing to commit: working tree is clean.')
-        if self._head_sha(repo_root) != staged.head_sha:
+        self._require_no_in_progress(repo_root, 'committing')
+        if self._head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
             raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
-        parent_args = ('-p', staged.head_sha) if staged.head_sha else ()
-        commit_sha = self._run(repo_root, 'commit-tree', staged.tree_sha, *parent_args, '-m', message).stdout.strip()
-        symbolic = self._run(repo_root, 'symbolic-ref', '--quiet', 'HEAD', allow=(1,)).stdout.strip()
-        target_ref = symbolic or 'HEAD'
-        first_line = message.splitlines()[0] if message.splitlines() else message
-        old_oid = staged.head_sha or _ZERO_OID
-        self._run(repo_root, 'update-ref', '-m', f'commit: {first_line}', target_ref, commit_sha, old_oid)
-        self._run(repo_root, 'read-tree', commit_sha)
-        self._run(repo_root, 'update-index', '--refresh', allow=(1,))
+        if self._read_index_bytes(repo_root) != staged.previous_index:
+            raise GitError('The Git index changed while waiting for confirmation. Review changes and commit again.')
+        try:
+            self._stage_working_changes(repo_root, head_sha=staged.head_sha, index_file=None)
+            actual_tree = self._run(repo_root, 'write-tree').stdout.strip()
+            if actual_tree != staged.tree_sha:
+                raise GitError('Files changed while waiting for confirmation. Review changes and commit again.')
+            if self._head_ref(repo_root) != staged.head_ref or self._head_sha(repo_root) != staged.head_sha:
+                raise GitError('HEAD changed while waiting for confirmation. Review changes and commit again.')
+            self._run(repo_root, 'commit', '-m', message)
+        except Exception:
+            self._restore_index(repo_root, staged.previous_index)
+            raise
         return self._last_commit(repo_root)
 
     def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str:
@@ -330,15 +382,24 @@ class SystemGit:
         )
 
     def list_tree_profile_folders(self, repo_root: str, target_sha: str, scope_prefix: str) -> tuple[str, ...]:
-        tree_spec = f'{target_sha}:{scope_prefix.rstrip("/")}' if scope_prefix else target_sha
-        result = self._run(repo_root, 'ls-tree', '--name-only', '-d', '-z', tree_spec, allow=(128,))
+        result = self._run(repo_root, 'ls-tree', '-r', '--name-only', '-z', target_sha, allow=(128,))
         if result.returncode:
             return ()
-        return tuple(
-            sorted(
-                name for name in result.stdout.split('\0') if name and git_rules.profile_folder_name(name) is not None
-            )
-        )
+        folders: set[str] = set()
+        folded = scope_prefix.casefold()
+        for path in result.stdout.split('\0'):
+            if not path:
+                continue
+            if scope_prefix:
+                if len(path) < len(scope_prefix) or path[: len(scope_prefix)].casefold() != folded:
+                    continue
+                rel = path[len(scope_prefix) :]
+            else:
+                rel = path
+            folder, sep, _ = rel.partition('/')
+            if sep and git_rules.profile_folder_name(folder) is not None:
+                folders.add(folder)
+        return tuple(sorted(folders))
 
     def merge_ff_only(self, repo_root: str, target_sha: str) -> str:
         return self._run(repo_root, 'merge', '--ff-only', '--no-overwrite-ignore', target_sha).stdout.strip()

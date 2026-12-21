@@ -89,4 +89,13 @@ describe('Git in the Device room', () => {
     expect(section.getByText('abc1234 Edit key')).toBeInTheDocument();
     expect(section.getByText('Working tree clean')).toBeInTheDocument();
   });
+
+  it('tells the user to reopen the folder when target_unknown accompanies editable=false', async () => {
+    const { core } = await start(REPO);
+    act(() => core.publish({ target_unknown: true, editable: false }));
+    const status = screen.getByTestId('status');
+    await waitFor(() => expect(status).toHaveTextContent('Folder could not be reloaded'));
+    expect(status).toHaveTextContent('reopen the folder before saving');
+    expect(status).not.toHaveTextContent('Save again.');
+  });
 });

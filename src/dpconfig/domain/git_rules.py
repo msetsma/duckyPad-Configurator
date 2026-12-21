@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.profile_names import folder_key
+from dpconfig.domain.profile_names import trim_name
 from dpconfig.domain.sync_plan import is_protected
 
 
@@ -119,9 +119,7 @@ def _script_hits(path: str, text: str) -> Iterator[StringHit]:
         if not words:
             continue
         command = words[0].upper()
-        if command == 'REM_BLOCK':
-            _consume_block(lines, 'END_REM')
-        elif command in {'STRING_BLOCK', 'STRINGLN_BLOCK'}:
+        if command in {'STRING_BLOCK', 'STRINGLN_BLOCK'}:
             end = 'END_' + command.removesuffix('_BLOCK')
             if _consume_block(lines, end):
                 yield StringHit(path, number, command)
@@ -234,6 +232,20 @@ def parse_name_status(output: str) -> tuple[tuple[str, str], ...]:
     return tuple(changes)
 
 
+def _folder_match_key(name: str) -> str:
+    return trim_name(name).casefold()
+
+
+def _strip_scope(path: str, scope_prefix: str) -> str | None:
+    if not scope_prefix:
+        return path
+    if path.startswith(scope_prefix):
+        return path[len(scope_prefix) :]
+    if len(path) >= len(scope_prefix) and path[: len(scope_prefix)].casefold() == scope_prefix.casefold():
+        return path[len(scope_prefix) :]
+    return None
+
+
 def profile_folder_name(folder: str) -> str | None:
     if not folder.lower().startswith('profile') or '_' not in folder:
         return None
@@ -241,8 +253,13 @@ def profile_folder_name(folder: str) -> str | None:
     if not rest:
         return None
     digits = prefix[len('profile') :]
-    if digits and not (digits.isascii() and digits.isdigit()):
-        return None
+    if digits:
+        if not digits[0].isnumeric():
+            return None
+        try:
+            int(digits)
+        except ValueError:
+            return None
     return rest
 
 
@@ -256,24 +273,27 @@ def incoming_profile_deletes(
     added_configs: set[str] = set()
     folders_with_deletes: set[str] = set()
     for code, path in changes:
-        if code not in {'D', 'A'} or not path.startswith(scope_prefix):
+        if code not in {'D', 'A'}:
             continue
-        folder, sep, filename = path.removeprefix(scope_prefix).partition('/')
+        scoped = _strip_scope(path, scope_prefix)
+        if scoped is None:
+            continue
+        folder, sep, filename = scoped.partition('/')
         if not sep:
             continue
-        key = folder_key(folder)
+        key = _folder_match_key(folder)
         if code == 'D':
             folders_with_deletes.add(key)
         if filename.lower() == 'config.txt':
             (deleted_configs if code == 'D' else added_configs).add(key)
     removed = deleted_configs - added_configs
     if target_profile_folders is not None:
-        target_keys = {folder_key(folder) for folder in target_profile_folders}
+        target_keys = {_folder_match_key(folder) for folder in target_profile_folders}
         removed |= folders_with_deletes - target_keys
     matched = [
         name
         for folder in disk_profile_folders
-        if folder_key(folder) in removed and (name := profile_folder_name(folder)) is not None
+        if _folder_match_key(folder) in removed and (name := profile_folder_name(folder)) is not None
     ]
     return tuple(sorted(set(matched)))
 
@@ -281,5 +301,5 @@ def incoming_profile_deletes(
 def incoming_protected_hits(
     changes: Sequence[tuple[str, str]], protected: Collection[str], scope_prefix: str
 ) -> tuple[str, ...]:
-    relative = {path.removeprefix(scope_prefix) for _, path in changes if path.startswith(scope_prefix)}
+    relative = {scoped for _, path in changes if (scoped := _strip_scope(path, scope_prefix)) is not None}
     return tuple(sorted(path for path in relative if is_protected(path, protected)))

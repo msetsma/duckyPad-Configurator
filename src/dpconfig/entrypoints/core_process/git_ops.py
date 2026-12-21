@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from dpconfig.adapters.git_repo import GitAdapter
+from dpconfig.adapters.pad_copy_store import PadCopyStore
 from dpconfig.domain.git_rules import GitStatus
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import Editor
@@ -73,7 +74,8 @@ class GitOps:
         copy = session.pad_copy
         updated_copy = None
         if copy is not None:
-            updated_copy = pad_copy_flow.library_copy(self.pad_copies.store, copy.folder.name)
+            copy_store = PadCopyStore(copy.folder.parent.parent)
+            updated_copy = pad_copy_flow.library_copy(copy_store, copy.folder.name)
             self.pad_copies.refresh_list()
             if updated_copy is None or updated_copy.record is None:
                 return False
