@@ -10,7 +10,7 @@ You do not need `bd` to contribute: work, commit and open pull requests as usual
 |---|---|
 | The issues you work with | A database in `.beads/embeddeddolt/` of the main checkout on each machine. Git ignores it. All worktrees of that checkout share it. |
 | The shared copy | The GitHub repo `msetsma/duckyPad-Configurator-issues`. It holds database files, so you cannot read the issues on its GitHub page. |
-| The rules for agents | [PRIME.md](PRIME.md). `AGENTS.md` sends every agent to it, and Claude also loads it when a session starts. |
+| The rules for agents | [PRIME.md](PRIME.md). `AGENTS.md` sends every agent to it. Claude (`.claude/settings.json`) and Codex (`.codex/hooks.json`) also load it when a session starts. |
 | Old B and F numbers (B71, F8) | Still open: the number is in the issue title, `bd search B71`. Done: `docs/archive/`. New work has only a `dpc-...` ID. |
 
 `git push` and `git pull` move code. `bd sync` moves issues, in both directions. Neither does the other's job.

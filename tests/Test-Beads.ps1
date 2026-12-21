@@ -4,6 +4,8 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $Project = Split-Path -Parent $PSScriptRoot
 $bd = (mise which bd).Trim()
+# Several checks reproduce Beads 1.4.0 behaviour. Recheck them before trusting a new version.
+if ((& $bd --version) -notmatch '^bd version 1\.4\.0\b') { throw "Expected bd 1.4.0, found: $(& $bd --version)" }
 # git.exe is in Git\cmd from PowerShell but in Git\mingw64\bin from Git Bash.
 $gitRoot = Split-Path (Get-Command git.exe).Source
 while ($gitRoot -and !(Test-Path -LiteralPath "$gitRoot/bin/bash.exe")) { $gitRoot = Split-Path $gitRoot }
@@ -118,10 +120,12 @@ try {
     & $bd --actor replacement update $id --claim | Out-Null
     Confirm-Rejection @('--actor',$winner,'unclaim',$id,'--if-assignee',$winner) 'Unclaim rejects the previous assignee as a guard'
     Confirm-Rejection @('--actor',$winner,'close',$id) 'Previous worker cannot close a new claim under its own identity'
-    $observed = (& $bd show $id --json | ConvertFrom-Json)[0].assignee
+    $held = (& $bd show $id --json | ConvertFrom-Json)[0]
+    $observed = $held.assignee
     & $bd --actor $observed unclaim $id | Out-Null
     $released = (& $bd show $id --json | ConvertFrom-Json)[0]
     Confirm-Result ($released.status -eq 'open' -and !$released.assignee) 'Copying the current holder reproduces an incorrect release'
+    Confirm-Rejection @('--actor',$winner,'close',$id,'--if-revision',"$($held.revision)") 'A revision read before a release cannot close the released issue' 13
     & $bd --actor replacement update $id --claim | Out-Null
     $before = (& $bd show $id --json | ConvertFrom-Json)[0].revision
     Confirm-Rejection @('--actor',$winner,'update',$id,'--if-assignee',$winner,'--append-notes','Stale note') 'Handoff rejects the previous assignee' 13

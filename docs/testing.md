@@ -33,7 +33,7 @@ No Python lint config (such as ruff settings) is in the repo, because the clean-
 
 When changing the Beads instructions, startup hook or documented Beads version, run `pwsh -NoProfile -File tests/Test-Beads.ps1` from the repo root. This optional check needs PowerShell 7.3+, Git for Windows and Beads 1.4.0 through mise. Contributors without Beads can skip it.
 
-The script uses synthetic issues, a local file remote, two temporary checkouts and four linked worktrees. It checks startup, filtering, ownership and sync. Some checks reproduce behaviors the instructions guard against, including direct claims on blocked work. Recheck those assumptions on upgrades.
+The script uses synthetic issues, a local file remote, two temporary checkouts and four linked worktrees. It checks startup, filtering, ownership and sync. Some checks reproduce behaviors the instructions guard against, including direct claims on blocked work. The script stops unless `bd --version` is 1.4.0. Before moving to a new version, recheck those assumptions, and check by hand that a claim whose 5-minute lease has expired stays assigned and still refuses another worker's claim. The script does not wait out a lease.
 
 ## Release checks
 
