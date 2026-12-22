@@ -6,9 +6,11 @@ from functools import partial
 
 from dpconfig.adapters.git_repo import GitAdapter
 from dpconfig.domain import git_rules
+from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
-from dpconfig.service_layer.model_snapshot import ModelSnapshot, ProfileSnapshot
+from dpconfig.domain.key_layout import get_appropriate_key_index
+from dpconfig.service_layer.model_snapshot import KeySnapshot, ModelSnapshot, ProfileSnapshot
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
@@ -51,10 +53,25 @@ class GitPorts:
     file_job: FileJob
 
 
-def _profile_diff_paths(name: str, exp_p: ProfileSnapshot, disk_p: ProfileSnapshot) -> list[str]:
+def _disk_keys(profile: ProfileSnapshot, *, on_disk_is_pro: bool) -> dict[int, KeySnapshot]:
+    return {
+        disk_num: key
+        for key in profile.keys
+        if (
+            disk_num := key.config.number
+            if on_disk_is_pro
+            else get_appropriate_key_index(key.config.number, DP_MODEL_OG_DUCKYPAD)
+        )
+        is not None
+    }
+
+
+def _profile_diff_paths(
+    name: str, exp_p: ProfileSnapshot, disk_p: ProfileSnapshot, *, on_disk_is_pro: bool = True
+) -> list[str]:
     changed: list[str] = []
-    exp_keys = {k.config.number: k for k in exp_p.keys}
-    disk_keys = {k.config.number: k for k in disk_p.keys}
+    exp_keys = _disk_keys(exp_p, on_disk_is_pro=on_disk_is_pro)
+    disk_keys = _disk_keys(disk_p, on_disk_is_pro=on_disk_is_pro)
     if exp_p.settings != disk_p.settings or {n: k.config for n, k in exp_keys.items()} != {
         n: k.config for n, k in disk_keys.items()
     }:
@@ -68,7 +85,9 @@ def _profile_diff_paths(name: str, exp_p: ProfileSnapshot, disk_p: ProfileSnapsh
     return changed
 
 
-def snapshot_diff_paths(expected: ModelSnapshot, disk: ModelSnapshot) -> tuple[str, ...]:
+def snapshot_diff_paths(
+    expected: ModelSnapshot, disk: ModelSnapshot, *, on_disk_is_pro: bool = True
+) -> tuple[str, ...]:
     changed: list[str] = []
     if disk.user_header != expected.user_header:
         changed.append('user_header.txt')
@@ -78,7 +97,9 @@ def snapshot_diff_paths(expected: ModelSnapshot, disk: ModelSnapshot) -> tuple[s
         changed.append('profile_info.txt')
     changed.extend(f'profile_{name}' for name in sorted(exp_profiles.keys() ^ disk_profiles.keys()))
     for name in sorted(exp_profiles.keys() & disk_profiles.keys()):
-        changed.extend(_profile_diff_paths(name, exp_profiles[name], disk_profiles[name]))
+        changed.extend(
+            _profile_diff_paths(name, exp_profiles[name], disk_profiles[name], on_disk_is_pro=on_disk_is_pro)
+        )
     return tuple(changed)
 
 
@@ -234,7 +255,11 @@ def _check_unborn_remote(ports: GitPorts, state: GitStatus, root: str) -> None:
         return
     if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
-    if ports.file_job(partial(ports.git.remote_upstream_sha, root)) is not None:
+    try:
+        remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root, timeout=5.0))
+    except GitError:
+        return
+    if remote_sha is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
 
 

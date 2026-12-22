@@ -12,6 +12,7 @@ from dpconfig.adapters.git_repo import SystemGit
 from dpconfig.adapters.pad_copy_store import PadCopyStore
 from dpconfig.domain.git_rules import GitRepoKind
 from dpconfig.entrypoints.core_process.core import Core, build_core
+from dpconfig.entrypoints.core_process.git_ops import GitOps
 from dpconfig.entrypoints.core_process.operations import Adapters
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import pad_copy_flow
@@ -410,3 +411,323 @@ def test_unborn_clone_refuses_sync_pull_and_commit_when_remote_has_commits(peer:
     assert _git(clone_b, 'rev-list', '--max-parents=0', '--all').splitlines() == [
         _git(remote, 'rev-parse', 'refs/heads/main')
     ]
+
+
+def test_unborn_commit_succeeds_when_remote_is_unreachable(peer: Peer, tmp_path: Path) -> None:
+    remote = tmp_path / 'empty_unreach.git'
+    remote.mkdir()
+    _git(remote, 'init', '--bare', '--initial-branch=main')
+    local = tmp_path / 'local'
+    _git(tmp_path, 'clone', str(remote), str(local))
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'remote', 'set-url', 'origin', str(tmp_path / 'missing_remote.git'))
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    # Pull, Sync, and Push still fail when the remote is unreachable.
+    assert _command(peer, 'git_pull', [None])['questions'][0]['kind'] == 'showerror'
+    assert _command(peer, 'git_sync', [None])['questions'][0]['kind'] == 'showerror'
+    assert _command(peer, 'git_push', [None])['questions'][0]['kind'] == 'showerror'
+    # Local Commit treats a failed remote check as unknown and succeeds offline.
+    committed = _command(peer, 'git_commit', message='offline first commit')
+    assert committed['questions'] == []
+    assert committed['git']['unborn'] is False
+    assert committed['git']['last_commit'].endswith(' offline first commit')
+
+    # If the local tracking ref already knows remote has commits, Commit still refuses offline.
+    remote2 = tmp_path / 'known_tracking.git'
+    remote2.mkdir()
+    _git(remote2, 'init', '--bare', '--initial-branch=main')
+    c_a, c_b = tmp_path / 'c_a', tmp_path / 'c_b'
+    _git(tmp_path, 'clone', str(remote2), str(c_a))
+    _git(tmp_path, 'clone', str(remote2), str(c_b))
+    d_a = _profile(c_a, 'Desk')
+    text_io.write_text(c_a / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d_a / 'key1.txt', 'DELAY 10\n')
+    _git(c_a, 'add', '.')
+    _git(c_a, 'commit', '-m', 'remote root')
+    _git(c_a, 'push', '-u', 'origin', 'main')
+    _git(c_b, 'fetch', 'origin')
+    _git(c_b, 'remote', 'set-url', 'origin', str(tmp_path / 'offline.git'))
+    text_io.write_text(c_b / 'user_header.txt', 'REM b\n')
+    _command(peer, 'open_folder', [True, True], path=str(c_b))
+    refused = _command(peer, 'git_commit', [None], message='tracking ref blocks offline')
+    assert refused['questions'][0]['kind'] == 'showerror'
+    assert 'git pull' in refused['questions'][0]['message']
+
+
+def _auto_cmd(peer: Peer, cmd_name: str, answers: tuple[bool | str | None, ...] = (), **fields: object) -> None:
+    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': cmd_name, **fields}})
+    remaining = list(answers)
+    while True:
+        msg = peer.recv()
+        if msg['type'] == 'question':
+            if remaining:
+                peer.answer(msg['id'], remaining.pop(0))
+            elif msg['kind'] in {'showwarning', 'showinfo'}:
+                peer.answer(msg['id'], None)
+            elif msg['kind'] in {'askyesno', 'askyesno_warning', 'askokcancel', 'save_preview'}:
+                peer.answer(msg['id'], True)
+            else:
+                raise AssertionError(msg)
+        elif msg['type'] == 'reply':
+            assert msg['ok'], msg
+            return
+
+
+def _make_git_ops_peer(
+    monkeypatch: pytest.MonkeyPatch, *, lib_root: Path | None = None, scan_empty: bool = False
+) -> tuple[Peer, GitOps]:
+    captured: list[GitOps] = []
+    orig_handlers = GitOps.handlers
+
+    def spy_handlers(self: GitOps) -> Any:
+        captured.append(self)
+        return orig_handlers(self)
+
+    monkeypatch.setattr(GitOps, 'handlers', spy_handlers)
+
+    def build(writer: LineWriter, app: AppState) -> Core:
+        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
+        adapters = Adapters.real(AppConfig.from_env({}))
+        if lib_root is not None:
+            adapters = replace(adapters, library_root=lib_root)
+        if scan_empty:
+            orig_cd = adapters.connect_deps
+            adapters = replace(adapters, connect_deps=lambda ui: replace(orig_cd(ui), scan=list))
+        return build_core(writer, app, adapters)
+
+    client = Peer(build=build)
+    client.hello()
+    return client, captured[-1]
+
+
+def _case_2020_for_pro(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    d = f / 'profile_Desk'
+    d.mkdir(parents=True)
+    text_io.write_text(f / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'config.txt', 'z4 Four\n')
+    text_io.write_text(d / 'key4.txt', 'DELAY 10\n')
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (False, True), path=str(f))
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'store_header', text='REM edit\n')
+        _auto_cmd(client, 'save')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+def _case_pro_for_2020(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    d = f / 'profile_Desk'
+    d.mkdir(parents=True)
+    text_io.write_text(f / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'config.txt', 'z1 One\nz4 Four\nz16 Sixteen\nz21 Enc\n')
+    for num, body in ((1, 'DELAY 10\n'), (4, 'DELAY 4\n'), (16, 'DELAY 16\n'), (21, 'DELAY 21\n')):
+        text_io.write_text(d / f'key{num}.txt', body)
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (True, False), path=str(f))
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'store_header', text='REM edit\n')
+        _auto_cmd(client, 'save')
+        assert ops.disk_changed_files() == ()
+        # External edit to a 2020-valid key is still caught after Save.
+        text_io.write_text(d / 'key1.txt', 'DELAY 999\n')
+        assert ops.disk_changed_files() == ('profile_Desk/key1.txt',)
+    finally:
+        client.close()
+
+
+def _case_after_pull(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    rem, a, b = _clone_pair(tmp_path)
+    d = _profile(a, 'Desk')
+    text_io.write_text(a / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'key1.txt', 'DELAY 10\n')
+    _git(a, 'add', '.')
+    _git(a, 'commit', '-m', 'base')
+    _git(a, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(rem), str(b))
+    text_io.write_text(b / 'profile_Desk' / 'key1.txt', 'DELAY 20\n')
+    _git(b, 'add', '.')
+    _git(b, 'commit', '-m', 'update')
+    _git(b, 'push', 'origin', 'main')
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (False, True), path=str(a))
+        _auto_cmd(client, 'git_pull')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+def _case_connect_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    d = f / 'profile_Desk'
+    d.mkdir(parents=True)
+    text_io.write_text(f / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'config.txt', 'z4 Four\n')
+    text_io.write_text(d / 'key4.txt', 'DELAY 10\n')
+    client, ops = _make_git_ops_peer(monkeypatch, scan_empty=True)
+    try:
+        _auto_cmd(client, 'connect', (True, str(f), False, True))
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+def _case_pad_copy(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, model: Literal['2020', 'pro']) -> None:
+    lib = tmp_path / f'lib_{model}'
+    copy = PadCopyStore(lib).create(model, name=f'Pad_{model}', serial='000000D7')
+    d = _profile(copy.folder, 'Desk')
+    text_io.write_text(copy.folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'key1.txt', 'DELAY 10\n')
+    client, ops = _make_git_ops_peer(monkeypatch, lib_root=lib)
+    try:
+        _auto_cmd(client, 'open_pad_copy', folder=copy.folder.name)
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'store_header', text='REM copy\n')
+        _auto_cmd(client, 'save')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+def _case_script_text_variants(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    d = f / 'profile_Desk'
+    d.mkdir(parents=True)
+    text_io.write_text(f / 'profile_info.txt', '1 Desk\n')
+    (f / 'user_header.txt').write_bytes(b'REM header   \r\nREM line2  ')
+    text_io.write_text(d / 'config.txt', 'z1 K1\nz2 K2\nz3 K3\n')
+    (d / 'key1.txt').write_bytes(b'DELAY 10\r\nDELAY 20\r\n')
+    (d / 'key2.txt').write_bytes(b'DELAY 10')
+    (d / 'key3.txt').write_bytes(b'  DELAY 10   \nDELAY 20  \n')
+    (d / 'key3-release.txt').write_bytes(b'   \r\n')
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (True, True), path=str(f))
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'save')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+    # UTF-8 BOM on header and key script before Save.
+    f_bom = tmp_path / 'f_bom'
+    d_bom = f_bom / 'profile_Desk'
+    d_bom.mkdir(parents=True)
+    text_io.write_text(f_bom / 'profile_info.txt', '1 Desk\n')
+    (f_bom / 'user_header.txt').write_bytes(b'\xef\xbb\xbfREM header\r\n')
+    text_io.write_text(d_bom / 'config.txt', 'z1 K1\n')
+    (d_bom / 'key1.txt').write_bytes(b'\xef\xbb\xbfDELAY 10\r\n')
+    client2, ops2 = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client2, 'open_folder', (True, True), path=str(f_bom))
+        assert ops2.disk_changed_files() == ()
+    finally:
+        client2.close()
+
+
+def _case_numbered_profiles(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    for folder, key_body in (('profile1_Alpha', 'DELAY 10\n'), ('profile2_Beta', 'DELAY 20\n')):
+        d = f / folder
+        d.mkdir(parents=True)
+        text_io.write_text(d / 'config.txt', 'z1 One\n')
+        text_io.write_text(d / 'key1.txt', key_body)
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (True, True), path=str(f))
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'store_header', text='REM num\n')
+        _auto_cmd(client, 'save')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+def _case_skipped_unreadable_keys(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    d = f / 'profile_Desk'
+    d.mkdir(parents=True)
+    text_io.write_text(f / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'config.txt', 'z1 Good\nz2 BadBytes\nz3 BadDir\n')
+    text_io.write_text(d / 'key1.txt', 'DELAY 10\n')
+    (d / 'key2.txt').write_bytes(b'\x80\x81\x82')
+    (d / 'key3.txt').mkdir()
+    text_io.write_text(d / 'key99.txt', 'REM orphan\n')
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (True, True), path=str(f))
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'store_header', text='REM skip\n')
+        _auto_cmd(client, 'save')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+def _case_profile_ops(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / 'f'
+    d = _profile(f, 'Desk')
+    text_io.write_text(f / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(d / 'key1.txt', 'DELAY 10\n')
+    client, ops = _make_git_ops_peer(monkeypatch)
+    try:
+        _auto_cmd(client, 'open_folder', (True, True), path=str(f))
+        _auto_cmd(client, 'new_profile', new_name='Extra')
+        _auto_cmd(client, 'save')
+        _auto_cmd(client, 'store_header', text='REM after new\n')
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'select_profile', index=1)
+        _auto_cmd(client, 'rename_profile', new_name='Renamed')
+        _auto_cmd(client, 'save')
+        _auto_cmd(client, 'store_header', text='REM after rename\n')
+        assert ops.disk_changed_files() == ()
+        _auto_cmd(client, 'select_profile', index=1)
+        _auto_cmd(client, 'remove_profile')
+        _auto_cmd(client, 'save')
+        _auto_cmd(client, 'store_header', text='REM after delete\n')
+        assert ops.disk_changed_files() == ()
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize(
+    'case',
+    [
+        '2020_for_pro',
+        'pro_for_2020',
+        'after_pull',
+        'connect_fallback',
+        'pad_copy_2020',
+        'pad_copy_pro',
+        'script_text_variants',
+        'numbered_profiles',
+        'skipped_unreadable_keys',
+        'profile_ops',
+    ],
+)
+def test_disk_changed_files_is_empty_without_external_edits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
+) -> None:
+    for role in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    runners = {
+        '2020_for_pro': _case_2020_for_pro,
+        'pro_for_2020': _case_pro_for_2020,
+        'after_pull': _case_after_pull,
+        'connect_fallback': _case_connect_fallback,
+        'pad_copy_2020': lambda mp, p: _case_pad_copy(mp, p, '2020'),
+        'pad_copy_pro': lambda mp, p: _case_pad_copy(mp, p, 'pro'),
+        'script_text_variants': _case_script_text_variants,
+        'numbered_profiles': _case_numbered_profiles,
+        'skipped_unreadable_keys': _case_skipped_unreadable_keys,
+        'profile_ops': _case_profile_ops,
+    }
+    runners[case](monkeypatch, tmp_path)

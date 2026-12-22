@@ -121,7 +121,9 @@ class GitOps:
             return ('profile files on disk could not be read',)
         settings = dp_global_settings()
         settings.user_header_line_list = loaded.user_header
-        return git_flow.snapshot_diff_paths(session.saved, take_snapshot(loaded.profiles, settings))
+        return git_flow.snapshot_diff_paths(
+            session.saved, take_snapshot(loaded.profiles, settings), on_disk_is_pro=source_is_pro
+        )
 
     def invalidate_loaded(self) -> None:
         self.app.session.mark_sync_started()

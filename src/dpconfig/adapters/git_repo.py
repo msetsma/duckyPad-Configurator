@@ -53,7 +53,7 @@ class GitAdapter(Protocol):
     def head_sha(self, repo_root: str) -> str | None: ...
     def commit_count(self, repo_root: str) -> int: ...
     def upstream_config(self, repo_root: str) -> tuple[tuple[str, ...], tuple[str, ...]]: ...
-    def remote_upstream_sha(self, repo_root: str) -> str | None: ...
+    def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None: ...
     def partially_staged_paths(self, repo_root: str) -> tuple[str, ...]: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
@@ -123,11 +123,15 @@ class SystemGit:
         allow: tuple[int, ...] = (),
         index_file: Path | None = None,
         input_bytes: bytes | None = None,
+        timeout: float | None = None,
     ) -> subprocess.CompletedProcess[bytes]:
         binary = self._binary()
-        timeout = (
-            self.commit_timeout if command == 'commit' else (60 if command in {'fetch', 'push', 'ls-remote'} else 15)
-        )
+        if timeout is None:
+            timeout = (
+                self.commit_timeout
+                if command == 'commit'
+                else (60 if command in {'fetch', 'push', 'ls-remote'} else 15)
+            )
         try:
             result = subprocess.run(
                 [binary, '-C', folder, '-c', 'core.quotepath=false', command, *args],
@@ -432,9 +436,11 @@ class SystemGit:
             )
         return remotes[0], merges[0]
 
-    def remote_upstream_sha(self, repo_root: str) -> str | None:
+    def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None:
         remote, merge = self._single_upstream(repo_root)
-        out = self._run(repo_root, 'ls-remote', '--', remote, merge).stdout
+        out = self._exec(repo_root, 'ls-remote', '--', remote, merge, timeout=timeout).stdout.decode(
+            'utf-8', errors='replace'
+        )
         targets = {merge, f'refs/heads/{merge}'}
         for line in out.splitlines():
             sha, _, ref = line.partition('\t')
