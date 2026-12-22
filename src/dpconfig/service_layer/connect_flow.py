@@ -15,7 +15,7 @@ first, before the scan.
 """
 
 import copy
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from dpconfig.adapters.console_log import console
@@ -105,6 +105,7 @@ def select_root_folder(
     state.skipped_on_load.loaded(loaded.report)
     state.settings.user_header_line_list = loaded.user_header
     state.source_is_pro = is_dir_for_dp24
+    state.disk_files = loaded.disk_files
     state.mark_saved()
 
     ports.grid.ui_reset()
@@ -124,6 +125,7 @@ class _ModelBefore:
     skipped: SkippedOnLoad
     saved: SavedModel
     source_is_pro: bool | None
+    disk_files: Mapping[str, str] | None
 
 
 def _capture_model(state: Session) -> _ModelBefore:
@@ -134,6 +136,7 @@ def _capture_model(state: Session) -> _ModelBefore:
         skipped=copy.copy(state.skipped_on_load),
         saved=state.saved,
         source_is_pro=state.source_is_pro,
+        disk_files=state.disk_files,
     )
 
 
@@ -153,6 +156,7 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     state.skipped_on_load = before.skipped
     state.saved = before.saved
     state.source_is_pro = before.source_is_pro
+    state.disk_files = before.disk_files
     ports.grid.ui_reset()
 
 

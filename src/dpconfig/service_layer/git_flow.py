@@ -4,29 +4,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
 
-from dpconfig.adapters.git_repo import GitAdapter
+from dpconfig.adapters.git_repo import GitAdapter, StagedCommit
 from dpconfig.domain import git_rules
-from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
-from dpconfig.domain.key_layout import get_appropriate_key_index
-from dpconfig.service_layer.model_snapshot import KeySnapshot, ModelSnapshot, ProfileSnapshot
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
 
 
-__all__ = [
-    'ExpectedGitView',
-    'GitPorts',
-    'commit',
-    'init_repo',
-    'inspect_session',
-    'pull',
-    'push',
-    'snapshot_diff_paths',
-    'sync',
-]
+__all__ = ['ExpectedGitView', 'GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push', 'sync']
 
 _UNBORN_REMOTE_HAS_COMMITS = (
     'This folder has no commits yet, but the remote branch already has commits. '
@@ -51,56 +38,6 @@ class GitPorts:
     invalidate_loaded: Callable[[], object]
     disk_changed_files: Callable[[], tuple[str, ...]]
     file_job: FileJob
-
-
-def _disk_keys(profile: ProfileSnapshot, *, on_disk_is_pro: bool) -> dict[int, KeySnapshot]:
-    return {
-        disk_num: key
-        for key in profile.keys
-        if (
-            disk_num := key.config.number
-            if on_disk_is_pro
-            else get_appropriate_key_index(key.config.number, DP_MODEL_OG_DUCKYPAD)
-        )
-        is not None
-    }
-
-
-def _profile_diff_paths(
-    name: str, exp_p: ProfileSnapshot, disk_p: ProfileSnapshot, *, on_disk_is_pro: bool = True
-) -> list[str]:
-    changed: list[str] = []
-    exp_keys = _disk_keys(exp_p, on_disk_is_pro=on_disk_is_pro)
-    disk_keys = _disk_keys(disk_p, on_disk_is_pro=on_disk_is_pro)
-    if exp_p.settings != disk_p.settings or {n: k.config for n, k in exp_keys.items()} != {
-        n: k.config for n, k in disk_keys.items()
-    }:
-        changed.append(f'profile_{name}/config.txt')
-    for num in sorted(exp_keys.keys() | disk_keys.keys()):
-        exp_k, disk_k = exp_keys.get(num), disk_keys.get(num)
-        if ('' if exp_k is None else exp_k.script) != ('' if disk_k is None else disk_k.script):
-            changed.append(f'profile_{name}/key{num}.txt')
-        if ('' if exp_k is None else exp_k.script_on_release) != ('' if disk_k is None else disk_k.script_on_release):
-            changed.append(f'profile_{name}/key{num}-release.txt')
-    return changed
-
-
-def snapshot_diff_paths(
-    expected: ModelSnapshot, disk: ModelSnapshot, *, on_disk_is_pro: bool = True
-) -> tuple[str, ...]:
-    changed: list[str] = []
-    if disk.user_header != expected.user_header:
-        changed.append('user_header.txt')
-    exp_profiles = {p.name: p for p in expected.profiles}
-    disk_profiles = {p.name: p for p in disk.profiles}
-    if [p.name for p in expected.profiles] != [p.name for p in disk.profiles]:
-        changed.append('profile_info.txt')
-    changed.extend(f'profile_{name}' for name in sorted(exp_profiles.keys() ^ disk_profiles.keys()))
-    for name in sorted(exp_profiles.keys() & disk_profiles.keys()):
-        changed.extend(
-            _profile_diff_paths(name, exp_profiles[name], disk_profiles[name], on_disk_is_pro=on_disk_is_pro)
-        )
-    return tuple(changed)
 
 
 def inspect_session(session: Session, git: GitAdapter, file_job: FileJob) -> GitStatus | None:
@@ -241,26 +178,33 @@ def _confirm_staged_scripts(ports: GitPorts, scan: git_rules.ScriptScan) -> bool
     )
 
 
-def _check_commit_preconditions(ports: GitPorts, root: str) -> None:
-    operation = ports.file_job(partial(ports.git.in_progress_operation, root))
-    if operation is not None:
-        raise GitError(f'Finish or abort the in-progress git {operation} before committing.')
-    partial_paths = ports.file_job(partial(ports.git.partially_staged_paths, root))
-    if partial_paths:
-        raise GitError(git_rules.format_partially_staged(partial_paths))
+def _check_commit_preconditions(ports: GitPorts, root: str) -> StagedCommit:
+    return ports.file_job(partial(ports.git.prepare_commit, root))
 
 
-def _check_unborn_remote(ports: GitPorts, state: GitStatus, root: str) -> None:
+def _check_unborn_remote(ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead) -> bool:
     if not state.unborn or not state.upstream:
-        return
+        return True
     if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
     try:
         remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root, timeout=5.0))
     except GitError:
-        return
+        if not ports.dialogs.askyesno_warning(
+            'Could not check the remote',
+            f'Could not check the remote branch {state.upstream}. '
+            'If it already has commits, committing now will start a separate history. Commit anyway?',
+            buttons=Buttons('Commit anyway', 'Cancel', danger=True),
+        ):
+            ports.status.set('Commit cancelled')
+            return False
+        _verify_pinned(ports, root, pinned, verb='committing')
+        if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
+            raise GitError(_UNBORN_REMOTE_HAS_COMMITS) from None
+        return True
     if remote_sha is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+    return True
 
 
 def commit(
@@ -273,13 +217,15 @@ def commit(
         state = _inspect(session, ports)
         root = _repository(state)
         _verify_expected_view(state, expected)
-        _check_unborn_remote(ports, state, root)
         pinned = _capture_head(ports, root)
-        _check_commit_preconditions(ports, root)
-        if not _save_before_commit(session, ports, root, pinned):
+        if not _check_unborn_remote(ports, state, root, pinned):
             return _inspect(session, ports)
-        _verify_pinned(ports, root, pinned, verb='committing')
-        staged = ports.file_job(partial(ports.git.prepare_commit, root))
+        staged = _check_commit_preconditions(ports, root)
+        if session.has_unsaved_changes():
+            if not _save_before_commit(session, ports, root, pinned):
+                return _inspect(session, ports)
+            _verify_pinned(ports, root, pinned, verb='committing')
+            staged = ports.file_job(partial(ports.git.prepare_commit, root))
         if not staged.staged_paths:
             ports.dialogs.showinfo('Git commit', 'Nothing to commit: working tree is clean.')
             return _inspect(session, ports)

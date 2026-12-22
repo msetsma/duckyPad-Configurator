@@ -544,6 +544,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         return
     if not _same_target(state, ports) or not back_up_device(state, ports, plan):
         return
+    disk_before = state.disk_files
     state.mark_sync_started()
     state.skipped_on_load.sync_started(plan, written, deps.file_job)
     with _step(deps, 'sync'):
@@ -552,6 +553,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     _reboot_device(state, ports, this_backup_path, protected)
     if state.device.connection_type == state.device.local_dir:
         state.source_is_pro = state.device.device_type == state.device.dp24
+        state.record_disk_sync(disk_before, this_backup_path, plan.ops, deps.file_job)
     state.mark_saved()
     show_profile(state, ports, profile_name)
     ports.status.set('Done!')

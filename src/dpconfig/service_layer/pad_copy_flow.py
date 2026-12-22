@@ -185,6 +185,7 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     session.skipped_on_load = scratch.skipped_on_load
     session.saved = scratch.saved
     session.source_is_pro = scratch.source_is_pro
+    session.disk_files = scratch.disk_files
     session.open_copy(None)
     ports.status.set('Selected: ' + scratch.root_path)
     ports.grid.ui_reset()

@@ -359,6 +359,13 @@ def test_sync_and_push_use_live_remote_ignoring_stale_tracking_ref(peer: Peer, t
     _git(a2, 'add', 'profile_Desk/key1.txt')
     _git(a2, 'commit', '-m', 'remote A 333')
     _git(a2, 'push', 'origin', 'main')
+
+    # Push with a stale local tracking ref (remote advanced without local fetch) must fail, not say already pushed.
+    _command(peer, 'open_folder', [True, True], path=str(a1))
+    stale_push = _command(peer, 'git_push', [None])
+    assert stale_push['questions'][0]['kind'] == 'showerror'
+    assert 'tracking ref' in stale_push['questions'][0]['message']
+
     _git(a1, 'fetch', 'origin')
 
     remote_b = tmp_path / 'remote_b.git'
@@ -366,7 +373,7 @@ def test_sync_and_push_use_live_remote_ignoring_stale_tracking_ref(peer: Peer, t
     _git(remote_b, 'init', '--bare', '--initial-branch=main')
     _git(a1, 'remote', 'set-url', 'origin', str(remote_b))
 
-    _command(peer, 'open_folder', [True, True], path=str(a1))
+    _command(peer, 'git_refresh')
     synced = _command(peer, 'git_sync')
     assert synced['git']['ahead'] == 0
     assert _git(a1, 'show', 'HEAD:profile_Desk/key1.txt') == 'DELAY 10'
@@ -395,7 +402,16 @@ def test_unborn_clone_refuses_sync_pull_and_commit_when_remote_has_commits(peer:
     _git(clone_a, 'commit', '-m', 'first from A')
     _git(clone_a, 'push', '-u', 'origin', 'main')
 
+    # Check Commit FIRST before any fetch populates @{u}, so only the live remote check can stop it.
+    text_io.write_text(clone_b / 'user_header.txt', 'REM b edit\n')
     _command(peer, 'open_folder', [True, True], path=str(clone_b))
+    commit_refused = _command(peer, 'git_commit', [None], message='should not fork root')
+    assert commit_refused['questions'][0]['kind'] == 'showerror'
+    assert 'git pull' in commit_refused['questions'][0]['message']
+    assert commit_refused['git']['unborn'] is True
+    assert _git(clone_b, 'rev-list', '--max-parents=0', '--all') == ''
+
+    (clone_b / 'user_header.txt').unlink()
     sync_refused = _command(peer, 'git_sync', [None])
     assert sync_refused['questions'][0]['kind'] == 'showerror'
     assert 'git pull' in sync_refused['questions'][0]['message']
@@ -403,14 +419,6 @@ def test_unborn_clone_refuses_sync_pull_and_commit_when_remote_has_commits(peer:
     pull_refused = _command(peer, 'git_pull', [None])
     assert pull_refused['questions'][0]['kind'] == 'showerror'
     assert 'git pull' in pull_refused['questions'][0]['message']
-
-    text_io.write_text(clone_b / 'user_header.txt', 'REM b edit\n')
-    commit_refused = _command(peer, 'git_commit', [None], message='should not fork root')
-    assert commit_refused['questions'][0]['kind'] == 'showerror'
-    assert 'git pull' in commit_refused['questions'][0]['message']
-    assert _git(clone_b, 'rev-list', '--max-parents=0', '--all').splitlines() == [
-        _git(remote, 'rev-parse', 'refs/heads/main')
-    ]
 
 
 def test_unborn_commit_succeeds_when_remote_is_unreachable(peer: Peer, tmp_path: Path) -> None:
@@ -429,9 +437,13 @@ def test_unborn_commit_succeeds_when_remote_is_unreachable(peer: Peer, tmp_path:
     assert _command(peer, 'git_pull', [None])['questions'][0]['kind'] == 'showerror'
     assert _command(peer, 'git_sync', [None])['questions'][0]['kind'] == 'showerror'
     assert _command(peer, 'git_push', [None])['questions'][0]['kind'] == 'showerror'
-    # Local Commit treats a failed remote check as unknown and succeeds offline.
-    committed = _command(peer, 'git_commit', message='offline first commit')
-    assert committed['questions'] == []
+    # Local Commit asks before starting an offline first commit when remote state is unknown.
+    cancelled = _command(peer, 'git_commit', [False], message='offline first commit')
+    assert cancelled['questions'][0]['kind'] == 'askyesno_warning'
+    assert 'remote' in cancelled['questions'][0]['message'].lower()
+    assert cancelled['git']['unborn'] is True
+    committed = _command(peer, 'git_commit', [True], message='offline first commit')
+    assert committed['questions'][0]['kind'] == 'askyesno_warning'
     assert committed['git']['unborn'] is False
     assert committed['git']['last_commit'].endswith(' offline first commit')
 

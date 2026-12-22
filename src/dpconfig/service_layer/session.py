@@ -17,16 +17,21 @@ Deploy found it (None: not seen since the copy opened), and ``pad_changed`` is T
 pad changed since the last Deploy and the owner kept the copy, until the next Deploy ends well.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
+from dpconfig.adapters import disk_snapshot
+from dpconfig.adapters.disk_snapshot import DiskSnapshot
 from dpconfig.adapters.pad_copy_store import PadCopy
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
+from dpconfig.domain.file_op import DpFileOp
 from dpconfig.domain.key_clip import KeyClip
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.model_snapshot import ModelSnapshot, take_snapshot
+from dpconfig.service_layer.worker import FileJob, run_here
 
 
 __all__ = ['SavedModel', 'Session', 'TargetUnknown']
@@ -46,6 +51,7 @@ class Session:
     __slots__ = (
         'clipboard',
         'device',
+        'disk_files',
         'pad',
         'pad_changed',
         'pad_copy',
@@ -77,6 +83,7 @@ class Session:
         self.pad: Mapping[str, Any] | None = None
         self.pad_changed = False
         self.source_is_pro: bool | None = None
+        self.disk_files: DiskSnapshot | None = None
 
     def mark_saved(self) -> None:
         """The model now equals what was loaded or saved."""
@@ -85,6 +92,13 @@ class Session:
     def mark_sync_started(self) -> None:
         """The target is being changed: the model counts as unsaved until ``mark_saved`` (B144)."""
         self.saved = TargetUnknown()
+        self.disk_files = None
+
+    def record_disk_sync(
+        self, previous: DiskSnapshot | None, backup_path: str, ops: Sequence[DpFileOp], file_job: FileJob = run_here
+    ) -> None:
+        """Record the local folder files written or removed by a finished Save sync."""
+        self.disk_files = file_job(partial(disk_snapshot.update_after_sync, previous, self.root_path, backup_path, ops))
 
     def open_copy(self, copy: PadCopy | None) -> None:
         """F8: ``copy`` is now the open pad copy (None: an opened folder); its pad is not seen yet."""

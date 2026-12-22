@@ -54,7 +54,6 @@ class GitAdapter(Protocol):
     def commit_count(self, repo_root: str) -> int: ...
     def upstream_config(self, repo_root: str) -> tuple[tuple[str, ...], tuple[str, ...]]: ...
     def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None: ...
-    def partially_staged_paths(self, repo_root: str) -> tuple[str, ...]: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
     def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str: ...
@@ -248,8 +247,11 @@ class SystemGit:
     def commit_count(self, repo_root: str) -> int:
         return int(self._run(repo_root, 'rev-list', '--count', 'HEAD').stdout.strip())
 
-    def partially_staged_paths(self, repo_root: str) -> tuple[str, ...]:
-        return self._status(repo_root).partially_staged
+    def _index_lock_path(self, repo_root: str) -> Path | None:
+        try:
+            return self._git_path(repo_root, '--git-path', 'index.lock')
+        except GitError:
+            return None
 
     def _make_temp_index(self, previous_index: bytes | None) -> Path:
         fd, raw_temp = tempfile.mkstemp(prefix='dpconfig-git-index-')
@@ -313,6 +315,26 @@ class SystemGit:
         committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()
         return CommitOutcome(self._last_commit(repo_root), tree_changed=committed_tree != staged.tree_sha)
 
+    def _build_only_index(
+        self,
+        repo_root: str,
+        head_sha: str | None,
+        staged: tuple[str, ...],
+        untracked: tuple[str, ...],
+        only_index: Path,
+    ) -> str:
+        if head_sha is not None:
+            self._run(repo_root, 'read-tree', head_sha, index_file=only_index)
+        try:
+            if untracked:
+                self._exec_paths(repo_root, 'add', '-N', paths=untracked, index_file=only_index)
+            self._exec_paths(repo_root, 'add', '-f', '-A', paths=staged, index_file=only_index)
+        except GitError as exc:
+            raise GitError(
+                'Some staged changes in Git cannot be committed from the app. Finish that commit in Git first.'
+            ) from exc
+        return self._run(repo_root, 'write-tree', index_file=only_index).stdout.strip()
+
     def prepare_commit(self, repo_root: str) -> StagedCommit:
         if error := self._version_error(repo_root):
             raise GitError(error)
@@ -324,6 +346,7 @@ class SystemGit:
         if status.partially_staged:
             raise GitError(git_rules.format_partially_staged(status.partially_staged))
         temp_index = self._make_temp_index(previous_index)
+        only_index = self._make_temp_index(None)
         try:
             if stageable := git_rules.stageable_paths(status.worktree_changed):
                 self._exec_paths(repo_root, 'add', paths=stageable, index_file=temp_index)
@@ -334,11 +357,18 @@ class SystemGit:
             staged = tuple(p for p in all_cached if not git_rules.is_ignored_build_output(p))
             if not staged:
                 return StagedCommit((), {}, '', head_ref, head_sha, previous_index)
-            scripts = self._read_staged_scripts(repo_root, head_sha, index_file=temp_index)
-            tree_sha = self._run(repo_root, 'write-tree', index_file=temp_index).stdout.strip()
-            return StagedCommit(staged, scripts, tree_sha, head_ref, head_sha, previous_index, status.untracked_files)
+            intended_tree = self._run(repo_root, 'write-tree', index_file=temp_index).stdout.strip()
+            only_tree = self._build_only_index(repo_root, head_sha, staged, status.untracked_files, only_index)
+            if only_tree != intended_tree:
+                raise GitError(
+                    'Some staged changes in Git (such as a cached removal, file mode change, or case-only rename) '
+                    'cannot be committed from the app. Finish that commit in Git first.'
+                )
+            scripts = self._read_staged_scripts(repo_root, head_sha, index_file=only_index)
+            return StagedCommit(staged, scripts, only_tree, head_ref, head_sha, previous_index, status.untracked_files)
         finally:
             temp_index.unlink(missing_ok=True)
+            only_index.unlink(missing_ok=True)
 
     def _verify_staged_matches(self, fresh: StagedCommit, staged: StagedCommit) -> None:
         if (fresh.head_ref, fresh.head_sha) != (staged.head_ref, staged.head_sha):
@@ -352,13 +382,25 @@ class SystemGit:
         if not staged.tree_sha:
             raise GitError('Nothing to commit: working tree is clean.')
         self._verify_staged_matches(self.prepare_commit(repo_root), staged)
-        if staged.untracked_paths:
-            self._exec_paths(repo_root, 'add', '-N', paths=staged.untracked_paths)
         try:
+            if staged.untracked_paths:
+                self._exec_paths(repo_root, 'add', '-N', paths=staged.untracked_paths)
             self._exec_paths(repo_root, 'commit', '-m', message, '--only', paths=staged.staged_paths)
-        except GitError:
+        except GitError as exc:
             if self.head_sha(repo_root) != staged.head_sha:
                 return self._finish_commit(repo_root, staged)
+            lock_path = self._index_lock_path(repo_root)
+            if lock_path is not None and lock_path.exists():
+                if 'timed out' in str(exc):
+                    raise GitError(
+                        f'{exc} A Git lock file was left behind: {lock_path}\n\n'
+                        'Wait for any running Git process to finish, or remove that lock file before trying again.'
+                    ) from exc
+                raise GitError(
+                    f'Git commit failed because a lock file exists: {lock_path}\n\n'
+                    'Another Git process may be running, or an earlier Git command stopped unexpectedly. '
+                    'Wait for it to finish, or remove that lock file before trying again.'
+                ) from exc
             raise
         return self._finish_commit(repo_root, staged)
 

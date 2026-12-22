@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from dpconfig.adapters import device_backup, load_report, profile_reader
+from dpconfig.adapters import device_backup, disk_snapshot, load_report, profile_reader
+from dpconfig.adapters.disk_snapshot import DiskSnapshot
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.shared import delete_path, ensure_dir, last_two_levels
 from dpconfig.adapters.text_io import open_text_reader, open_text_writer, write_text
@@ -96,6 +97,7 @@ class LoadedTree:
     profiles: list[dp_profile]
     user_header: list[str]
     report: LoadReport = field(default_factory=LoadReport)
+    disk_files: DiskSnapshot | None = None
 
 
 def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bool = True) -> str:
@@ -170,6 +172,7 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     next Save would delete it on the card (B170).
     """
     device_before = Path(root_path).stat().st_dev
+    disk_files = disk_snapshot.capture_disk_snapshot(root_path)
     profiles = profile_reader.build_profile(root_path)
     report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
     user_header, report = _load_user_header(root_path, report)
@@ -178,7 +181,7 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     if is_dir_for_dp24 is False:
         for this_profile in profiles:
             this_profile.keylist = dp20_keylist_to_dp24(this_profile.keylist)
-    return LoadedTree(profiles=profiles, user_header=user_header, report=report)
+    return LoadedTree(profiles=profiles, user_header=user_header, report=report, disk_files=disk_files)
 
 
 def _profile_dir(save_path: str, this_profile: dp_profile) -> str:
