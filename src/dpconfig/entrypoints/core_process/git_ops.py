@@ -4,6 +4,8 @@ from typing import Any
 
 from dpconfig.adapters.git_repo import GitAdapter
 from dpconfig.adapters.pad_copy_store import PadCopyStore
+from dpconfig.domain.domain_errors import ProfileLoadError
+from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.domain.git_rules import GitStatus
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import Editor
@@ -27,6 +29,7 @@ from dpconfig.entrypoints.core_process.protocol import (
 )
 from dpconfig.service_layer import connect_flow, git_flow, pad_copy_flow
 from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.model_snapshot import ModelSnapshot, take_snapshot
 
 
 __all__ = ['GitOps']
@@ -102,6 +105,24 @@ class GitOps:
                     session.pad_changed = False
         return loaded
 
+    def disk_changed_files(self) -> tuple[str, ...]:
+        session = self.app.session
+        if not isinstance(session.saved, ModelSnapshot) or not session.root_path:
+            return ()
+        copy = session.pad_copy
+        if copy is not None and copy.record is not None:
+            source_is_pro = copy.record.model == 'pro'
+        else:
+            target_is_pro = session.device.device_type == session.device.dp24
+            source_is_pro = target_is_pro if session.source_is_pro is None else session.source_is_pro
+        try:
+            loaded = self.ops.connect_ports().deps.load_tree(session.root_path, is_dir_for_dp24=source_is_pro)
+        except (ProfileLoadError, OSError):
+            return ('profile files on disk could not be read',)
+        settings = dp_global_settings()
+        settings.user_header_line_list = loaded.user_header
+        return git_flow.snapshot_diff_paths(session.saved, take_snapshot(loaded.profiles, settings))
+
     def invalidate_loaded(self) -> None:
         self.app.session.mark_sync_started()
         self.editor.view.history.clear()
@@ -121,6 +142,7 @@ class GitOps:
             lambda: self.ops.save(Save()),
             self.reload_tree,
             self.invalidate_loaded,
+            self.disk_changed_files,
             self._file_job,
         )
         session = self.app.session

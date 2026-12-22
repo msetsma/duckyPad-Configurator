@@ -120,7 +120,6 @@ def test_init_cancel_commit_and_save_edits(peer: Peer, tmp_path: Path) -> None:
     assert _command(peer, 'git_init')['git']['unborn']
     (profile / 'key1.dsb').write_bytes(b'compiled')
     (profile / 'state_dpp.sps').write_bytes(b'state')
-    _git(folder, 'add', '-f', 'profile_Desk/key1.dsb', 'profile_Desk/state_dpp.sps')
     cancelled = _command(peer, 'git_commit', [False], message='first')
     (warning,) = cancelled['questions']
     assert warning['title'] == 'Possible typed passwords in scripts'
@@ -129,7 +128,7 @@ def test_init_cancel_commit_and_save_edits(peer: Peer, tmp_path: Path) -> None:
     result = _command(peer, 'git_commit', [True], message='  first  ')
     assert result['git']['last_commit'].endswith(' first')
     assert result['git']['dirty_count'] == 0
-    assert _git(folder, 'ls-files').splitlines() == [
+    assert _git(folder, 'ls-tree', '-r', '--name-only', 'HEAD').splitlines() == [
         '.gitignore',
         'profile_Desk/config.txt',
         'profile_Desk/key1.txt',
@@ -141,7 +140,7 @@ def test_init_cancel_commit_and_save_edits(peer: Peer, tmp_path: Path) -> None:
     assert saved['questions'][0]['buttons']['yes'] == 'Save and commit'
     assert not saved['unsaved'] and saved['git']['dirty_count'] == 0
     assert 'STRING changed' in _git(folder, 'show', 'HEAD:user_header.txt')
-    assert '.dsb' not in _git(folder, 'ls-files')
+    assert '.dsb' not in _git(folder, 'ls-tree', '-r', '--name-only', 'HEAD')
     _command(peer, 'remove_profile', [True])
     removed = _command(peer, 'git_commit', [True, True, True], message='remove desk')
     assert removed['questions'][0]['buttons']['yes'] == 'Save and commit'
@@ -179,7 +178,9 @@ def test_push_pull_sync_and_protected_deletions(peer: Peer, tmp_path: Path) -> N
     assert _command(peer, 'git_commit', message='adjust delay')['git']['ahead'] == 1
     assert _command(peer, 'git_sync')['git']['ahead'] == 0
     git.fetch(str(other))
-    git.merge_ff_only(str(other), git.resolve_ref(str(other), '@{u}'))
+    target = git.resolve_ref_or_none(str(other), '@{u}')
+    assert target is not None
+    git.merge_ff_only(str(other), target)
     desk = other / 'pads' / 'desk'
     assert text_io.read_text(desk / 'profile_Keep/key1.txt') == 'DELAY 30\n'
     _git(other, 'rm', '-r', 'pads/desk/profile_Remove')
@@ -412,22 +413,33 @@ def test_tracked_build_outputs_are_reported_and_untracked_without_undoing_rm_cac
 
     (desk / 'key1.dsb').write_bytes(b'new-bytecode')
     opened = _command(peer, 'open_folder', [True, True], path=str(folder))
-    assert opened['git']['dirty_count'] == 1
-    cleaned = _command(peer, 'git_commit', message='untrack dsb')
-    assert cleaned['git']['dirty_count'] == 0
-    assert 'profile_Desk/key1.dsb' not in _git(folder, 'ls-files').splitlines()
+    assert opened['git']['dirty_count'] == 0
+    text_io.write_text(desk / 'key1.txt', 'DELAY 25\n')
+    committed = _command(peer, 'git_commit', message='ignore modified tracked dsb')
+    assert committed['git']['dirty_count'] == 0
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.dsb') == 'old-bytecode'
     assert (desk / 'key1.dsb').read_bytes() == b'new-bytecode'
 
     (desk / 'state_dpp.sps').write_bytes(b'state1')
     _git(folder, 'add', '-f', 'profile_Desk/state_dpp.sps')
     _git(folder, 'commit', '-m', 'track state')
     _git(folder, 'rm', '--cached', 'profile_Desk/state_dpp.sps')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 30\n')
     refreshed = _command(peer, 'git_refresh')
     assert refreshed['git']['dirty_count'] == 1
-    removed = _command(peer, 'git_commit', message='keep staged removal')
-    assert removed['git']['dirty_count'] == 0
+    kept = _command(peer, 'git_commit', message='keep staged removal untouched')
+    assert kept['git']['dirty_count'] == 0
     assert 'profile_Desk/state_dpp.sps' not in _git(folder, 'ls-files').splitlines()
     assert (desk / 'state_dpp.sps').read_bytes() == b'state1'
+
+    # Force-added standalone build output does not show dirty_count=1 and stays out of HEAD (dpc-k0x).
+    (desk / 'key2.dsb').write_bytes(b'forced-only')
+    _git(folder, 'add', '-f', 'profile_Desk/key2.dsb')
+    assert _command(peer, 'git_refresh')['git']['dirty_count'] == 0
+    text_io.write_text(desk / 'key1.txt', 'DELAY 40\n')
+    after_force = _command(peer, 'git_commit', message='skip force-added dsb')
+    assert after_force['git']['dirty_count'] == 0
+    assert 'profile_Desk/key2.dsb' not in _git(folder, 'ls-tree', '-r', '--name-only', 'HEAD').splitlines()
 
 
 def test_end_rem_with_trailing_comment_still_triggers_password_warning(peer: Peer, tmp_path: Path) -> None:
@@ -689,7 +701,9 @@ def test_commit_refuses_in_progress_merge_runs_hooks_and_supports_sha256(peer: P
     hook.chmod(0o755)
     blocked_unborn = _command(peer, 'git_commit', [None], message='unborn hook blocks')
     assert blocked_unborn['questions'][0]['kind'] == 'showerror'
-    assert _git(folder, 'ls-files').splitlines() == ['profile_info.txt']
+    v2_lines = _git(folder, 'status', '--porcelain=v2').splitlines()
+    assert any(line.startswith('1 A. ') and line.endswith(' profile_info.txt') for line in v2_lines)
+    assert any(line.startswith('1 .A ') and line.endswith(' profile_Desk/key1.txt') for line in v2_lines)
     hook.unlink()
 
     initial = _command(peer, 'git_commit', message='sha256 initial')

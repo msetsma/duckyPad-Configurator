@@ -1,19 +1,35 @@
 """Manual commits and fast-forward sync for the open local profile tree."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 from dpconfig.adapters.git_repo import GitAdapter
 from dpconfig.domain import git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
+from dpconfig.service_layer.model_snapshot import ModelSnapshot, ProfileSnapshot
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
 
 
-__all__ = ['ExpectedGitView', 'GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push', 'sync']
+__all__ = [
+    'ExpectedGitView',
+    'GitPorts',
+    'commit',
+    'init_repo',
+    'inspect_session',
+    'pull',
+    'push',
+    'snapshot_diff_paths',
+    'sync',
+]
+
+_UNBORN_REMOTE_HAS_COMMITS = (
+    'This folder has no commits yet, but the remote branch already has commits. '
+    'Run "git pull" once in a terminal, then reopen the folder.'
+)
 
 
 @dataclass(frozen=True)
@@ -31,7 +47,39 @@ class GitPorts:
     save_copy: Callable[[], object]
     reload_tree: Callable[[], bool]
     invalidate_loaded: Callable[[], object]
+    disk_changed_files: Callable[[], tuple[str, ...]]
     file_job: FileJob
+
+
+def _profile_diff_paths(name: str, exp_p: ProfileSnapshot, disk_p: ProfileSnapshot) -> list[str]:
+    changed: list[str] = []
+    exp_keys = {k.config.number: k for k in exp_p.keys}
+    disk_keys = {k.config.number: k for k in disk_p.keys}
+    if exp_p.settings != disk_p.settings or {n: k.config for n, k in exp_keys.items()} != {
+        n: k.config for n, k in disk_keys.items()
+    }:
+        changed.append(f'profile_{name}/config.txt')
+    for num in sorted(exp_keys.keys() | disk_keys.keys()):
+        exp_k, disk_k = exp_keys.get(num), disk_keys.get(num)
+        if ('' if exp_k is None else exp_k.script) != ('' if disk_k is None else disk_k.script):
+            changed.append(f'profile_{name}/key{num}.txt')
+        if ('' if exp_k is None else exp_k.script_on_release) != ('' if disk_k is None else disk_k.script_on_release):
+            changed.append(f'profile_{name}/key{num}-release.txt')
+    return changed
+
+
+def snapshot_diff_paths(expected: ModelSnapshot, disk: ModelSnapshot) -> tuple[str, ...]:
+    changed: list[str] = []
+    if disk.user_header != expected.user_header:
+        changed.append('user_header.txt')
+    exp_profiles = {p.name: p for p in expected.profiles}
+    disk_profiles = {p.name: p for p in disk.profiles}
+    if [p.name for p in expected.profiles] != [p.name for p in disk.profiles]:
+        changed.append('profile_info.txt')
+    changed.extend(f'profile_{name}' for name in sorted(exp_profiles.keys() ^ disk_profiles.keys()))
+    for name in sorted(exp_profiles.keys() & disk_profiles.keys()):
+        changed.extend(_profile_diff_paths(name, exp_profiles[name], disk_profiles[name]))
+    return tuple(changed)
 
 
 def inspect_session(session: Session, git: GitAdapter, file_job: FileJob) -> GitStatus | None:
@@ -115,11 +163,33 @@ def _verify_pinned(ports: GitPorts, root: str, pinned: _PinnedHead, *, verb: str
     if (
         ports.file_job(partial(ports.git.head_ref, root)) != pinned.ref
         or ports.file_job(partial(ports.git.head_sha, root)) != pinned.sha
-        or ports.file_job(partial(ports.git.upstream_config, root)) != pinned.upstream
     ):
         raise GitError(
             'The repository changed (HEAD changed) while waiting for confirmation. Review changes and try again.'
         )
+    if ports.file_job(partial(ports.git.upstream_config, root)) != pinned.upstream:
+        raise GitError(
+            'The upstream branch configuration changed while waiting for confirmation. Review changes and try again.'
+        )
+
+
+def _confirm_disk_overwrite(ports: GitPorts, root: str, pinned: _PinnedHead) -> bool:
+    changed_on_disk = ports.disk_changed_files()
+    if not changed_on_disk:
+        return True
+    listed = '\n'.join(changed_on_disk[:12])
+    more = f'\nAnd {len(changed_on_disk) - 12} more.' if len(changed_on_disk) > 12 else ''
+    if not ports.dialogs.askyesno_warning(
+        'Files changed on disk',
+        'These profile files changed on disk since this folder was loaded or saved. '
+        f'Saving and committing will overwrite them with the editor contents:\n\n{listed}{more}',
+        buttons=Buttons('Overwrite and commit', 'Cancel', danger=True),
+    ):
+        ports.status.set('Commit cancelled')
+        return False
+    _verify_pinned(ports, root, pinned, verb='committing')
+    _check_commit_preconditions(ports, root)
+    return True
 
 
 def _save_before_commit(session: Session, ports: GitPorts, root: str, pinned: _PinnedHead) -> bool:
@@ -134,6 +204,8 @@ def _save_before_commit(session: Session, ports: GitPorts, root: str, pinned: _P
         return False
     _verify_pinned(ports, root, pinned, verb='committing')
     _check_commit_preconditions(ports, root)
+    if not _confirm_disk_overwrite(ports, root, pinned):
+        return False
     ports.save_copy()
     return not session.has_unsaved_changes()
 
@@ -157,6 +229,15 @@ def _check_commit_preconditions(ports: GitPorts, root: str) -> None:
         raise GitError(git_rules.format_partially_staged(partial_paths))
 
 
+def _check_unborn_remote(ports: GitPorts, state: GitStatus, root: str) -> None:
+    if not state.unborn or not state.upstream:
+        return
+    if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
+        raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+    if ports.file_job(partial(ports.git.remote_upstream_sha, root)) is not None:
+        raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+
+
 def commit(
     session: Session, ports: GitPorts, message: str, *, expected: ExpectedGitView | None = None
 ) -> GitStatus | None:
@@ -167,6 +248,7 @@ def commit(
         state = _inspect(session, ports)
         root = _repository(state)
         _verify_expected_view(state, expected)
+        _check_unborn_remote(ports, state, root)
         pinned = _capture_head(ports, root)
         _check_commit_preconditions(ports, root)
         if not _save_before_commit(session, ports, root, pinned):
@@ -267,12 +349,11 @@ def _revalidate_before_merge(
 
 
 def _apply_fetched_pull(
-    session: Session, ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead
+    session: Session, ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead, *, target_sha: str
 ) -> tuple[bool, GitStatus | None, _PinnedHead]:
     if state.ahead:
         ports.dialogs.showerror('Git pull', 'The branches have diverged. Reconcile them in Git before pulling.')
         return False, state, pinned
-    target_sha = ports.file_job(partial(ports.git.resolve_ref, root, '@{u}'))
     changes = ports.file_job(partial(ports.git.incoming_changes, root, target_sha))
     if not _confirm_incoming(session, ports, root, target_sha, changes):
         ports.status.set('Pull cancelled')
@@ -294,6 +375,18 @@ def _apply_fetched_pull(
     return True, _inspect(session, ports), updated_pinned
 
 
+def _verify_tracking_matches_remote(ports: GitPorts, root: str, remote_sha: str, *, after_fetch: bool) -> None:
+    tracking_sha = ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}'))
+    if tracking_sha != remote_sha:
+        message = (
+            'The remote branch does not match the local tracking ref after fetch. '
+            'Check your remote fetch configuration in Git and try again.'
+            if after_fetch
+            else 'The remote branch does not match the local tracking ref. Pull or refresh in Git first.'
+        )
+        raise GitError(message)
+
+
 def _pull(
     session: Session, ports: GitPorts, *, syncing: bool, expected: ExpectedGitView | None = None
 ) -> tuple[bool, GitStatus | None, _PinnedHead | None]:
@@ -308,13 +401,23 @@ def _pull(
         ports.file_job(partial(ports.git.fetch, root))
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
-        if not state.behind:
-            if not syncing:
-                ports.status.set('Already up to date.')
-            elif not state.ahead:
-                ports.status.set('Already in sync.')
+        remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root))
+        if state.unborn:
+            if remote_sha is not None:
+                raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+            ports.status.set('Already in sync.' if syncing else 'Already up to date.')
             return True, state, pinned
-        return _apply_fetched_pull(session, ports, state, root, pinned)
+        if remote_sha is None:
+            ahead = ports.file_job(partial(ports.git.commit_count, root))
+            if not syncing:
+                ports.status.set('Nothing to pull: the remote branch does not exist yet.')
+            return True, replace(state, ahead=ahead, behind=0), pinned
+        _verify_tracking_matches_remote(ports, root, remote_sha, after_fetch=True)
+        if not state.behind:
+            if not syncing or not state.ahead:
+                ports.status.set('Already in sync.' if syncing else 'Already up to date.')
+            return True, state, pinned
+        return _apply_fetched_pull(session, ports, state, root, pinned, target_sha=remote_sha)
     except GitError as exc:
         return False, _failed(session, ports, 'Git pull', exc), None
 
@@ -329,12 +432,20 @@ def _push(
         root = _repository(state, remote=True)
         active = _capture_head(ports, root) if pinned is None else pinned
         _verify_pinned(ports, root, active, verb='pushing')
-        if state.behind:
-            ports.dialogs.showerror('Git push', 'The remote has newer commits. Pull before pushing.')
-            return False, state
-        if not state.ahead:
-            ports.dialogs.showinfo('Git push', 'Everything is already pushed.')
+        remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root))
+        if state.unborn:
+            if remote_sha is not None:
+                raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+            ports.dialogs.showinfo('Git push', 'Nothing to push yet: make a commit first.')
             return True, state
+        if remote_sha is not None:
+            _verify_tracking_matches_remote(ports, root, remote_sha, after_fetch=False)
+            if state.behind:
+                ports.dialogs.showerror('Git push', 'The remote has newer commits. Pull before pushing.')
+                return False, state
+            if not state.ahead:
+                ports.dialogs.showinfo('Git push', 'Everything is already pushed.')
+                return True, state
         ports.file_job(partial(ports.git.push, root))
         ports.status.set(f'Pushed to {state.upstream}')
         return True, _inspect(session, ports)

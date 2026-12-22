@@ -195,15 +195,16 @@ def test_failed_commit_uses_git_reset_and_preserves_concurrent_staged_work(tmp_p
     assert ready.exists()
 
     text_io.write_text(desk / 'key1.txt', 'DELAY 777\n')
-    _git(folder, 'add', 'profile_Desk/key1.txt')
+    with pytest.raises(subprocess.CalledProcessError):
+        _git(folder, 'add', 'profile_Desk/key1.txt')
     text_io.write_text(desk / 'key1.txt', 'DELAY 888\n')
     release.write_text('go', encoding='utf-8')
     thread.join(timeout=15.0)
 
     assert len(errors) == 1
-    assert _git(folder, 'show', ':profile_Desk/key1.txt') == 'DELAY 777'
+    assert _git(folder, 'show', ':profile_Desk/key1.txt') == 'DELAY 10'
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 888\n'
-    assert _git(folder, 'show', ':profile_Desk/key2.txt') == 'DELAY 200'
+    assert _git(folder, 'show', ':profile_Desk/key2.txt') == 'DELAY 20'
 
 
 def test_slow_post_commit_timeout_reports_committed_without_unstaging(tmp_path: Path) -> None:
@@ -449,14 +450,15 @@ def test_failed_commit_leaves_index_alone_when_same_file_restaged_during_hook(tm
     assert ready.exists()
 
     text_io.write_text(desk / 'key1.txt', 'DELAY 777\n')
-    _git(folder, 'add', 'profile_Desk/key1.txt')
+    with pytest.raises(subprocess.CalledProcessError):
+        _git(folder, 'add', 'profile_Desk/key1.txt')
     text_io.write_text(desk / 'key1.txt', 'DELAY 888\n')
     release.write_text('go', encoding='utf-8')
     thread.join(timeout=15.0)
 
     assert len(errors) == 1
     assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'DELAY 10'
-    assert _git(folder, 'show', ':profile_Desk/key1.txt') == 'DELAY 777'
+    assert _git(folder, 'show', ':profile_Desk/key1.txt') == 'DELAY 10'
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 888\n'
 
 
@@ -681,11 +683,10 @@ def test_finalize_commit_raises_when_head_moves_before_git_commit_starts(tmp_pat
         def _run(
             self, folder: str, command: str, *args: str, allow: tuple[int, ...] = (), index_file: Path | None = None
         ) -> subprocess.CompletedProcess[str]:
-            result = super()._run(folder, command, *args, allow=allow, index_file=index_file)
-            if command == 'write-tree' and index_file is None and not raced['done']:
+            if command == 'symbolic-ref' and not raced['done']:
                 raced['done'] = True
                 _git(Path(folder), 'commit', '--allow-empty', '-m', 'other writer')
-            return result
+            return super()._run(folder, command, *args, allow=allow, index_file=index_file)
 
     with pytest.raises(GitError, match='HEAD changed'):
         _HeadRacingGit().finalize_commit(str(folder), 'our commit', staged)

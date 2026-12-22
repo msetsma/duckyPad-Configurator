@@ -9,6 +9,7 @@ from dpconfig.domain.sync_plan import is_protected
 
 
 __all__ = [
+    'MIN_GIT_VERSION',
     'GitRepoKind',
     'GitStatus',
     'ParsedPorcelain',
@@ -21,6 +22,7 @@ __all__ = [
     'is_ignored_build_output',
     'is_script_path',
     'merge_gitignore',
+    'parse_git_version',
     'parse_name_status',
     'parse_porcelain_v2',
     'profile_folder_name',
@@ -28,6 +30,16 @@ __all__ = [
     'scan_script_strings',
     'stageable_paths',
 ]
+
+MIN_GIT_VERSION = (2, 26, 0)
+_GIT_VERSION_RE = re.compile(r'git version (\d+)\.(\d+)(?:\.(\d+))?')
+
+
+def parse_git_version(output: str) -> tuple[int, int, int] | None:
+    match = _GIT_VERSION_RE.search(output)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
 
 
 class GitRepoKind(StrEnum):
@@ -83,6 +95,7 @@ class ParsedPorcelain:
     partially_staged: tuple[str, ...] = ()
     worktree_changed: tuple[str, ...] = ()
     upstream_missing: bool = False
+    untracked_files: tuple[str, ...] = ()
 
 
 def is_ignored_build_output(rel_path: str) -> bool:
@@ -184,7 +197,9 @@ def _classify_tracked(xy: str, path: str, partial: set[str], staged_deleted: set
         worktree.append(path)
 
 
-def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tuple[str, ...], tuple[str, ...]]:
+def _porcelain_paths(
+    output: str,
+) -> tuple[dict[str, str], list[str], bool, tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
     nul = '\0' in output
     records = iter(output.split('\0') if nul else output.splitlines())
     headers: dict[str, str] = {}
@@ -205,7 +220,8 @@ def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tupl
             untracked.append(body)
         elif tag == '1':
             path = line.split(' ', 8)[-1]
-            paths.append(path)
+            if not is_ignored_build_output(path):
+                paths.append(path)
             _classify_tracked(line[2:4], path, partial, staged_deleted, worktree)
         elif tag == 'u':
             conflicts = True
@@ -213,12 +229,13 @@ def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tupl
     partial.update(path for path in untracked if path.replace('\\', '/').casefold() in staged_deleted)
     norm_partial = tuple(sorted(p.replace('\\', '/') for p in partial))
     norm_worktree = tuple(sorted({p.replace('\\', '/') for p in worktree}))
-    return headers, paths, conflicts, norm_partial, norm_worktree
+    norm_untracked = tuple(sorted({p.replace('\\', '/') for p in untracked}))
+    return headers, paths, conflicts, norm_partial, norm_worktree, norm_untracked
 
 
 def parse_porcelain_v2(output: str) -> ParsedPorcelain:
     """Accept the NUL-delimited form used on disk and the line-oriented form."""
-    headers, paths, conflicts, partial, worktree = _porcelain_paths(output)
+    headers, paths, conflicts, partial, worktree, untracked = _porcelain_paths(output)
     head = headers.get('branch.head')
     detached = head == '(detached)'
     unborn = headers.get('branch.oid') == '(initial)'
@@ -237,6 +254,7 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
         partial,
         worktree,
         bool(upstream) and 'branch.ab' not in headers and not unborn,
+        untracked,
     )
 
 

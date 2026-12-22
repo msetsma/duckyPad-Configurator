@@ -83,12 +83,17 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
         'origin/dev',
         2,
         3,
-        ('conflict here', 'new file', 'path with spaces', 'profile A/key1.txt', 'tracked.dsb'),
+        ('conflict here', 'new file', 'path with spaces', 'profile A/key1.txt'),
         True,
         (),
         ('path with spaces', 'profile A/key1.txt'),
         False,
+        ('profile A/key1.txt',),
     )
+    assert rules.parse_git_version('git version 2.25.1') == (2, 25, 1)
+    assert rules.parse_git_version('git version 2.26.0') == rules.MIN_GIT_VERSION
+    assert rules.parse_git_version('git version 2.47.1.windows.2') == (2, 47, 1)
+    assert rules.parse_git_version('invalid') is None
     assert rules.parse_porcelain_v2('# branch.oid (initial)\0# branch.head main\0').unborn
     assert rules.parse_porcelain_v2('# branch.head (detached)\n').detached
     missing_ab = rules.parse_porcelain_v2('# branch.oid abc123\0# branch.head main\0# branch.upstream origin/main\0')
