@@ -40,6 +40,29 @@ function Repository({ git }: { git: GitView }) {
   );
 }
 
+/** The status bar's short form of the card: GitHub's mark and what is left to do, in words in the tooltip. */
+export function GitStatusButton({ git, onOpen }: { git: GitView; onOpen: () => void }) {
+  const unpublished = !!git.remote_name && !git.upstream;
+  const todo = [
+    git.conflicts && 'merge conflicts',
+    git.changed > 0 && `${files(git.changed)} to commit`,
+    git.ahead > 0 && `${git.ahead} to push`,
+    git.behind > 0 && `${git.behind} to pull`,
+    unpublished && 'not published yet',
+  ].filter(Boolean);
+  const title = `Git, ${git.branch ?? 'detached HEAD'}: ${todo.join(', ') || 'all committed'}. Show the GitHub card`;
+  return (
+    <button type="button" className="status-item git-status" title={title} aria-label={title} onClick={onOpen}>
+      <GitHubMark />
+      {git.conflicts && <span className="count err"><Icon name="error" /></span>}
+      {git.changed > 0 && <span className="count warn"><Icon name="edit" />{git.changed}</span>}
+      {(git.ahead > 0 || unpublished) && <span className="count"><Icon name="up" />{git.ahead || null}</span>}
+      {git.behind > 0 && <span className="count"><Icon name="arrow_down" />{git.behind}</span>}
+      {!todo.length && <span className="count ok"><Icon name="check" /></span>}
+    </button>
+  );
+}
+
 export function GitCard({ git, commands }: { git: GitView | null; commands: readonly PageCommand[] }) {
   const button = (id: string, label: string, icon: IconName) => (
     <CommandButton commands={commands} id={id} label={label} icon={icon} tier={id === 'git_commit' || id === 'git_init' ? 'primary' : undefined} />

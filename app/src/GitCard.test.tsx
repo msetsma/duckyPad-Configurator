@@ -52,6 +52,22 @@ it('commits with a message after the password warning, then pushes', async () =>
   expect(core.sent).toContainEqual(expect.objectContaining({ command: { name: 'git_commit', message: 'New keys' } }));
 });
 
+it('shows the repository in the status bar of the editor, and opens the card', async () => {
+  const { core, user } = await start({ ...REPO, changed: 2, ahead: 1 });
+  await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: /^Edit/ }));
+  expect(screen.queryByRole('region', { name: 'GitHub' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: /^Git, main: 2 changed files to commit, 1 to push\./ }));
+  expect(await screen.findByRole('region', { name: 'GitHub' })).toBeInTheDocument();
+  core.git = REPO;
+  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('button', { name: /^Git, main: all committed\./ })).toBeInTheDocument();
+});
+
+it('shows nothing in the status bar without a repository', async () => {
+  await start(NO_REPO);
+  expect(screen.queryByRole('button', { name: /^Git, / })).not.toBeInTheDocument();
+});
+
 it('warns before a pull, and Cancel pulls nothing', async () => {
   const { user, card } = await start({ ...REPO, behind: 1 });
   await user.click(card.getByRole('button', { name: 'Pull' }));

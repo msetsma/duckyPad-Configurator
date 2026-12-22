@@ -4,6 +4,7 @@ import { Button } from './Button';
 import type { CoreView } from './core/client';
 import { ConnectButton, FirmwareLabel } from './DeviceControls';
 import type { Command, Reply, State } from './generated/core-protocol';
+import { GitStatusButton } from './GitCard';
 import { REDO, UNDO, redoLabel, undoLabel } from './history';
 import { Icon } from './icons';
 import { longNameKeys } from './keyName';
@@ -22,6 +23,8 @@ interface StatusBarProps {
   send: (command: Command) => Promise<Reply | null>;
   /** Opens the Problems panel (a click on the counts, as VS Code's status bar). */
   onProblems: () => void;
+  /** Opens the Device room, where the Git card is. */
+  onGit: () => void;
   /** Owner round 2, item 52: the menu that leaves what is open for another folder, pad copy or duckyPad. */
   workspace?: ReactNode;
 }
@@ -75,7 +78,7 @@ function UnsavedCount({ state }: { state: State }) {
  * so the status stays readable during an operation. A Save shows its steps while it runs and what it changed after
  * (F18 R9).
  */
-export function StatusBar({ view, state, busy, pending, send, onProblems, workspace }: StatusBarProps) {
+export function StatusBar({ view, state, busy, pending, send, onProblems, onGit, workspace }: StatusBarProps) {
   const status = statusLine(view);
   const result = saveResultText(view);
   const saving = SAVING.has(state?.operation ?? '') ? view.saveStep : null;
@@ -83,6 +86,7 @@ export function StatusBar({ view, state, busy, pending, send, onProblems, worksp
     <footer className="statusbar">
       {workspace}
       {state?.editable && <ProblemCounts state={state} onProblems={onProblems} />}
+      {state?.git?.repo && <GitStatusButton git={state.git} onOpen={onGit} />}
       <div className="status-row" role="status" aria-live="polite" data-testid="status">
         <span className={`dot ${status.tone}`} />
         <div className="status-text">

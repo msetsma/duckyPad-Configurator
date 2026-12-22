@@ -137,13 +137,17 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .model-pick label { display: inline-flex; gap: 6px; align-items: center; }
 
 /* Owner round 2, item 53: errors and warnings as VS Code shows them, an icon and a count each; a click opens Problems. */
-.problem-counts { display: inline-flex; align-items: center; gap: 10px; flex: none; height: 22px; padding: 0 8px; border: 0;
+.status-item { display: inline-flex; align-items: center; gap: 10px; flex: none; height: 22px; padding: 0 8px; border: 0;
   border-radius: calc(var(--r) - 2px); background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; }
-.problem-counts:hover { background: var(--tint); color: var(--text); }
-.problem-counts .count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.problem-counts .icon { width: 14px; height: 14px; }
-.problem-counts .count.err { color: var(--danger); }
-.problem-counts .count.warn { color: var(--warning-solid); }
+.status-item:hover { background: var(--tint); color: var(--text); }
+.status-item .count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.status-item .icon { width: 14px; height: 14px; }
+.status-item .count.err { color: var(--danger); }
+.status-item .count.warn { color: var(--warning-solid); }
+.status-item .count.ok { color: var(--success-solid); }
+.git-status svg:first-child { width: 15px; height: 15px; }
+/* In a narrow window (B183) Save needs the room; the Device room still has the card. */
+@media (max-width: 899px) { .git-status { display: none; } }
 .history-buttons { display: inline-flex; align-items: center; gap: 2px; }
 
 /* Owner round 2, item 55: the navigator is its own panel, edged as VS Code's sidebar is. */

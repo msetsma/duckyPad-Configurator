@@ -185,7 +185,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
 
       <StatusBar view={view} state={state} busy={busy} pending={awaitingReply} send={send}
         workspace={state && state.connection !== 'none' && <WorkspaceMenu state={state} commands={commands} compact />}
-        onProblems={() => { setRoom('edit'); panes.toggleProblems(true); }} />
+        onProblems={() => { setRoom('edit'); panes.toggleProblems(true); }} onGit={() => setRoom('device')} />
 
       {state && (
         <PageDialogs state={state} disabled={locked} blocked={busy || !!view.question} menu={menu} send={send}
