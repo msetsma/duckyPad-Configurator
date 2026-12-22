@@ -155,10 +155,12 @@ def test_unborn_commit_asks_before_starting_second_history_when_remote_times_out
     text_io.write_text(desk_second / 'key1.txt', 'DELAY 10\n')
 
     class _SlowRemoteGit(SystemGit):
-        def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None:
+        def remote_upstream_sha(
+            self, repo_root: str, *, timeout: float | None = None, allow_prompts: bool = True
+        ) -> str | None:
             if timeout is not None:
                 raise GitError('git ls-remote timed out.')
-            return super().remote_upstream_sha(repo_root, timeout=timeout)
+            return super().remote_upstream_sha(repo_root, timeout=timeout, allow_prompts=allow_prompts)
 
     def build(writer: LineWriter, app: AppState) -> Core:
         app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()

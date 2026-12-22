@@ -210,7 +210,7 @@ def test_failed_commit_uses_git_reset_and_preserves_concurrent_staged_work(tmp_p
 def test_slow_post_commit_timeout_reports_committed_without_unstaging(tmp_path: Path) -> None:
     if not shutil.which('git'):
         pytest.skip('Git is not installed')
-    assert SystemGit().commit_timeout >= 120
+    assert SystemGit().commit_timeout >= 180
 
     folder = tmp_path / 'slow_post_commit'
     desk = _profile(folder, 'Desk')
@@ -222,17 +222,22 @@ def test_slow_post_commit_timeout_reports_committed_without_unstaging(tmp_path: 
     _git(folder, 'add', '.')
     _git(folder, 'commit', '-m', 'base')
 
+    marker = tmp_path / 'post_commit_finished'
     hook = folder / '.git' / 'hooks' / 'post-commit'
-    text_io.write_text(hook, '#!/bin/sh\nsleep 3\n')
+    text_io.write_text(hook, f'#!/bin/sh\nsleep 10\ntouch "{marker.as_posix()}"\n')
     hook.chmod(0o755)
 
     text_io.write_text(desk / 'key1.txt', 'DELAY 666\n')
     git = SystemGit(commit_timeout=1.0)
     staged = git.prepare_commit(str(folder))
+    start = time.monotonic()
     outcome = git.finalize_commit(str(folder), 'slow hook commit', staged)
+    elapsed = time.monotonic() - start
+    assert elapsed < 4.0, f'post-commit timeout waited {elapsed:.2f}s'
     assert 'slow hook commit' in outcome.summary
     assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'DELAY 666'
     assert _git(folder, 'diff', '--cached', '--name-only') == ''
+    assert not marker.exists()
 
 
 def test_pull_confirms_protected_file_and_blocks_ignored_file_across_case_mismatch(peer: Peer, tmp_path: Path) -> None:

@@ -1,6 +1,7 @@
 """Non-interactive Git operations on a local working tree."""
 
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ from itertools import batched
 from pathlib import Path
 from typing import Protocol
 
-from dpconfig.adapters import text_io
+from dpconfig.adapters import process_run, text_io
 from dpconfig.domain import git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
@@ -55,8 +56,12 @@ class GitAdapter(Protocol):
     def upstream_config(self, repo_root: str) -> tuple[tuple[str, ...], tuple[str, ...]]: ...
     def remotes(self, repo_root: str) -> tuple[str, ...]: ...
     def local_remote_branches(self, repo_root: str, remotes: Sequence[str]) -> tuple[str, ...]: ...
-    def remote_heads(self, repo_root: str, remote: str, *, timeout: float | None = None) -> tuple[str, ...]: ...
-    def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None: ...
+    def remote_heads(
+        self, repo_root: str, remote: str, *, timeout: float | None = None, allow_prompts: bool = True
+    ) -> tuple[str, ...]: ...
+    def remote_upstream_sha(
+        self, repo_root: str, *, timeout: float | None = None, allow_prompts: bool = True
+    ) -> str | None: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
     def fetch(self, repo_root: str) -> None: ...
@@ -83,18 +88,73 @@ _STRIP_ENV = (
 )
 
 
+_NETWORK_COMMANDS = frozenset({'fetch', 'push', 'ls-remote'})
+_NO_PROMPT_CONFIG = ('credential.interactive=never', 'credential.modalPrompt=false', 'core.askPass=')
+
+
+def _unquote_token(token: str) -> str:
+    if len(token) >= 2 and token[0] == token[-1] and token[0] in {'"', "'"}:
+        return token[1:-1]
+    return token
+
+
+def _is_openssh_binary(token: str) -> bool:
+    name = _unquote_token(token).replace('\\', '/').rsplit('/', 1)[-1].lower()
+    return name in {'ssh', 'ssh.exe'}
+
+
+def _with_batch_mode(command: str, *, single_executable: bool = False) -> str | None:
+    if single_executable:
+        if not _is_openssh_binary(command):
+            return None
+        return shlex.join([command.replace('\\', '/'), '-o', 'BatchMode=yes'])
+    try:
+        tokens = shlex.split(command, posix=os.name != 'nt')
+    except ValueError:
+        return None
+    if not tokens or not _is_openssh_binary(tokens[0]):
+        return None
+    binary = _unquote_token(tokens[0]).replace('\\', '/')
+    rest = [_unquote_token(tok) if os.name == 'nt' else tok for tok in tokens[1:]]
+    return shlex.join([binary, '-o', 'BatchMode=yes', *rest])
+
+
 @dataclass(frozen=True)
 class SystemGit:
     git_bin: str | None = None
     commit_timeout: float = 180.0
+    network_timeout: float = 180.0
+    command_timeout: float = 15.0
 
-    def _env(self, *, index_file: Path | None = None) -> dict[str, str]:
+    def _env(
+        self, *, index_file: Path | None = None, allow_prompts: bool = True, ssh_command: str | None = None
+    ) -> dict[str, str]:
         env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_LITERAL_PATHSPECS='1', GIT_OPTIONAL_LOCKS='0', LC_ALL='C')
         for key in _STRIP_ENV:
             env.pop(key, None)
         if index_file is not None:
             env['GIT_INDEX_FILE'] = str(index_file)
+        if not allow_prompts:
+            env['GCM_INTERACTIVE'] = 'never'
+            env['GIT_ASKPASS'] = ''
+            env['SSH_ASKPASS'] = ''
+            env['SSH_ASKPASS_REQUIRE'] = 'never'
+            if ssh_command is not None:
+                env['GIT_SSH_COMMAND'] = ssh_command
         return env
+
+    def _non_interactive_ssh_command(self, folder: str) -> str | None:
+        if env_cmd := os.environ.get('GIT_SSH_COMMAND'):
+            return _with_batch_mode(env_cmd)
+        try:
+            configured = self._run(folder, 'config', '--get', 'core.sshCommand', allow=(1,)).stdout.strip()
+        except GitError:
+            configured = ''
+        if configured:
+            return _with_batch_mode(configured)
+        if env_ssh := os.environ.get('GIT_SSH'):
+            return _with_batch_mode(env_ssh, single_executable=True)
+        return 'ssh -o BatchMode=yes'
 
     def _binary(self) -> str:
         binary = shutil.which(self.git_bin or 'git')
@@ -116,6 +176,17 @@ class SystemGit:
             return f'Git {need} or newer is required (found {found}). Update Git and refresh.'
         return None
 
+    def _timeout_message(self, command: str) -> str:
+        if command in _NETWORK_COMMANDS:
+            return (
+                f'git {command} timed out. Check your network connection, sign-in prompt, '
+                'or SSH setup in a terminal, then try again.'
+            )
+        return (
+            f'git {command} timed out. Check for a slow Git hook, commit signing prompt, '
+            'or running Git process, then try again.'
+        )
+
     def _exec(
         self,
         folder: str,
@@ -126,28 +197,29 @@ class SystemGit:
         input_bytes: bytes | None = None,
         timeout: float | None = None,
         config: Sequence[str] = (),
+        allow_prompts: bool = True,
     ) -> subprocess.CompletedProcess[bytes]:
         binary = self._binary()
         if timeout is None:
             timeout = (
                 self.commit_timeout
                 if command == 'commit'
-                else (60 if command in {'fetch', 'push', 'ls-remote'} else 15)
+                else (self.network_timeout if command in _NETWORK_COMMANDS else self.command_timeout)
             )
-        config_args = [item for entry in config for item in ('-c', entry)]
+        effective_config = (*config, *_NO_PROMPT_CONFIG) if not allow_prompts else config
+        config_args = [item for entry in effective_config for item in ('-c', entry)]
+        ssh_command = (
+            self._non_interactive_ssh_command(folder) if not allow_prompts and command in _NETWORK_COMMANDS else None
+        )
         try:
-            result = subprocess.run(
+            result = process_run.run_bounded(
                 [binary, '-C', folder, '-c', 'core.quotepath=false', *config_args, command, *args],
-                input=input_bytes,
-                stdin=None if input_bytes is not None else subprocess.DEVNULL,
-                capture_output=True,
-                env=self._env(index_file=index_file),
-                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+                env=self._env(index_file=index_file, allow_prompts=allow_prompts, ssh_command=ssh_command),
+                input_bytes=input_bytes,
                 timeout=timeout,
-                check=False,
             )
         except subprocess.TimeoutExpired as exc:
-            raise GitError(f'git {command} timed out.') from exc
+            raise GitError(self._timeout_message(command)) from exc
         except (OSError, ValueError) as exc:
             raise GitError(f'Could not run git {command}. Check Git and the folder permissions.') from exc
         if result.returncode and result.returncode not in allow:
@@ -276,11 +348,22 @@ class SystemGit:
     def commit_count(self, repo_root: str) -> int:
         return int(self._run(repo_root, 'rev-list', '--count', 'HEAD').stdout.strip())
 
-    def _index_lock_path(self, repo_root: str) -> Path | None:
+    def _find_lock_path(self, repo_root: str) -> Path | None:
+        candidates = ['index.lock', 'HEAD.lock']
         try:
-            return self._git_path(repo_root, '--git-path', 'index.lock')
+            ref = self.head_ref(repo_root)
         except GitError:
-            return None
+            ref = None
+        if ref:
+            candidates.append(f'{ref}.lock')
+        for rel in candidates:
+            try:
+                path = self._git_path(repo_root, '--git-path', rel)
+            except GitError:
+                continue
+            if path.exists():
+                return path
+        return None
 
     def _make_temp_index(self, previous_index: bytes | None) -> Path:
         fd, raw_temp = tempfile.mkstemp(prefix='dpconfig-git-index-')
@@ -479,8 +562,8 @@ class SystemGit:
             raise GitError('Files changed while waiting for confirmation. Review changes and commit again.')
 
     def _lock_error(self, repo_root: str, operation: str, exc: GitError) -> GitError | None:
-        lock_path = self._index_lock_path(repo_root)
-        if lock_path is None or not lock_path.exists():
+        lock_path = self._find_lock_path(repo_root)
+        if lock_path is None:
             return None
         if 'timed out' in str(exc):
             return GitError(
@@ -598,10 +681,12 @@ class SystemGit:
                 branches.append(name)
         return tuple(sorted(set(branches)))
 
-    def remote_heads(self, repo_root: str, remote: str, *, timeout: float | None = None) -> tuple[str, ...]:
-        out = self._exec(repo_root, 'ls-remote', '--heads', '--', remote, timeout=timeout).stdout.decode(
-            'utf-8', errors='replace'
-        )
+    def remote_heads(
+        self, repo_root: str, remote: str, *, timeout: float | None = None, allow_prompts: bool = True
+    ) -> tuple[str, ...]:
+        out = self._exec(
+            repo_root, 'ls-remote', '--heads', '--', remote, timeout=timeout, allow_prompts=allow_prompts
+        ).stdout.decode('utf-8', errors='replace')
         branches = []
         for line in out.splitlines():
             sha, _, ref = line.partition('\t')
@@ -609,11 +694,13 @@ class SystemGit:
                 branches.append(f'{remote}/{ref.removeprefix("refs/heads/")}')
         return tuple(sorted(set(branches)))
 
-    def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None:
+    def remote_upstream_sha(
+        self, repo_root: str, *, timeout: float | None = None, allow_prompts: bool = True
+    ) -> str | None:
         remote, merge = self._single_upstream(repo_root)
-        out = self._exec(repo_root, 'ls-remote', '--', remote, merge, timeout=timeout).stdout.decode(
-            'utf-8', errors='replace'
-        )
+        out = self._exec(
+            repo_root, 'ls-remote', '--', remote, merge, timeout=timeout, allow_prompts=allow_prompts
+        ).stdout.decode('utf-8', errors='replace')
         targets = {merge, f'refs/heads/{merge}'}
         for line in out.splitlines():
             sha, _, ref = line.partition('\t')

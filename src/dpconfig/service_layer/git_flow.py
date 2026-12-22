@@ -211,7 +211,9 @@ def _check_unborn_upstream(ports: GitPorts, state: GitStatus, root: str, pinned:
     if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
     try:
-        remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root, timeout=_UNBORN_REMOTE_TIMEOUT))
+        remote_sha = ports.file_job(
+            partial(ports.git.remote_upstream_sha, root, timeout=_UNBORN_REMOTE_TIMEOUT, allow_prompts=False)
+        )
     except GitError:
         return _confirm_unborn_warning(
             ports,
@@ -244,7 +246,9 @@ def _find_unborn_remote_branches(
             unchecked.append(remote)
             continue
         try:
-            found.extend(ports.file_job(partial(ports.git.remote_heads, root, remote, timeout=remaining)))
+            found.extend(
+                ports.file_job(partial(ports.git.remote_heads, root, remote, timeout=remaining, allow_prompts=False))
+            )
         except GitError:
             unchecked.append(remote)
     return tuple(sorted(set(found))), tuple(unchecked)
@@ -429,8 +433,8 @@ def _apply_fetched_pull(
     _revalidate_before_merge(session, ports, root, pinned, changes)
     try:
         ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
-    except GitError:
-        if _merge_may_have_changed_tree(session, ports, root, pinned):
+    except GitError as exc:
+        if 'timed out' in str(exc) or _merge_may_have_changed_tree(session, ports, root, pinned):
             ports.invalidate_loaded()
         raise
     if not ports.reload_tree():
