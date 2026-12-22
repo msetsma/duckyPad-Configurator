@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
+from typing import Protocol
 
 from dpconfig.adapters.git_repo import GitAdapter, StagedCommit
 from dpconfig.domain import git_rules
@@ -30,13 +31,17 @@ class ExpectedGitView:
     upstream: str | None
 
 
+class ReloadTree(Protocol):
+    def __call__(self, *, ask_layout: bool = False) -> bool: ...
+
+
 @dataclass(frozen=True)
 class GitPorts:
     dialogs: SaveDialogs
     status: StatusLine
     git: GitAdapter
     save_copy: Callable[[], object]
-    reload_tree: Callable[[], bool]
+    reload_tree: ReloadTree
     invalidate_loaded: Callable[[], object]
     disk_changed_files: Callable[[], tuple[str, ...] | None]
     file_job: FileJob
@@ -334,7 +339,13 @@ def commit(
 
 
 def _confirm_incoming(
-    session: Session, ports: GitPorts, root: str, target_sha: str, changes: tuple[tuple[str, str], ...]
+    session: Session,
+    ports: GitPorts,
+    root: str,
+    changes: tuple[tuple[str, str], ...],
+    *,
+    prefix: str,
+    target_folders: tuple[str, ...],
 ) -> bool:
     ignored = ports.file_job(partial(ports.git.conflicting_ignored_files, root, changes))
     if ignored:
@@ -345,7 +356,6 @@ def _confirm_incoming(
             + '\n\nMove or remove them before pulling.',
         )
         return False
-    prefix = ports.file_job(partial(ports.git.scope_prefix, root, session.root_path))
     protected = session.skipped_on_load.report.protected_paths
     hits = git_rules.incoming_protected_hits(changes, protected, prefix)
     if hits and not ports.dialogs.askyesno_warning(
@@ -355,7 +365,6 @@ def _confirm_incoming(
     ):
         return False
     disk_folders = ports.file_job(partial(ports.git.list_profile_folders, session.root_path))
-    target_folders = ports.file_job(partial(ports.git.list_tree_profile_folders, root, target_sha, prefix))
     deletes = git_rules.incoming_profile_deletes(changes, disk_folders, prefix, target_folders)
     if not deletes:
         return True
@@ -427,7 +436,9 @@ def _apply_fetched_pull(
         ports.dialogs.showerror('Git pull', 'The branches have diverged. Reconcile them in Git before pulling.')
         return False, state, pinned
     changes = ports.file_job(partial(ports.git.incoming_changes, root, target_sha))
-    if not _confirm_incoming(session, ports, root, target_sha, changes):
+    prefix = ports.file_job(partial(ports.git.scope_prefix, root, session.root_path))
+    target_folders = ports.file_job(partial(ports.git.list_tree_profile_folders, root, target_sha, prefix))
+    if not _confirm_incoming(session, ports, root, changes, prefix=prefix, target_folders=target_folders):
         ports.status.set('Pull cancelled')
         return False, state, pinned
     _revalidate_before_merge(session, ports, root, pinned, changes)
@@ -437,7 +448,10 @@ def _apply_fetched_pull(
         if 'timed out' in str(exc) or _merge_may_have_changed_tree(session, ports, root, pinned):
             ports.invalidate_loaded()
         raise
-    if not ports.reload_tree():
+    ask_layout = git_rules.incoming_may_change_layout(
+        changes, prefix, [str(profile.name) for profile in session.profiles], target_folders
+    )
+    if not ports.reload_tree(ask_layout=ask_layout):
         ports.invalidate_loaded()
         raise GitError(
             'Git updated the folder, but the updated profiles could not be loaded. '

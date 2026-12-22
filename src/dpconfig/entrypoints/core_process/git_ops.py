@@ -72,7 +72,7 @@ class GitOps:
     def refresh_view(self) -> None:
         self.editor.view.git = _view(git_flow.inspect_session(self.app.session, self.git, self._file_job))
 
-    def reload_tree(self) -> bool:
+    def reload_tree(self, *, ask_layout: bool = False) -> bool:
         session = self.app.session
         copy = session.pad_copy
         updated_copy = None
@@ -83,10 +83,12 @@ class GitOps:
             if updated_copy is None or updated_copy.record is None:
                 return False
             target_is_pro = updated_copy.record.model == 'pro'
-            source_is_pro = target_is_pro
+            source_is_pro: bool | None = target_is_pro
         else:
             target_is_pro = session.device.device_type == session.device.dp24
-            source_is_pro = target_is_pro if session.source_is_pro is None else session.source_is_pro
+            source_is_pro = (
+                None if ask_layout else (target_is_pro if session.source_is_pro is None else session.source_is_pro)
+            )
         loaded = connect_flow.reload_folder(
             session,
             self.ops.connect_ports(),
@@ -99,8 +101,9 @@ class GitOps:
             self.editor.view.history.clear()
             if updated_copy is not None and updated_copy.record is not None:
                 old_serial = None if copy is None or copy.record is None else copy.record.serial
+                old_model = None if copy is None or copy.record is None else copy.record.model
                 session.pad_copy = updated_copy
-                if old_serial != updated_copy.record.serial:
+                if old_serial != updated_copy.record.serial or old_model != updated_copy.record.model:
                     session.pad = None
                     session.pad_changed = False
         return loaded

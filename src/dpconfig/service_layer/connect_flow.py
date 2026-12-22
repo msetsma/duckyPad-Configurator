@@ -217,9 +217,15 @@ def open_copy_folder(state: Session, ports: ConnectPorts, root_path: str, *, is_
 
 
 def reload_folder(
-    state: Session, ports: ConnectPorts, root_path: str, *, source_is_pro: bool, target_is_pro: bool, ask: bool = False
+    state: Session,
+    ports: ConnectPorts,
+    root_path: str,
+    *,
+    source_is_pro: bool | None,
+    target_is_pro: bool,
+    ask: bool = False,
 ) -> bool:
-    """Reload a local folder preserving both its on-disk source key layout and its target device model."""
+    """Reload a local folder with its target device model; ask for source layout when ``source_is_pro`` is None."""
 
     def load(state: Session, ports: ConnectPorts) -> bool:
         _forget_device(state)

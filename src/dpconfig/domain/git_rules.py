@@ -6,7 +6,7 @@ from enum import StrEnum
 import dsvm_common
 
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.profile_names import trim_name
+from dpconfig.domain.profile_names import folder_key, trim_name
 from dpconfig.domain.sync_plan import is_protected
 
 
@@ -19,6 +19,7 @@ __all__ = [
     'StringHit',
     'format_partially_staged',
     'format_password_warning',
+    'incoming_may_change_layout',
     'incoming_profile_deletes',
     'incoming_protected_hits',
     'is_ignored_build_output',
@@ -482,6 +483,42 @@ def incoming_profile_deletes(
         if _folder_match_key(folder) in removed and (name := profile_folder_name(folder)) is not None
     ]
     return tuple(sorted(set(matched)))
+
+
+_KEY_SCRIPT_RE = re.compile(r'key(\d+)(?:-release)?\.txt')
+
+
+def incoming_may_change_layout(
+    changes: Sequence[tuple[str, str]],
+    scope_prefix: str,
+    loaded_profile_names: Collection[str] = (),
+    target_profile_folders: Collection[str] | None = None,
+) -> bool:
+    """True when incoming changes may alter the 2020/Pro key layout of the open profile folder."""
+    loaded_keys = {folder_key(name) for name in loaded_profile_names}
+    for code, path in changes:
+        scoped = _strip_scope(path, scope_prefix)
+        if scoped is None:
+            continue
+        if '/' not in scoped:
+            if scoped.lower() == 'profile_info.txt':
+                if target_profile_folders is None:
+                    return True
+                if any(
+                    (name := profile_folder_name(folder)) is not None and folder_key(name) not in loaded_keys
+                    for folder in target_profile_folders
+                ):
+                    return True
+            continue
+        folder, _, filename = scoped.partition('/')
+        if '/' in filename or profile_folder_name(folder) is None:
+            continue
+        lower_name = filename.lower()
+        if lower_name == 'config.txt' and code != 'D':
+            return True
+        if (match := _KEY_SCRIPT_RE.fullmatch(lower_name)) is not None and int(match.group(1)) >= 4:
+            return True
+    return False
 
 
 def incoming_protected_hits(
