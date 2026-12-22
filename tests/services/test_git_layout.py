@@ -1,6 +1,8 @@
 import random
 from pathlib import Path
 
+import pytest
+
 from dpconfig.adapters import profile_store
 from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
 from dpconfig.domain import git_layout
@@ -218,10 +220,9 @@ def _apply_random_edits(rng: random.Random, profiles: list[dp_profile], *, targe
     return edited
 
 
-def test_random_trees_never_silently_pick_wrong_layout(tmp_path: Path) -> None:
+def _run_random_tree_trials(tmp_path: Path, *, trials: int) -> dict[str, int]:
     rng = random.Random(20261222)
     counts = {'silent_keep': 0, 'silent_switch': 0, 'unclear': 0, 'silent_wrong': 0}
-    trials = 1000
     settings = dp_global_settings()
     for trial in range(trials):
         old_is_pro = rng.choice([True, False])
@@ -258,6 +259,17 @@ def test_random_trees_never_silently_pick_wrong_layout(tmp_path: Path) -> None:
             counts['silent_keep'] += 1
         else:
             counts['silent_switch'] += 1
+    return counts
 
+
+def test_random_trees_never_silently_pick_wrong_layout(tmp_path: Path) -> None:
+    counts = _run_random_tree_trials(tmp_path, trials=200)
+    assert counts['silent_wrong'] == 0, counts
+    assert counts['silent_keep'] > 60 and counts['silent_switch'] > 60, counts
+
+
+@pytest.mark.slow
+def test_random_trees_1000_trials_never_silently_pick_wrong_layout(tmp_path: Path) -> None:
+    counts = _run_random_tree_trials(tmp_path, trials=1000)
     assert counts['silent_wrong'] == 0, counts
     assert counts['silent_keep'] > 300 and counts['silent_switch'] > 300, counts

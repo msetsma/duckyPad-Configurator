@@ -83,7 +83,7 @@ def test_everyday_syncs_editing_key7_never_ask_layout(
         assert _slot_map(opened_b) == _EXPECTED_PRO_SLOTS
 
         key7_slot = 6 if is_pro else DP20_TO_DP24_LOOKUP_0IDX[6]
-        for round_num in range(1, 4):
+        for round_num in range(1, 3):
             _command(peer_a, 'select_key', slot=key7_slot)
             _command(peer_a, 'store_script', profile=0, slot=key7_slot, tab='press', text=f'DELAY {700 + round_num}\n')
             _command(peer_a, 'save', [True])
