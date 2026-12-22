@@ -417,7 +417,7 @@ def _may_start_pull(session: Session, ports: GitPorts, state: GitStatus, root: s
     ):
         ports.status.set('Pull cancelled')
         return False
-    if state.changed_files:
+    if state.changed_files:  # dpc-k6a
         ports.dialogs.showerror(
             'Git pull', 'There are uncommitted changes in the repository. Commit or discard them before pulling.'
         )
@@ -465,7 +465,7 @@ def _apply_fetched_pull(
         return False, state, pinned
     _revalidate_before_merge(session, ports, root, pinned, changes)
     try:
-        ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
+        ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))  # dpc-k6a
     except GitError as exc:
         if 'timed out' in str(exc) or _merge_may_have_changed_tree(session, ports, root, pinned):
             ports.invalidate_loaded()
@@ -533,7 +533,7 @@ def _pull(
         if not _may_start_pull(session, ports, state, root):
             return False, state, pinned
         _verify_pinned(ports, root, pinned, verb='pulling')
-        ports.file_job(partial(ports.git.fetch, root))
+        ports.file_job(partial(ports.git.fetch, root))  # dpc-q6t
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
         remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root))
@@ -581,7 +581,7 @@ def _push(
             if not state.ahead:
                 ports.dialogs.showinfo('Git push', 'Everything is already pushed.')
                 return True, state
-        ports.file_job(partial(ports.git.push, root))
+        ports.file_job(partial(ports.git.push, root))  # dpc-q6t
         ports.status.set(f'Pushed to {state.upstream}')
         return True, _inspect(session, ports)
     except GitError as exc:

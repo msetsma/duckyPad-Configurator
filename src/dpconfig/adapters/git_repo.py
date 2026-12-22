@@ -116,7 +116,7 @@ def _is_openssh_binary(token: str) -> bool:
     return name in {'ssh', 'ssh.exe'}
 
 
-def _with_batch_mode(command: str, *, single_executable: bool = False) -> str | None:
+def _with_batch_mode(command: str, *, single_executable: bool = False) -> str | None:  # dpc-qn2
     if single_executable:
         if not _is_openssh_binary(command):
             return None
@@ -136,7 +136,7 @@ def _with_batch_mode(command: str, *, single_executable: bool = False) -> str | 
 class SystemGit:
     git_bin: str | None = None
     commit_timeout: float = 180.0
-    network_timeout: float = 180.0
+    network_timeout: float = 180.0  # dpc-q6t
     command_timeout: float = 15.0
     platform: str = sys.platform
     runner: git_env.CommandRunner = process_run.run_bounded
@@ -533,7 +533,7 @@ class SystemGit:
         )
 
     def _finish_commit(self, repo_root: str, staged: StagedCommit) -> CommitOutcome:
-        committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()
+        committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()  # dpc-8n6
         return CommitOutcome(self._last_commit(repo_root), tree_changed=committed_tree != staged.tree_sha)
 
     def _build_only_index(
@@ -639,7 +639,7 @@ class SystemGit:
         self._run(repo_root, 'fetch')
 
     def resolve_ref_or_none(self, repo_root: str, ref: str) -> str | None:
-        res = self._run(repo_root, 'rev-parse', '--verify', '--quiet', f'{ref}^{{commit}}', allow=(1, 128))
+        res = self._run(repo_root, 'rev-parse', '--verify', '--quiet', f'{ref}^{{commit}}', allow=(1, 128))  # dpc-8n6
         return res.stdout.strip() or None
 
     def incoming_changes(self, repo_root: str, target_sha: str) -> tuple[tuple[str, str], ...]:

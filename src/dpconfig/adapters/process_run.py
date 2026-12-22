@@ -173,7 +173,7 @@ if sys.platform == 'win32':
             stdout, stderr = proc.communicate(input=input_bytes, timeout=timeout)
             return subprocess.CompletedProcess(args, proc.returncode, stdout, stderr)
         except BaseException:
-            _kernel32.TerminateJobObject(job, 1)
+            _kernel32.TerminateJobObject(job, 1)  # dpc-89q
             if proc is not None:
                 if proc.poll() is None:
                     with suppress(OSError):
@@ -204,7 +204,7 @@ else:
             stdout, stderr = proc.communicate(input=input_bytes, timeout=timeout)
             return subprocess.CompletedProcess(args, proc.returncode, stdout, stderr)
         except BaseException:
-            _kill_process_group(proc.pid, signal.SIGTERM)
+            _kill_process_group(proc.pid, signal.SIGTERM)  # dpc-89q
             with suppress(subprocess.TimeoutExpired, OSError, ValueError):
                 proc.communicate(timeout=_POSIX_TERM_GRACE_S)
             _kill_process_group(proc.pid, signal.SIGKILL)
