@@ -63,7 +63,10 @@ export function GitCommitDialog({ git, locked, send, onClose }: {
             Commit message
             <Input name="commit-message" value={draft} onValueChange={setDraft} required />
           </label>
-          <p>This commits all changes in <code>{git.repo_root}</code>, including new files. Build outputs are excluded.</p>
+          <p>
+            This commits all changes on <strong>{git.detached ? 'detached HEAD' : git.branch}</strong> in{' '}
+            <code>{git.repo_root}</code>, including new files. Build outputs are excluded.
+          </p>
           <div className="question-actions">
             <DialogClose render={<Button />}>Cancel</DialogClose>
             <Button type="submit" tier="primary" disabled={!message || locked}>Commit</Button>

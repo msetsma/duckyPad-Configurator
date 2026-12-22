@@ -98,4 +98,22 @@ describe('Git in the Device room', () => {
     expect(status).toHaveTextContent('reopen the folder before saving');
     expect(status).not.toHaveTextContent('Save again.');
   });
+
+  it('shows the branch name in the commit dialog and enables Push and Sync after first commit to an empty upstream', async () => {
+    const emptyRemote: GitView = { ...REPO, unborn: true, last_commit: null, dirty_count: 1, ahead: 0, behind: 0 };
+    const { core, user, button, section } = await start(emptyRemote);
+    core.gitSetup.warnOnCommit = false;
+    expect(button('Git push')).toBeDisabled();
+    await user.click(button('Git commit...'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Git commit' }));
+    expect(dialog.getByText(/This commits all changes on/)).toHaveTextContent('main');
+    await user.type(dialog.getByRole('textbox', { name: 'Commit message' }), 'Initial');
+    await user.click(dialog.getByRole('button', { name: 'Commit' }));
+    await waitFor(() => expect(section.getByText('origin/main · 1 ahead · 0 behind')).toBeInTheDocument());
+    expect(button('Git push')).toBeEnabled();
+    expect(button('Git sync')).toBeEnabled();
+    await user.click(button('Git sync'));
+    await waitFor(() => expect(section.getByText('origin/main · 0 ahead · 0 behind')).toBeInTheDocument());
+    expect(core.sent).toContainEqual(expect.objectContaining({ command: { name: 'git_sync' } }));
+  });
 });

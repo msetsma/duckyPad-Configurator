@@ -13,7 +13,14 @@ from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
 
 
-__all__ = ['GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push', 'sync']
+__all__ = ['ExpectedGitView', 'GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push', 'sync']
+
+
+@dataclass(frozen=True)
+class ExpectedGitView:
+    branch: str | None
+    detached: bool
+    upstream: str | None
 
 
 @dataclass(frozen=True)
@@ -79,11 +86,24 @@ def init_repo(session: Session, ports: GitPorts) -> GitStatus | None:
 class _PinnedHead:
     ref: str | None
     sha: str | None
+    upstream: tuple[tuple[str, ...], tuple[str, ...]]
+
+
+def _verify_expected_view(state: GitStatus, expected: ExpectedGitView | None) -> None:
+    if expected is None:
+        return
+    if (state.branch, state.detached, state.upstream) != (expected.branch, expected.detached, expected.upstream):
+        now = 'detached HEAD' if state.detached else f'branch {state.branch}'
+        if state.upstream:
+            now += f' (upstream {state.upstream})'
+        raise GitError(f'The repository is now on {now}. Git status has been refreshed; review it and try again.')
 
 
 def _capture_head(ports: GitPorts, root: str) -> _PinnedHead:
     return _PinnedHead(
-        ports.file_job(partial(ports.git.head_ref, root)), ports.file_job(partial(ports.git.head_sha, root))
+        ports.file_job(partial(ports.git.head_ref, root)),
+        ports.file_job(partial(ports.git.head_sha, root)),
+        ports.file_job(partial(ports.git.upstream_config, root)),
     )
 
 
@@ -95,6 +115,7 @@ def _verify_pinned(ports: GitPorts, root: str, pinned: _PinnedHead, *, verb: str
     if (
         ports.file_job(partial(ports.git.head_ref, root)) != pinned.ref
         or ports.file_job(partial(ports.git.head_sha, root)) != pinned.sha
+        or ports.file_job(partial(ports.git.upstream_config, root)) != pinned.upstream
     ):
         raise GitError(
             'The repository changed (HEAD changed) while waiting for confirmation. Review changes and try again.'
@@ -136,13 +157,16 @@ def _check_commit_preconditions(ports: GitPorts, root: str) -> None:
         raise GitError(git_rules.format_partially_staged(partial_paths))
 
 
-def commit(session: Session, ports: GitPorts, message: str) -> GitStatus | None:
+def commit(
+    session: Session, ports: GitPorts, message: str, *, expected: ExpectedGitView | None = None
+) -> GitStatus | None:
     try:
         message = message.strip()
         if not message:
             raise GitError('Enter a commit message.')
         state = _inspect(session, ports)
         root = _repository(state)
+        _verify_expected_view(state, expected)
         pinned = _capture_head(ports, root)
         _check_commit_preconditions(ports, root)
         if not _save_before_commit(session, ports, root, pinned):
@@ -203,8 +227,10 @@ def _confirm_incoming(
     )
 
 
-def pull(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
-    ok, state, _ = _pull(session, ports, syncing=False)
+def pull(
+    session: Session, ports: GitPorts, *, expected: ExpectedGitView | None = None
+) -> tuple[bool, GitStatus | None]:
+    ok, state, _ = _pull(session, ports, syncing=False, expected=expected)
     return ok, state
 
 
@@ -263,14 +289,17 @@ def _apply_fetched_pull(
             'Git updated the folder, but the updated profiles could not be loaded. '
             'Editing and Save are disabled until you fix the files and reopen the folder.'
         )
-    updated_pinned = _PinnedHead(pinned.ref, ports.file_job(partial(ports.git.head_sha, root)))
+    updated_pinned = _PinnedHead(pinned.ref, ports.file_job(partial(ports.git.head_sha, root)), pinned.upstream)
     ports.status.set(f'Pulled from {state.upstream}')
     return True, _inspect(session, ports), updated_pinned
 
 
-def _pull(session: Session, ports: GitPorts, *, syncing: bool) -> tuple[bool, GitStatus | None, _PinnedHead | None]:
+def _pull(
+    session: Session, ports: GitPorts, *, syncing: bool, expected: ExpectedGitView | None = None
+) -> tuple[bool, GitStatus | None, _PinnedHead | None]:
     try:
         state = _inspect(session, ports)
+        _verify_expected_view(state, expected)
         root = _repository(state, remote=True)
         pinned = _capture_head(ports, root)
         if not _may_start_pull(session, ports, state, root):
@@ -280,16 +309,23 @@ def _pull(session: Session, ports: GitPorts, *, syncing: bool) -> tuple[bool, Gi
         state = _inspect(session, ports)
         root = _repository(state, remote=True)
         if not state.behind:
-            ports.status.set('Already in sync.' if syncing and not state.ahead else 'Already up to date.')
+            if not syncing:
+                ports.status.set('Already up to date.')
+            elif not state.ahead:
+                ports.status.set('Already in sync.')
             return True, state, pinned
         return _apply_fetched_pull(session, ports, state, root, pinned)
     except GitError as exc:
         return False, _failed(session, ports, 'Git pull', exc), None
 
 
-def _push(session: Session, ports: GitPorts, *, pinned: _PinnedHead | None = None) -> tuple[bool, GitStatus | None]:
+def _push(
+    session: Session, ports: GitPorts, *, pinned: _PinnedHead | None = None, expected: ExpectedGitView | None = None
+) -> tuple[bool, GitStatus | None]:
     try:
         state = _inspect(session, ports)
+        if pinned is None:
+            _verify_expected_view(state, expected)
         root = _repository(state, remote=True)
         active = _capture_head(ports, root) if pinned is None else pinned
         _verify_pinned(ports, root, active, verb='pushing')
@@ -306,12 +342,14 @@ def _push(session: Session, ports: GitPorts, *, pinned: _PinnedHead | None = Non
         return False, _failed(session, ports, 'Git push', exc)
 
 
-def push(session: Session, ports: GitPorts) -> tuple[bool, GitStatus | None]:
-    return _push(session, ports)
+def push(
+    session: Session, ports: GitPorts, *, expected: ExpectedGitView | None = None
+) -> tuple[bool, GitStatus | None]:
+    return _push(session, ports, expected=expected)
 
 
-def sync(session: Session, ports: GitPorts) -> GitStatus | None:
-    ok, state, pinned = _pull(session, ports, syncing=True)
+def sync(session: Session, ports: GitPorts, *, expected: ExpectedGitView | None = None) -> GitStatus | None:
+    ok, state, pinned = _pull(session, ports, syncing=True, expected=expected)
     if ok and state and state.ahead:
         return _push(session, ports, pinned=pinned)[1]
     return state

@@ -72,7 +72,7 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
         '# branch.head dev\n# branch.upstream origin/dev\n# branch.ab +2 -3\n'
         '1 .M N... 100644 100644 100644 aaa aaa path with spaces\n'
         '1 .M N... 100644 100644 100644 aaa aaa tracked.dsb\n'
-        '2 R. N... 100644 100644 100644 aaa aaa R100 new file\told file\n'
+        '1 A. N... 000000 100644 100644 000000 aaa new file\n'
         'u UU N... 100644 100644 100644 100644 a b c conflict here\n'
         '? profile A/key1.txt\n? a.dsb\n? state_dpp.sps\n'
     )
@@ -87,21 +87,29 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
         True,
         (),
         ('path with spaces', 'profile A/key1.txt'),
+        False,
     )
     assert rules.parse_porcelain_v2('# branch.oid (initial)\0# branch.head main\0').unborn
     assert rules.parse_porcelain_v2('# branch.head (detached)\n').detached
+    missing_ab = rules.parse_porcelain_v2('# branch.oid abc123\0# branch.head main\0# branch.upstream origin/main\0')
+    assert missing_ab.upstream == 'origin/main' and missing_ab.upstream_missing
+    unborn_missing = rules.parse_porcelain_v2(
+        '# branch.oid (initial)\0# branch.head main\0# branch.upstream origin/main\0'
+    )
+    assert not unborn_missing.upstream_missing
     partial = rules.parse_porcelain_v2(
         '# branch.head main\n'
         '1 MM N... 100644 100644 100644 a b notes.txt\n'
         '1 AD N... 000000 100644 000000 000000 b state_dpp.sps\n'
         '1 AM N... 000000 100644 100644 000000 b key1.dsb\n'
         '1 .A N... 000000 000000 100644 000000 000000 intent.txt\n'
+        '1 .D N... 100644 100644 000000 a a old.txt\n'
         '1 D. N... 100644 000000 000000 a 000000 kept.txt\n'
         '1 D. N... 100644 000000 000000 a 000000 build.dsb\n'
         '? kept.txt\n? build.dsb\n'
     )
     assert partial.partially_staged == ('kept.txt', 'key1.dsb', 'notes.txt', 'state_dpp.sps')
-    assert partial.worktree_changed == ('intent.txt', 'kept.txt', 'notes.txt')
+    assert partial.worktree_changed == ('intent.txt', 'kept.txt', 'notes.txt', 'old.txt')
 
 
 def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:

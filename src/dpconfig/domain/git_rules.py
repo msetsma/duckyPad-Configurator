@@ -82,6 +82,7 @@ class ParsedPorcelain:
     has_conflicts: bool
     partially_staged: tuple[str, ...] = ()
     worktree_changed: tuple[str, ...] = ()
+    upstream_missing: bool = False
 
 
 def is_ignored_build_output(rel_path: str) -> bool:
@@ -174,14 +175,6 @@ def format_password_warning(hits: Sequence[StringHit], limit: int = 12, unreadab
     return '\n'.join(lines)
 
 
-def _porcelain_tracked(tag: str, line: str, records: Iterator[str], *, nul: bool) -> tuple[str, str]:
-    raw_path = line.split(' ', 8 if tag == '1' else 9)[-1]
-    path = raw_path if tag == '1' or nul else raw_path.partition('\t')[0]
-    if tag == '2' and nul:
-        next(records, None)  # source path, already staged
-    return line[2:4], path
-
-
 def _classify_tracked(xy: str, path: str, partial: set[str], staged_deleted: set[str], worktree: list[str]) -> None:
     if '.' not in xy:
         partial.add(path)
@@ -210,10 +203,10 @@ def _porcelain_paths(output: str) -> tuple[dict[str, str], list[str], bool, tupl
             paths.append(body)
             worktree.append(body)
             untracked.append(body)
-        elif tag in {'1', '2'}:
-            xy, path = _porcelain_tracked(tag, line, records, nul=nul)
+        elif tag == '1':
+            path = line.split(' ', 8)[-1]
             paths.append(path)
-            _classify_tracked(xy, path, partial, staged_deleted, worktree)
+            _classify_tracked(line[2:4], path, partial, staged_deleted, worktree)
         elif tag == 'u':
             conflicts = True
             paths.append(line.split(' ', 10)[-1])
@@ -228,19 +221,22 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
     headers, paths, conflicts, partial, worktree = _porcelain_paths(output)
     head = headers.get('branch.head')
     detached = head == '(detached)'
+    unborn = headers.get('branch.oid') == '(initial)'
+    upstream = headers.get('branch.upstream')
     ahead, behind = headers.get('branch.ab', '+0 -0').split()
     normalized = tuple(sorted({path.replace('\\', '/') for path in paths}))
     return ParsedPorcelain(
         None if detached else head,
         detached,
-        headers.get('branch.oid') == '(initial)',
-        headers.get('branch.upstream'),
+        unborn,
+        upstream,
         int(ahead),
         -int(behind),
         normalized,
         conflicts,
         partial,
         worktree,
+        bool(upstream) and 'branch.ab' not in headers and not unborn,
     )
 
 

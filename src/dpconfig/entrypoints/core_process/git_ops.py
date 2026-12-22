@@ -107,6 +107,12 @@ class GitOps:
         self.editor.view.history.clear()
         CoreGrid(self.editor).ui_reset()
 
+    def _expected_view(self) -> git_flow.ExpectedGitView | None:
+        view = self.editor.view.git
+        if view is None or view.kind != 'repo':
+            return None
+        return git_flow.ExpectedGitView(branch=view.branch, detached=view.detached, upstream=view.upstream)
+
     def handlers(self) -> Mapping[type[Record], Handler]:
         ports = git_flow.GitPorts(
             self.dialogs,
@@ -121,10 +127,10 @@ class GitOps:
         actions: dict[type[Record], Callable[[Any], GitStatus | None]] = {
             GitInit: lambda _: git_flow.init_repo(session, ports),
             GitRefresh: lambda _: git_flow.inspect_session(session, self.git, self._file_job),
-            GitCommit: lambda cmd: git_flow.commit(session, ports, cmd.message),
-            GitPull: lambda _: git_flow.pull(session, ports)[1],
-            GitPush: lambda _: git_flow.push(session, ports)[1],
-            GitSync: lambda _: git_flow.sync(session, ports),
+            GitCommit: lambda cmd: git_flow.commit(session, ports, cmd.message, expected=self._expected_view()),
+            GitPull: lambda _: git_flow.pull(session, ports, expected=self._expected_view())[1],
+            GitPush: lambda _: git_flow.push(session, ports, expected=self._expected_view())[1],
+            GitSync: lambda _: git_flow.sync(session, ports, expected=self._expected_view()),
         }
 
         def run(command: Record) -> None:

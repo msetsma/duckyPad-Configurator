@@ -500,6 +500,7 @@ def test_branch_switch_or_merge_during_early_questions_aborts_commit_pull_and_sy
     assert refused_switch['questions'][1]['kind'] == 'showerror'
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 666\n'
     _git(local, 'switch', 'main')
+    _command(peer, 'git_refresh')
 
     def start_merge(q: dict[str, Any]) -> None:
         if q['title'] == 'Unsaved changes':
@@ -510,6 +511,7 @@ def test_branch_switch_or_merge_during_early_questions_aborts_commit_pull_and_sy
     assert 'in-progress git merge' in refused_merge['questions'][1]['message']
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 666\n'
     _git(local, 'merge', '--abort')
+    _command(peer, 'git_refresh')
 
     def switch_during_preview(q: dict[str, Any]) -> None:
         if q['kind'] == 'save_preview':
@@ -540,6 +542,7 @@ def test_branch_switch_or_merge_during_early_questions_aborts_commit_pull_and_sy
     _git(local, 'reset', '--hard', 'origin/side~1')
     side_local_before = _git(local, 'rev-parse', 'HEAD')
     _git(local, 'switch', 'main')
+    _command(peer, 'git_refresh')
 
     refused_pull = _command(peer, 'git_pull', [True, None], on_question=switch_to_side)
     assert refused_pull['questions'][1]['kind'] == 'showerror'
@@ -608,10 +611,11 @@ def test_commit_stages_intent_to_add_and_recreated_rename_source(peer: Peer, tmp
 
     _git(folder, 'mv', 'notes.txt', 'archive.txt')
     text_io.write_text(folder / 'notes.txt', 'replacement\n')
-    third = _command(peer, 'git_commit', message='recreated rename source')
-    assert third['git']['dirty_count'] == 0
-    assert _git(folder, 'show', 'HEAD:archive.txt') == 'original'
-    assert _git(folder, 'show', 'HEAD:notes.txt') == 'replacement'
+    refused = _command(peer, 'git_commit', [None], message='recreated rename source')
+    assert refused['questions'][0]['kind'] == 'showerror'
+    assert 'notes.txt' in refused['questions'][0]['message']
+    assert _git(folder, 'show', ':archive.txt') == 'original'
+    assert text_io.read_text(folder / 'notes.txt') == 'replacement\n'
 
 
 def test_commit_refuses_partially_staged_build_outputs_without_losing_index_blob(peer: Peer, tmp_path: Path) -> None:
