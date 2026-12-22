@@ -63,6 +63,30 @@ def test_pull_confirms_unicode_digit_profile_and_case_mismatched_scope(peer: Pee
     assert (unicode_profile / 'config.txt').is_file()
 
 
+def test_pull_confirms_strasse_deletion_when_replaced_by_eszett_profile(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    strasse = _profile(local, 'Strasse')
+    text_io.write_text(local / 'profile_info.txt', '1 Strasse\n')
+    text_io.write_text(local / '.gitignore', '*.dsb\nstate_dpp.sps\nprofile_Straße/local.txt\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base strasse')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    _git(other, 'rm', '-r', 'profile_Strasse')
+    eszett = _profile(other, 'Straße')
+    text_io.write_text(eszett / 'key1.txt', 'DELAY 10\n')
+    text_io.write_text(other / 'profile_info.txt', '1 Straße\n')
+    _git(other, 'add', '.')
+    _git(other, 'commit', '-m', 'replace with eszett')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    refused = _command(peer, 'git_pull', [False])
+    assert refused['questions'][0]['title'] == 'Delete profiles?'
+    assert 'Strasse' in refused['questions'][0]['message']
+    assert (strasse / 'config.txt').is_file()
+
+
 def test_commit_refuses_partially_staged_file_before_save_and_preserves_staged_blob(peer: Peer, tmp_path: Path) -> None:
     folder = tmp_path / 'partial'
     _profile(folder, 'Desk')

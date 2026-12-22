@@ -6,7 +6,7 @@ from enum import StrEnum
 import dsvm_common
 
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.profile_names import folder_key, trim_name
+from dpconfig.domain.profile_names import folder_key
 from dpconfig.domain.sync_plan import is_protected
 
 
@@ -31,6 +31,7 @@ __all__ = [
     'profile_folder_name',
     'scan_script_blobs',
     'stageable_paths',
+    'strip_scope',
 ]
 
 MIN_GIT_VERSION = (2, 26, 0)
@@ -280,7 +281,7 @@ def _classify_tracked(xy: str, path: str, partial: set[str], staged_deleted: set
     if '.' not in xy:
         partial.add(path)
     elif xy == 'D.' and not is_ignored_build_output(path):
-        staged_deleted.add(path.replace('\\', '/').casefold())
+        staged_deleted.add(path.replace('\\', '/').lower())
     if xy[1] != '.' and not is_ignored_build_output(path):
         worktree.append(path)
 
@@ -328,7 +329,7 @@ def _porcelain_paths(
         elif tag == 'u':
             conflicts = True
             paths.append(line.split(' ', 10)[-1])
-    partial.update(path for path in untracked if path.replace('\\', '/').casefold() in staged_deleted)
+    partial.update(path for path in untracked if path.replace('\\', '/').lower() in staged_deleted)
     norm_partial = tuple(sorted(p.replace('\\', '/') for p in partial))
     norm_worktree = tuple(sorted({p.replace('\\', '/') for p in worktree}))
     norm_untracked = tuple(sorted({p.replace('\\', '/') for p in untracked}))
@@ -395,18 +396,23 @@ def parse_name_status(output: str) -> tuple[tuple[str, str], ...]:
     return tuple(changes)
 
 
-def _folder_match_key(name: str) -> str:
-    return trim_name(name).casefold()
+def _path_match_key(rel_path: str) -> str:
+    top, slash, rest = rel_path.replace('\\', '/').partition('/')
+    return f'{folder_key(top)}{slash}{rest.lower()}'
 
 
-def _strip_scope(path: str, scope_prefix: str) -> str | None:
+def strip_scope(path: str, scope_prefix: str) -> str | None:
     if not scope_prefix:
         return path
     if path.startswith(scope_prefix):
         return path[len(scope_prefix) :]
-    if len(path) >= len(scope_prefix) and path[: len(scope_prefix)].casefold() == scope_prefix.casefold():
-        return path[len(scope_prefix) :]
-    return None
+    prefix_parts = scope_prefix.rstrip('/').split('/')
+    path_parts = path.split('/')
+    if len(path_parts) <= len(prefix_parts):
+        return None
+    if [part.lower() for part in path_parts[: len(prefix_parts)]] != [part.lower() for part in prefix_parts]:
+        return None
+    return '/'.join(path_parts[len(prefix_parts) :])
 
 
 def profile_folder_name(folder: str) -> str | None:
@@ -438,25 +444,25 @@ def incoming_profile_deletes(
     for code, path in changes:
         if code not in {'D', 'A'}:
             continue
-        scoped = _strip_scope(path, scope_prefix)
+        scoped = strip_scope(path, scope_prefix)
         if scoped is None:
             continue
         folder, sep, filename = scoped.partition('/')
         if not sep:
             continue
-        key = _folder_match_key(folder)
+        key = folder_key(folder)
         if code == 'D':
             folders_with_deletes.add(key)
         if filename.lower() == 'config.txt':
             (deleted_configs if code == 'D' else added_configs).add(key)
     removed = deleted_configs - added_configs
     if target_profile_folders is not None:
-        target_keys = {_folder_match_key(folder) for folder in target_profile_folders}
+        target_keys = {folder_key(folder) for folder in target_profile_folders}
         removed |= folders_with_deletes - target_keys
     matched = [
         name
         for folder in disk_profile_folders
-        if _folder_match_key(folder) in removed and (name := profile_folder_name(folder)) is not None
+        if folder_key(folder) in removed and (name := profile_folder_name(folder)) is not None
     ]
     return tuple(sorted(set(matched)))
 
@@ -473,7 +479,7 @@ def incoming_may_change_layout(
     """True when incoming changes may alter the 2020/Pro key layout of the open profile folder."""
     loaded_keys = {folder_key(name) for name in loaded_profile_names}
     for code, path in changes:
-        scoped = _strip_scope(path, scope_prefix)
+        scoped = strip_scope(path, scope_prefix)
         if scoped is None:
             continue
         if '/' not in scoped:
@@ -500,8 +506,6 @@ def incoming_may_change_layout(
 def incoming_protected_hits(
     changes: Sequence[tuple[str, str]], protected: Collection[str], scope_prefix: str
 ) -> tuple[str, ...]:
-    folded_protected = tuple(item.replace('\\', '/').casefold() for item in protected)
-    relative = {scoped for _, path in changes if (scoped := _strip_scope(path, scope_prefix)) is not None}
-    return tuple(
-        sorted(path for path in relative if is_protected(path.replace('\\', '/').casefold(), folded_protected))
-    )
+    folded_protected = tuple(_path_match_key(item) for item in protected)
+    relative = {scoped for _, path in changes if (scoped := strip_scope(path, scope_prefix)) is not None}
+    return tuple(sorted(path for path in relative if is_protected(_path_match_key(path), folded_protected)))

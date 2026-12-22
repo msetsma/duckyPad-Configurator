@@ -604,11 +604,11 @@ class SystemGit:
         return git_rules.parse_name_status(result.stdout)
 
     def conflicting_ignored_files(self, repo_root: str, changes: Sequence[tuple[str, str]]) -> tuple[str, ...]:
-        written = {path.replace('\\', '/').casefold() for code, path in changes if code in {'A', 'M', 'T'}}
+        written = {path.replace('\\', '/').lower() for code, path in changes if code in {'A', 'M', 'T'}}
         if not written:
             return ()
         ignored = self._run(repo_root, 'ls-files', '--others', '--ignored', '--exclude-standard', '-z').stdout
-        return tuple(sorted(p for p in ignored.split('\0') if p and p.replace('\\', '/').casefold() in written))
+        return tuple(sorted(p for p in ignored.split('\0') if p and p.replace('\\', '/').lower() in written))
 
     def list_profile_folders(self, folder: str) -> tuple[str, ...]:
         try:
@@ -623,12 +623,12 @@ class SystemGit:
         result = self._run(repo_root, 'ls-tree', '-r', '--name-only', '-z', target_sha, allow=(128,))
         if result.returncode:
             return ()
-        folded = scope_prefix.casefold()
         folders: set[str] = set()
         for path in result.stdout.split('\0'):
-            if path[: len(scope_prefix)].casefold() != folded:
+            scoped = git_rules.strip_scope(path, scope_prefix)
+            if scoped is None:
                 continue
-            folder, sep, _ = path[len(scope_prefix) :].partition('/')
+            folder, sep, _ = scoped.partition('/')
             if sep and git_rules.profile_folder_name(folder) is not None:
                 folders.add(folder)
         return tuple(sorted(folders))

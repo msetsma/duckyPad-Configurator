@@ -198,6 +198,12 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
     )
     assert partial.partially_staged == ('kept.txt', 'key1.dsb', 'notes.txt', 'state_dpp.sps')
     assert partial.worktree_changed == ('intent.txt', 'kept.txt', 'notes.txt', 'old.txt')
+    non_ascii_pair = rules.parse_porcelain_v2(
+        '# branch.head main\n'
+        '1 D. N... 100644 000000 000000 a 000000 profile_Strasse/key1.txt\n'
+        '? profile_Straße/key1.txt\n'
+    )
+    assert non_ascii_pair.partially_staged == ()
 
 
 def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
@@ -230,6 +236,14 @@ def test_incoming_changes_are_scoped_to_the_open_profile_folder() -> None:
         )
         == ()
     )
+    assert rules.incoming_profile_deletes(
+        [('D', 'profile_Strasse/config.txt'), ('A', 'profile_Straße/config.txt')],
+        ['profile_Strasse'],
+        '',
+        ['profile_Straße'],
+    ) == ('Strasse',)
+    assert rules.incoming_protected_hits([('M', 'profile_Strasse/key3.txt')], {'profile_Straße/key3.txt'}, '') == ()
+    assert rules.incoming_profile_deletes([('D', 'Straße/profile_Desk/config.txt')], ['profile_Desk'], 'Strasse/') == ()
     assert rules.incoming_protected_hits(changes, {'profile_X', 'header.txt'}, 'pads/A/') == (
         'header.txt',
         'profile_X/key1.txt',
