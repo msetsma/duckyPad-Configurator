@@ -175,5 +175,5 @@ class GitOps:
 
             return run
 
-        for command in (OpenFolder, Save, Connect, OpenPadCopy, NewPadCopy, SetLibraryRoot):
+        for command in (OpenFolder, Save, Connect, OpenPadCopy, NewPadCopy, SetLibraryRoot):  # dpc-d4e
             handlers[command] = observed(handlers[command])

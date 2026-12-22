@@ -38,7 +38,7 @@ class SaveScope:
 
     def _is_kept_folder(self, top: str) -> bool:
         """True when ``sync_plan.pair_renamed_dirs`` keeps ``top`` in place instead of removing it."""
-        return folder_key(top) in {folder_key(folder) for folder in self.folders}
+        return folder_key(top) in {folder_key(folder) for folder in self.folders}  # dpc-dz4
 
     def may_touch(self, rel_path: str) -> bool:
         """True when Save could write or delete the file ``rel_path``, whatever the two versions hold."""

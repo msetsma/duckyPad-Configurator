@@ -30,6 +30,8 @@ def _git_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     for role in ('AUTHOR', 'COMMITTER'):
         monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
         monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    for key in ('GIT_SSH_COMMAND', 'GIT_SSH', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'):
+        monkeypatch.delenv(key, raising=False)
 
 
 @contextmanager

@@ -292,7 +292,7 @@ class SystemGit:
     def _refresh_stat_only(self, repo_root: str) -> None:
         status = self._status(repo_root)
         if status.stat_only_paths:
-            self._exec_paths(repo_root, 'add', paths=status.stat_only_paths, config=('core.safecrlf=false',))
+            self._exec_paths(repo_root, 'add', paths=status.stat_only_paths, config=('core.safecrlf=false',))  # dpc-57c
 
     def inspect(self, folder: str) -> GitStatus:
         if error := self._version_error(folder):
@@ -525,7 +525,7 @@ class SystemGit:
         try:
             if untracked:
                 self._exec_paths(repo_root, 'add', '-N', paths=untracked, index_file=only_index)
-            self._exec_paths(repo_root, 'add', '-f', '-A', paths=staged, index_file=only_index)
+            self._exec_paths(repo_root, 'add', '-f', '-A', paths=staged, index_file=only_index)  # dpc-m9l
         except GitError as exc:
             raise GitError(
                 'Some staged changes in Git cannot be committed from the app. Finish that commit in Git first.'
@@ -599,10 +599,12 @@ class SystemGit:
         self._verify_staged_matches(self._prepare_commit(repo_root, read_scripts=False), staged)
         try:
             if staged.untracked_paths:
-                self._exec_paths(repo_root, 'add', '-N', paths=staged.untracked_paths)
-            self._exec_paths(repo_root, 'commit', '-m', message, '--only', paths=staged.staged_paths)
+                self._exec_paths(repo_root, 'add', '-N', paths=staged.untracked_paths)  # dpc-1kq
+            self._exec_paths(
+                repo_root, 'commit', '-m', message, '--only', paths=staged.staged_paths
+            )  # dpc-57c, dpc-qwh, dpc-f0q
         except GitError as exc:
-            if self.head_sha(repo_root) != staged.head_sha:
+            if self.head_sha(repo_root) != staged.head_sha:  # dpc-o75
                 return self._finish_commit(repo_root, staged)
             if '.lock' not in str(exc) and (lock_error := self._lock_error(repo_root, 'Git commit', exc)):
                 raise lock_error from exc

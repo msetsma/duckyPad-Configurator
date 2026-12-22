@@ -180,7 +180,7 @@ def _save_before_commit(session: Session, ports: GitPorts, root: str, pinned: _P
     _check_commit_preconditions(ports, root)
     if not _confirm_disk_overwrite(ports, root, pinned):
         return False
-    ports.save_copy()
+    ports.save_copy()  # dpc-fdl
     return not session.has_unsaved_changes()
 
 
@@ -310,7 +310,7 @@ def commit(
         root = _repository(state)
         _verify_expected_view(state, expected)
         pinned = _capture_head(ports, root)
-        if not _check_unborn_remote(ports, state, root, pinned):
+        if not _check_unborn_remote(ports, state, root, pinned):  # dpc-oje
             return _inspect(session, ports)
         staged = _check_commit_preconditions(ports, root)
         if session.has_unsaved_changes():
@@ -326,7 +326,7 @@ def commit(
             return _inspect(session, ports)
         _verify_pinned(ports, root, pinned, verb='committing')
         outcome = ports.file_job(partial(ports.git.finalize_commit, root, message, staged))
-        if outcome.tree_changed:
+        if outcome.tree_changed:  # dpc-57c
             ports.dialogs.showwarning(
                 'Git commit changed by hook',
                 'A Git hook changed the committed files after the password check. '
@@ -548,6 +548,6 @@ def push(
 
 def sync(session: Session, ports: GitPorts, *, expected: ExpectedGitView | None = None) -> GitStatus | None:
     ok, state, pinned = _pull(session, ports, syncing=True, expected=expected)
-    if ok and state and state.ahead:
+    if ok and state and state.ahead:  # dpc-b3o
         return _push(session, ports, pinned=pinned)[1]
     return state

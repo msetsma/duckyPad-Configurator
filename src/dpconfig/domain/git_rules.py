@@ -450,7 +450,7 @@ def incoming_profile_deletes(
         folder, sep, filename = scoped.partition('/')
         if not sep:
             continue
-        key = folder_key(folder)
+        key = folder_key(folder)  # dpc-dz4
         if code == 'D':
             folders_with_deletes.add(key)
         if filename.lower() == 'config.txt':

@@ -139,6 +139,7 @@ def update_after_sync(
     previous: DiskSnapshot | None, root_path: str, backup_path: str, ops: Sequence[DpFileOp]
 ) -> DiskSnapshot | None:
     """Advance ``previous`` by the sync ``ops`` applied from ``backup_path`` onto ``root_path``."""
+    # dpc-8vr
     if previous is None:
         return capture_disk_snapshot(root_path) if root_path else None
     if not backup_path:
