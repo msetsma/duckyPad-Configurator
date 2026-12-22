@@ -145,7 +145,9 @@ class SystemGit:
     def _env(
         self, *, index_file: Path | None = None, allow_prompts: bool = True, ssh_command: str | None = None
     ) -> dict[str, str]:
-        env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_LITERAL_PATHSPECS='1', GIT_OPTIONAL_LOCKS='0', LC_ALL='C')
+        env = process_run.restore_pyinstaller_env(
+            dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_LITERAL_PATHSPECS='1', GIT_OPTIONAL_LOCKS='0', LC_ALL='C')
+        )
         for key in _STRIP_ENV:
             env.pop(key, None)
         if index_file is not None:

@@ -18,10 +18,37 @@ from collections.abc import Mapping, Sequence
 from contextlib import suppress
 
 
-__all__ = ['run_bounded']
+__all__ = ['restore_pyinstaller_env', 'run_bounded']
 
 _CLEANUP_TIMEOUT_S = 2.0
 _POSIX_TERM_GRACE_S = 0.2
+_PYINSTALLER_LIB_VARS = (
+    'LD_LIBRARY_PATH',
+    'DYLD_LIBRARY_PATH',
+    'DYLD_FRAMEWORK_PATH',
+    'DYLD_FALLBACK_LIBRARY_PATH',
+    'DYLD_FALLBACK_FRAMEWORK_PATH',
+)
+
+
+def restore_pyinstaller_env(env: dict[str, str], *, frozen: bool | None = None) -> dict[str, str]:
+    """Restore library search paths changed by PyInstaller before starting external programs.
+
+    In a frozen build, restores ``<VAR>`` from ``<VAR>_ORIG`` when present, and removes
+    PyInstaller's ``LD_LIBRARY_PATH`` / ``DYLD_*`` entries when no ``_ORIG`` was saved.
+    """
+    is_frozen = bool(getattr(sys, 'frozen', False)) if frozen is None else frozen
+    if not is_frozen:
+        return env
+    restored: set[str] = set()
+    for orig_key in [k for k in env if k.endswith('_ORIG') and (k == 'LD_LIBRARY_PATH_ORIG' or k.startswith('DYLD_'))]:
+        base = orig_key.removesuffix('_ORIG')
+        env[base] = env.pop(orig_key)
+        restored.add(base)
+    for key in _PYINSTALLER_LIB_VARS:
+        if key not in restored:
+            env.pop(key, None)
+    return env
 
 
 def _close_pipes(proc: subprocess.Popen[bytes]) -> None:

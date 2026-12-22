@@ -247,3 +247,49 @@ def test_macos_refresh_recovers_after_tools_installed_without_restart(
         assert any(cmd[0] == '/usr/bin/git' for cmd in started)
     finally:
         client.close()
+
+
+def test_pyinstaller_library_paths_are_restored_in_git_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = tmp_path / 'repo'
+    (repo / '.git').mkdir(parents=True)
+    captured: list[dict[str, str]] = []
+
+    def capture_runner(
+        args: Sequence[str], *, env: Mapping[str, str], input_bytes: bytes | None = None, timeout: float | None = None
+    ) -> subprocess.CompletedProcess[bytes]:
+        del input_bytes, timeout
+        captured.append(dict(env))
+        if '--version' in args:
+            return _completed(args, 0, b'git version 2.45.0\n')
+        return _completed(args, 128, b'', b'fatal: not a git repository\n')
+
+    monkeypatch.setenv('LD_LIBRARY_PATH', '/tmp/_MEI12345')
+    monkeypatch.setenv('LD_LIBRARY_PATH_ORIG', '/usr/local/lib')
+    monkeypatch.setenv('DYLD_LIBRARY_PATH', '/tmp/_MEI12345')
+    monkeypatch.setenv('DYLD_LIBRARY_PATH_ORIG', '/opt/custom/lib')
+    monkeypatch.setenv('DYLD_FRAMEWORK_PATH', '/tmp/_MEI12345')
+    monkeypatch.delenv('DYLD_FRAMEWORK_PATH_ORIG', raising=False)
+
+    # When frozen, _ORIG values are restored and vars without _ORIG are removed.
+    monkeypatch.setattr('sys.frozen', True, raising=False)
+    git = SystemGit(platform='linux', which=lambda _: '/usr/bin/git', runner=capture_runner)
+    git.inspect(str(repo))
+    assert captured
+    env = captured[0]
+    assert env['LD_LIBRARY_PATH'] == '/usr/local/lib'
+    assert 'LD_LIBRARY_PATH_ORIG' not in env
+    assert env['DYLD_LIBRARY_PATH'] == '/opt/custom/lib'
+    assert 'DYLD_LIBRARY_PATH_ORIG' not in env
+    assert 'DYLD_FRAMEWORK_PATH' not in env
+
+    # When frozen and LD_LIBRARY_PATH_ORIG is absent, LD_LIBRARY_PATH is removed.
+    captured.clear()
+    monkeypatch.delenv('LD_LIBRARY_PATH_ORIG')
+    git.inspect(str(repo))
+    assert 'LD_LIBRARY_PATH' not in captured[0]
+
+    # When not frozen, user's LD_LIBRARY_PATH is left untouched.
+    captured.clear()
+    monkeypatch.setattr('sys.frozen', False, raising=False)
+    git.inspect(str(repo))
+    assert captured[0]['LD_LIBRARY_PATH'] == '/tmp/_MEI12345'
