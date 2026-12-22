@@ -125,10 +125,9 @@ if sys.platform == 'win32':
         finally:
             _kernel32.CloseHandle(snapshot)
 
-    def run_bounded(
-        args: Sequence[str], *, env: Mapping[str, str], input_bytes: bytes | None = None, timeout: float | None = None
+    def _run_windows(
+        args: Sequence[str], *, env: Mapping[str, str], input_bytes: bytes | None, timeout: float | None
     ) -> subprocess.CompletedProcess[bytes]:
-        """Run ``args`` and terminate its whole process tree if it exceeds ``timeout``."""
         job = _kernel32.CreateJobObjectW(None, None)
         if not job:
             raise _win_last_error('CreateJobObjectW')
@@ -163,10 +162,9 @@ else:
         with suppress(ProcessLookupError, PermissionError, OSError):
             os.killpg(pgid, sig)
 
-    def run_bounded(
-        args: Sequence[str], *, env: Mapping[str, str], input_bytes: bytes | None = None, timeout: float | None = None
+    def _run_posix(
+        args: Sequence[str], *, env: Mapping[str, str], input_bytes: bytes | None, timeout: float | None
     ) -> subprocess.CompletedProcess[bytes]:
-        """Run ``args`` and terminate its whole process tree if it exceeds ``timeout``."""
         proc = subprocess.Popen(
             args,
             stdin=subprocess.PIPE if input_bytes is not None else subprocess.DEVNULL,
@@ -188,3 +186,12 @@ else:
                     proc.kill()
             _drain_after_kill(proc)
             raise
+
+
+def run_bounded(
+    args: Sequence[str], *, env: Mapping[str, str], input_bytes: bytes | None = None, timeout: float | None = None
+) -> subprocess.CompletedProcess[bytes]:
+    """Run ``args`` and terminate its whole process tree if it exceeds ``timeout``."""
+    if sys.platform == 'win32':
+        return _run_windows(args, env=env, input_bytes=input_bytes, timeout=timeout)
+    return _run_posix(args, env=env, input_bytes=input_bytes, timeout=timeout)
