@@ -159,10 +159,12 @@ _COMMAND_MODIFIER_NAMES = frozenset(
     if kind == dsvm_common.KEY_TYPE_MODIFIER and code not in _SHIFT_MODIFIER_CODES
 )
 _HID_KEY_NAMES = frozenset(dsvm_common.ds_hid_keyname_dict)
-_REPEATABLE_BLOCKS = frozenset({dsvm_common.kw_WHILE, dsvm_common.kw_FUN, dsvm_common.kw_FUNCTION})
+_REPEATABLE_COMMANDS = frozenset(
+    {dsvm_common.kw_REPEAT, dsvm_common.kw_WHILE, dsvm_common.kw_FUN, dsvm_common.kw_FUNCTION}
+)
 _PRINTABLE_KEY_THRESHOLD = 3
 _WORD_RE = re.compile(r'[A-Za-z0-9_]+')
-_KEYDOWN_CALL_RE = re.compile(r'\bKEYDOWN\s*\(([^)]*)\)', re.IGNORECASE)
+_KEYDOWN_CALL_RE = re.compile(r'\bKEYDOWN\s*\(', re.IGNORECASE)
 
 
 def _line_hit(line: str) -> str | None:
@@ -181,27 +183,7 @@ def _is_printable_token(token: str) -> bool:
     )
 
 
-def _keydown_call_presses(code: str) -> int:
-    total = 0
-    for match in _KEYDOWN_CALL_RE.finditer(code):
-        arg = match.group(1).strip()
-        if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in {"'", '"'}:
-            total += int(_is_printable_token(arg[1:-1]))
-        else:
-            total += _PRINTABLE_KEY_THRESHOLD
-    return total
-
-
-def _printable_key_presses(code: str, tokens: Sequence[str]) -> int:
-    call_presses = _keydown_call_presses(code)
-    if call_presses:
-        return call_presses
-    index = 0
-    while index < len(tokens) and tokens[index].upper() == dsvm_common.kw_INJECT_MOD:
-        index += 1
-    active = tokens[index:]
-    if not active:
-        return 0
+def _printable_key_presses(active: Sequence[str]) -> int:
     head = active[0].upper()
     if head == dsvm_common.kw_KEYDOWN:
         return int(len(active) >= 2 and _is_printable_token(active[1]))
@@ -212,45 +194,39 @@ def _printable_key_presses(code: str, tokens: Sequence[str]) -> int:
     return sum(1 for token in active if _is_printable_token(token))
 
 
-def _repeat_extra(tokens: Sequence[str], last_presses: int) -> int:
-    if last_presses <= 0:
-        return 0
-    if len(tokens) >= 2:
-        try:
-            return max(0, int(tokens[1])) * last_presses
-        except ValueError:
-            return _PRINTABLE_KEY_THRESHOLD
-    return _PRINTABLE_KEY_THRESHOLD
+def _strip_inject_mod(tokens: Sequence[str]) -> Sequence[str]:
+    index = 0
+    while index < len(tokens) and tokens[index].upper() == dsvm_common.kw_INJECT_MOD:
+        index += 1
+    return tokens[index:]
 
 
 def _script_hits(path: str, text: str) -> Iterator[StringHit]:
     printable_count = 0
     first_printable_line: int | None = None
-    last_line_presses = 0
-    has_repeatable_block = False
+    has_repeatable_command = False
     for number, line in enumerate(text.removeprefix('\ufeff').splitlines(), 1):
         command = _line_hit(line)
         if command is not None:
             yield StringHit(path, number, command)
         code = line.partition(dsvm_common.kw_C_COMMENT)[0].strip()
-        if not code:
-            continue
         tokens = code.split()
-        head = tokens[0].upper()
-        if head == dsvm_common.kw_REM:
+        if not tokens or tokens[0].upper() == dsvm_common.kw_REM:
             continue
-        if head in _REPEATABLE_BLOCKS:
-            has_repeatable_block = True
-        if head == dsvm_common.kw_REPEAT:
-            printable_count += _repeat_extra(tokens, last_line_presses)
+        if _KEYDOWN_CALL_RE.search(code):
+            yield StringHit(path, number, 'KEYDOWN')
             continue
-        presses = _printable_key_presses(code, tokens)
-        last_line_presses = presses
-        if presses:
+        active = _strip_inject_mod(tokens)
+        if not active:
+            continue
+        if active[0].upper() in _REPEATABLE_COMMANDS:
+            has_repeatable_command = True
+            continue
+        if presses := _printable_key_presses(active):
             printable_count += presses
             if first_printable_line is None:
                 first_printable_line = number
-    if first_printable_line is not None and (printable_count >= _PRINTABLE_KEY_THRESHOLD or has_repeatable_block):
+    if first_printable_line is not None and (printable_count >= _PRINTABLE_KEY_THRESHOLD or has_repeatable_command):
         yield StringHit(path, first_printable_line, 'KEY_SEQUENCE')
 
 
