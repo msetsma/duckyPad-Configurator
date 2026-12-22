@@ -556,3 +556,38 @@ def test_pull_names_index_lock_and_keeps_editing_enabled_when_unchanged(peer: Pe
     assert pulled['questions'] == []
     assert pulled['editable'] is True
     assert text_io.read_text(desk / 'key1.txt') == 'DELAY 99\n'
+
+
+def test_pull_names_locked_branch_ref_with_git_error_text(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(other / 'profile_Desk' / 'key1.txt', 'DELAY 99\n')
+    _git(other, 'add', 'profile_Desk/key1.txt')
+    _git(other, 'commit', '-m', 'incoming')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    remote_ref_lock = local / '.git' / 'refs' / 'remotes' / 'origin' / 'main.lock'
+    remote_ref_lock.parent.mkdir(parents=True, exist_ok=True)
+    remote_ref_lock.write_bytes(b'lock')
+    fetch_failed = _command(peer, 'git_pull', [None])
+    fetch_msg = fetch_failed['questions'][0]['message']
+    assert 'main.lock' in fetch_msg and 'cannot lock ref' in fetch_msg
+    remote_ref_lock.unlink()
+
+    branch_lock = local / '.git' / 'refs' / 'heads' / 'main.lock'
+    branch_lock.parent.mkdir(parents=True, exist_ok=True)
+    branch_lock.write_bytes(b'lock')
+    merge_failed = _command(peer, 'git_pull', [None])
+    merge_msg = merge_failed['questions'][0]['message']
+    assert 'main.lock' in merge_msg
+    assert 'cannot lock ref' in merge_msg
+    assert 'File exists' in merge_msg
+    assert merge_failed['editable'] is False
+    branch_lock.unlink()

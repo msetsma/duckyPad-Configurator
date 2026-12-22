@@ -1,6 +1,7 @@
 """Non-interactive Git operations on a local working tree."""
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -90,6 +91,16 @@ _STRIP_ENV = (
 
 _NETWORK_COMMANDS = frozenset({'fetch', 'push', 'ls-remote'})
 _NO_PROMPT_CONFIG = ('credential.interactive=never', 'credential.modalPrompt=false', 'core.askPass=')
+_LOCK_STDERR_RE = re.compile(r"Unable to create '[^']+\.lock': File exists\.")
+
+
+def _lock_stderr_lines(stderr: str) -> str | None:
+    lines = [
+        line.strip()
+        for line in stderr.splitlines()
+        if 'cannot lock ref' in line or _LOCK_STDERR_RE.search(line) is not None
+    ]
+    return '\n'.join(lines) if lines else None
 
 
 def _unquote_token(token: str) -> str:
@@ -229,6 +240,12 @@ class SystemGit:
                 hint in stderr for hint in ('Author identity unknown', 'Committer identity unknown', 'empty ident name')
             ):
                 raise GitError('Set user.name and user.email in Git before committing.')
+            if lock_detail := _lock_stderr_lines(stderr):
+                raise GitError(
+                    f'git {command} failed.\n\n{lock_detail}\n\n'
+                    'Another Git process may be running, or an earlier Git command stopped unexpectedly. '
+                    'Wait for it to finish, or remove that lock file before trying again.'
+                )
             raise GitError(f'git {command} failed. Check the repository in Git and try again.')
         return result
 
@@ -587,7 +604,7 @@ class SystemGit:
         except GitError as exc:
             if self.head_sha(repo_root) != staged.head_sha:
                 return self._finish_commit(repo_root, staged)
-            if lock_error := self._lock_error(repo_root, 'Git commit', exc):
+            if '.lock' not in str(exc) and (lock_error := self._lock_error(repo_root, 'Git commit', exc)):
                 raise lock_error from exc
             raise
         return self._finish_commit(repo_root, staged)
@@ -638,7 +655,7 @@ class SystemGit:
             self._refresh_stat_only(repo_root)
             return self._run(repo_root, 'merge', '--ff-only', '--no-overwrite-ignore', target_sha).stdout.strip()
         except GitError as exc:
-            if lock_error := self._lock_error(repo_root, 'Git pull', exc):
+            if '.lock' not in str(exc) and (lock_error := self._lock_error(repo_root, 'Git pull', exc)):
                 raise lock_error from exc
             raise
 
