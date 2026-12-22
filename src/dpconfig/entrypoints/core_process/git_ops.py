@@ -156,7 +156,7 @@ class GitOps:
         session = self.app.session
         actions: dict[type[Record], Callable[[Any], GitStatus | None]] = {
             GitInit: lambda _: git_flow.init_repo(session, ports),
-            GitRefresh: lambda _: git_flow.inspect_session(session, self.git, self._file_job),
+            GitRefresh: lambda _: git_flow.inspect_session(session, self.git, self._file_job, verify_git=True),
             GitCommit: lambda cmd: git_flow.commit(session, ports, cmd.message, expected=self._expected_view()),
             GitPull: lambda _: git_flow.pull(session, ports, expected=self._expected_view())[1],
             GitPush: lambda _: git_flow.push(session, ports, expected=self._expected_view())[1],

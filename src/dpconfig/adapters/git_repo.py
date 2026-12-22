@@ -5,14 +5,15 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import batched
 from pathlib import Path
 from typing import Protocol
 
-from dpconfig.adapters import process_run, text_io
+from dpconfig.adapters import git_env, process_run, text_io
 from dpconfig.domain import git_layout, git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
@@ -48,7 +49,7 @@ class CommitOutcome:
 
 
 class GitAdapter(Protocol):
-    def inspect(self, folder: str) -> GitStatus: ...
+    def inspect(self, folder: str, *, verify_git: bool = False) -> GitStatus: ...
     def init(self, folder: str) -> GitStatus: ...
     def in_progress_operation(self, repo_root: str) -> str | None: ...
     def head_ref(self, repo_root: str) -> str | None: ...
@@ -137,6 +138,9 @@ class SystemGit:
     commit_timeout: float = 180.0
     network_timeout: float = 180.0
     command_timeout: float = 15.0
+    platform: str = sys.platform
+    runner: git_env.CommandRunner = process_run.run_bounded
+    which: Callable[[str], str | None] = shutil.which
 
     def _env(
         self, *, index_file: Path | None = None, allow_prompts: bool = True, ssh_command: str | None = None
@@ -168,15 +172,26 @@ class SystemGit:
             return _with_batch_mode(env_ssh, single_executable=True)
         return 'ssh -o BatchMode=yes'
 
-    def _binary(self) -> str:
-        binary = shutil.which(self.git_bin or 'git')
+    def _resolve_binary(self) -> tuple[str | None, str | None]:
+        binary = self.which(self.git_bin or 'git')
         if not binary:
-            raise GitError(_MISSING)
+            return None, _MISSING
+        if git_env.is_macos_git_stub(
+            binary, platform=self.platform, runner=self.runner, env=self._env(), timeout=self.command_timeout
+        ):
+            return None, git_env.MACOS_MISSING_GIT
+        return binary, None
+
+    def _binary(self) -> str:
+        binary, error = self._resolve_binary()
+        if error is not None or binary is None:
+            raise GitError(error or _MISSING)
         return binary
 
     def _version_error(self, folder: str) -> str | None:
-        if not shutil.which(self.git_bin or 'git'):
-            return _MISSING
+        _, error = self._resolve_binary()
+        if error is not None:
+            return error
         try:
             text = self._run(folder, '--version').stdout.strip()
         except GitError:
@@ -224,7 +239,7 @@ class SystemGit:
             self._non_interactive_ssh_command(folder) if not allow_prompts and command in _NETWORK_COMMANDS else None
         )
         try:
-            result = process_run.run_bounded(
+            result = self.runner(
                 [binary, '-C', folder, '-c', 'core.quotepath=false', *config_args, command, *args],
                 env=self._env(index_file=index_file, allow_prompts=allow_prompts, ssh_command=ssh_command),
                 input_bytes=input_bytes,
@@ -295,7 +310,13 @@ class SystemGit:
         if status.stat_only_paths:
             self._exec_paths(repo_root, 'add', paths=status.stat_only_paths, config=('core.safecrlf=false',))  # dpc-57c
 
-    def inspect(self, folder: str) -> GitStatus:
+    def inspect(self, folder: str, *, verify_git: bool = False) -> GitStatus:
+        if not verify_git and not git_env.may_be_in_git_repo(folder, env=os.environ):
+            return (
+                GitStatus(GitRepoKind.NOT_REPO)
+                if self.which(self.git_bin or 'git')
+                else GitStatus(GitRepoKind.UNAVAILABLE, error=_MISSING)
+            )
         if error := self._version_error(folder):
             return GitStatus(GitRepoKind.UNAVAILABLE, error=error)
         try:

@@ -65,17 +65,19 @@ class GitPorts:
     ask_choice: Callable[[str, str, Sequence[str]], int]
 
 
-def inspect_session(session: Session, git: GitAdapter, file_job: FileJob) -> GitStatus | None:
+def inspect_session(
+    session: Session, git: GitAdapter, file_job: FileJob, *, verify_git: bool = False
+) -> GitStatus | None:
     if session.device.connection_type != session.device.local_dir or not session.root_path:
         return None
     try:
-        return file_job(partial(git.inspect, session.root_path))
+        return file_job(partial(git.inspect, session.root_path, verify_git=verify_git))
     except GitError as exc:
         return GitStatus(GitRepoKind.ERROR, error=str(exc))
 
 
-def _inspect(session: Session, ports: GitPorts) -> GitStatus:
-    state = inspect_session(session, ports.git, ports.file_job)
+def _inspect(session: Session, ports: GitPorts, *, verify_git: bool = False) -> GitStatus:
+    state = inspect_session(session, ports.git, ports.file_job, verify_git=verify_git)
     if state is None:
         raise GitError('Open a local profile folder first.')
     if state.kind in {GitRepoKind.ERROR, GitRepoKind.UNAVAILABLE}:
@@ -93,14 +95,16 @@ def _repository(state: GitStatus, *, remote: bool = False) -> str:
     return state.repo_root
 
 
-def _failed(session: Session, ports: GitPorts, title: str, error: GitError) -> GitStatus | None:
+def _failed(
+    session: Session, ports: GitPorts, title: str, error: GitError, *, verify_git: bool = False
+) -> GitStatus | None:
     ports.dialogs.showerror(title, str(error))
-    return inspect_session(session, ports.git, ports.file_job)
+    return inspect_session(session, ports.git, ports.file_job, verify_git=verify_git)
 
 
 def init_repo(session: Session, ports: GitPorts) -> GitStatus | None:
     try:
-        state = _inspect(session, ports)
+        state = _inspect(session, ports, verify_git=True)
         if state.kind == GitRepoKind.REPO:
             ports.dialogs.showinfo('Git init', 'This folder is already in a Git repository.')
             return state
@@ -110,7 +114,7 @@ def init_repo(session: Session, ports: GitPorts) -> GitStatus | None:
         ports.status.set('Initialized Git repository.')
         return state
     except GitError as exc:
-        return _failed(session, ports, 'Git init', exc)
+        return _failed(session, ports, 'Git init', exc, verify_git=True)
 
 
 @dataclass(frozen=True)

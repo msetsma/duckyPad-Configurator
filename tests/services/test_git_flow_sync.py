@@ -340,9 +340,13 @@ def test_old_git_version_reports_clear_upgrade_message(tmp_path: Path) -> None:
                 return subprocess.CompletedProcess(['git', '--version'], 0, 'git version 2.25.1\n', '')
             return super()._run(folder, command, *args, allow=allow, index_file=index_file)
 
-    status = _OldGit().inspect(str(tmp_path))
+    status = _OldGit().inspect(str(tmp_path), verify_git=True)
     assert status.kind == GitRepoKind.UNAVAILABLE
     assert status.error is not None and '2.26' in status.error and '2.25.1' in status.error
+    (tmp_path / '.git').mkdir()
+    repo_status = _OldGit().inspect(str(tmp_path))
+    assert repo_status.kind == GitRepoKind.UNAVAILABLE
+    assert repo_status.error is not None and '2.26' in repo_status.error and '2.25.1' in repo_status.error
 
 
 def test_sync_and_push_use_live_remote_ignoring_stale_tracking_ref(peer: Peer, tmp_path: Path) -> None:
