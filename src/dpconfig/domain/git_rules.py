@@ -161,6 +161,7 @@ _HID_KEY_NAMES = frozenset(dsvm_common.ds_hid_keyname_dict)
 _REPEATABLE_BLOCKS = frozenset({dsvm_common.kw_WHILE, dsvm_common.kw_FUN, dsvm_common.kw_FUNCTION})
 _PRINTABLE_KEY_THRESHOLD = 3
 _WORD_RE = re.compile(r'[A-Za-z0-9_]+')
+_KEYDOWN_CALL_RE = re.compile(r'\bKEYDOWN\s*\(([^)]*)\)', re.IGNORECASE)
 
 
 def _line_hit(line: str) -> str | None:
@@ -179,7 +180,21 @@ def _is_printable_token(token: str) -> bool:
     )
 
 
-def _printable_key_presses(tokens: Sequence[str]) -> int:
+def _keydown_call_presses(code: str) -> int:
+    total = 0
+    for match in _KEYDOWN_CALL_RE.finditer(code):
+        arg = match.group(1).strip()
+        if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in {"'", '"'}:
+            total += int(_is_printable_token(arg[1:-1]))
+        else:
+            total += _PRINTABLE_KEY_THRESHOLD
+    return total
+
+
+def _printable_key_presses(code: str, tokens: Sequence[str]) -> int:
+    call_presses = _keydown_call_presses(code)
+    if call_presses:
+        return call_presses
     index = 0
     while index < len(tokens) and tokens[index].upper() == dsvm_common.kw_INJECT_MOD:
         index += 1
@@ -228,7 +243,7 @@ def _script_hits(path: str, text: str) -> Iterator[StringHit]:
         if head == dsvm_common.kw_REPEAT:
             printable_count += _repeat_extra(tokens, last_line_presses)
             continue
-        presses = _printable_key_presses(tokens)
+        presses = _printable_key_presses(code, tokens)
         last_line_presses = presses
         if presses:
             printable_count += presses
