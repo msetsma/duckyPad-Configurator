@@ -1,5 +1,6 @@
 """Manual commits and fast-forward sync for the open local profile tree."""
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
@@ -15,6 +16,7 @@ from dpconfig.service_layer.worker import FileJob
 
 __all__ = ['ExpectedGitView', 'GitPorts', 'commit', 'init_repo', 'inspect_session', 'pull', 'push', 'sync']
 
+_UNBORN_REMOTE_TIMEOUT = 5.0
 _UNBORN_REMOTE_HAS_COMMITS = (
     'This folder has no commits yet, but the remote branch already has commits. '
     'Run "git pull" once in a terminal, then reopen the folder.'
@@ -191,28 +193,100 @@ def _check_commit_preconditions(ports: GitPorts, root: str) -> StagedCommit:
     return ports.file_job(partial(ports.git.prepare_commit, root))
 
 
-def _check_unborn_remote(ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead) -> bool:
-    if not state.unborn or not state.upstream:
-        return True
+def _confirm_unborn_warning(
+    ports: GitPorts, root: str, pinned: _PinnedHead, *, title: str, message: str, check_upstream: bool
+) -> bool:
+    if not ports.dialogs.askyesno_warning(title, message, buttons=Buttons('Commit anyway', 'Cancel', danger=True)):
+        ports.status.set('Commit cancelled')
+        return False
+    _verify_pinned(ports, root, pinned, verb='committing')
+    if check_upstream and ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
+        raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+    return True
+
+
+def _check_unborn_upstream(ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead) -> bool | None:
+    if not state.upstream:
+        return None
     if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
     try:
-        remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root, timeout=5.0))
+        remote_sha = ports.file_job(partial(ports.git.remote_upstream_sha, root, timeout=_UNBORN_REMOTE_TIMEOUT))
     except GitError:
-        if not ports.dialogs.askyesno_warning(
-            'Could not check the remote',
-            f'Could not check the remote branch {state.upstream}. '
-            'If it already has commits, committing now will start a separate history. Commit anyway?',
-            buttons=Buttons('Commit anyway', 'Cancel', danger=True),
-        ):
-            ports.status.set('Commit cancelled')
-            return False
-        _verify_pinned(ports, root, pinned, verb='committing')
-        if ports.file_job(partial(ports.git.resolve_ref_or_none, root, '@{u}')) is not None:
-            raise GitError(_UNBORN_REMOTE_HAS_COMMITS) from None
-        return True
+        return _confirm_unborn_warning(
+            ports,
+            root,
+            pinned,
+            title='Could not check the remote',
+            message=(
+                f'Could not check the remote branch {state.upstream}. '
+                'If it already has commits, committing now will start a separate history. Commit anyway?'
+            ),
+            check_upstream=True,
+        )
     if remote_sha is not None:
         raise GitError(_UNBORN_REMOTE_HAS_COMMITS)
+    return None
+
+
+def _find_unborn_remote_branches(
+    ports: GitPorts, root: str, remotes: tuple[str, ...]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    local_branches = ports.file_job(partial(ports.git.local_remote_branches, root, remotes))
+    if local_branches:
+        return local_branches, ()
+    found: list[str] = []
+    unchecked: list[str] = []
+    deadline = time.monotonic() + _UNBORN_REMOTE_TIMEOUT
+    for remote in remotes:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            unchecked.append(remote)
+            continue
+        try:
+            found.extend(ports.file_job(partial(ports.git.remote_heads, root, remote, timeout=remaining)))
+        except GitError:
+            unchecked.append(remote)
+    return tuple(sorted(set(found))), tuple(unchecked)
+
+
+def _check_unborn_remote(ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead) -> bool:
+    if not state.unborn:
+        return True
+    upstream_result = _check_unborn_upstream(ports, state, root, pinned)
+    if upstream_result is not None:
+        return upstream_result
+    remotes = ports.file_job(partial(ports.git.remotes, root))
+    if not remotes:
+        return True
+    branches, unchecked = _find_unborn_remote_branches(ports, root, remotes)
+    if branches:
+        listed = '\n'.join(branches[:12])
+        more = f'\nAnd {len(branches) - 12} more.' if len(branches) > 12 else ''
+        return _confirm_unborn_warning(
+            ports,
+            root,
+            pinned,
+            title='Remote already has commits',
+            message=(
+                f'A configured remote already has branches:\n\n{listed}{more}\n\n'
+                'Committing now will start a separate history. Commit anyway?'
+            ),
+            check_upstream=bool(state.upstream),
+        )
+    if unchecked:
+        names = ', '.join(unchecked)
+        return _confirm_unborn_warning(
+            ports,
+            root,
+            pinned,
+            title='Could not check the remote',
+            message=(
+                f'Could not check the remote ({names}). '
+                'If a remote already has commits, committing now will start a separate history. Commit anyway?'
+            ),
+            check_upstream=bool(state.upstream),
+        )
     return True
 
 

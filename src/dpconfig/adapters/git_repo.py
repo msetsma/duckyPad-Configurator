@@ -54,6 +54,9 @@ class GitAdapter(Protocol):
     def head_sha(self, repo_root: str) -> str | None: ...
     def commit_count(self, repo_root: str) -> int: ...
     def upstream_config(self, repo_root: str) -> tuple[tuple[str, ...], tuple[str, ...]]: ...
+    def remotes(self, repo_root: str) -> tuple[str, ...]: ...
+    def local_remote_branches(self, repo_root: str, remotes: Sequence[str]) -> tuple[str, ...]: ...
+    def remote_heads(self, repo_root: str, remote: str, *, timeout: float | None = None) -> tuple[str, ...]: ...
     def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
@@ -581,6 +584,33 @@ class SystemGit:
                 'Clean up the branch upstream config in Git before syncing.'
             )
         return remotes[0], merges[0]
+
+    def remotes(self, repo_root: str) -> tuple[str, ...]:
+        out = self._run(repo_root, 'remote').stdout
+        return tuple(dict.fromkeys(line.strip() for line in out.splitlines() if line.strip()))
+
+    def local_remote_branches(self, repo_root: str, remotes: Sequence[str]) -> tuple[str, ...]:
+        if not remotes:
+            return ()
+        patterns = [f'refs/remotes/{remote}' for remote in remotes]
+        out = self._run(repo_root, 'for-each-ref', '--format=%(symref)%09%(refname:short)', '--', *patterns).stdout
+        branches = []
+        for line in out.splitlines():
+            symref, _, name = line.partition('\t')
+            if not symref and name:
+                branches.append(name)
+        return tuple(sorted(set(branches)))
+
+    def remote_heads(self, repo_root: str, remote: str, *, timeout: float | None = None) -> tuple[str, ...]:
+        out = self._exec(repo_root, 'ls-remote', '--heads', '--', remote, timeout=timeout).stdout.decode(
+            'utf-8', errors='replace'
+        )
+        branches = []
+        for line in out.splitlines():
+            sha, _, ref = line.partition('\t')
+            if sha and ref.startswith('refs/heads/'):
+                branches.append(f'{remote}/{ref.removeprefix("refs/heads/")}')
+        return tuple(sorted(set(branches)))
 
     def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None:
         remote, merge = self._single_upstream(repo_root)

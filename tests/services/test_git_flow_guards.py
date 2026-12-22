@@ -419,3 +419,105 @@ def test_commit_warns_on_keypad_and_keydown_pin_but_not_ctrl_shortcut(peer: Peer
     assert [q['title'] for q in committed_shortcut['questions']] == ['Unsaved changes', 'Save these changes?']
     assert committed_shortcut['git']['dirty_count'] == 0
     assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'CTRL c'
+
+
+def _populated_bare_remote(tmp_path: Path, name: str = 'populated.git', branch: str = 'main') -> Path:
+    remote = tmp_path / name
+    _git(tmp_path, 'init', '--bare', f'--initial-branch={branch}', str(remote))
+    seed = tmp_path / f'seed_{name}'
+    _git(tmp_path, 'clone', str(remote), str(seed))
+    desk = _profile(seed, 'Desk')
+    text_io.write_text(seed / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(seed, 'add', '.')
+    _git(seed, 'commit', '-m', 'remote root')
+    _git(seed, 'push', '-u', 'origin', branch)
+    return remote
+
+
+def _unborn_app_repo(peer: Peer, folder: Path) -> None:
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    assert _command(peer, 'git_init')['git']['unborn'] is True
+
+
+def test_unborn_commit_warns_when_any_remote_has_branches_without_upstream(peer: Peer, tmp_path: Path) -> None:
+    populated = _populated_bare_remote(tmp_path)
+
+    # 1. Exact round-10 repro: git init in app, add populated remote, git fetch origin, Commit.
+    fetched = tmp_path / 'fetched'
+    _unborn_app_repo(peer, fetched)
+    _git(fetched, 'remote', 'add', 'origin', str(populated))
+    _git(fetched, 'fetch', 'origin')
+    _command(peer, 'git_refresh')
+
+    cancelled = _command(peer, 'git_commit', [False], message='fetched first')
+    assert len(cancelled['questions']) == 1
+    assert cancelled['questions'][0]['kind'] == 'askyesno_warning'
+    assert 'separate history' in cancelled['questions'][0]['message'].lower()
+    assert 'origin/main' in cancelled['questions'][0]['message']
+    assert cancelled['git']['unborn'] is True
+
+    confirmed = _command(peer, 'git_commit', [True], message='fetched confirm')
+    assert confirmed['questions'][0]['kind'] == 'askyesno_warning'
+    assert confirmed['git']['unborn'] is False
+
+    # 2. Live ls-remote --heads without fetch, on a non-origin remote name.
+    unfetched = tmp_path / 'unfetched'
+    _unborn_app_repo(peer, unfetched)
+    _git(unfetched, 'remote', 'add', 'upstream', str(populated))
+    _command(peer, 'git_refresh')
+
+    cancelled_live = _command(peer, 'git_commit', [False], message='live check')
+    assert len(cancelled_live['questions']) == 1
+    assert cancelled_live['questions'][0]['kind'] == 'askyesno_warning'
+    assert 'separate history' in cancelled_live['questions'][0]['message'].lower()
+    assert 'upstream/main' in cancelled_live['questions'][0]['message']
+    assert cancelled_live['git']['unborn'] is True
+
+
+def test_unborn_commit_empty_and_unreachable_remote_without_upstream(peer: Peer, tmp_path: Path) -> None:
+    # Empty remote must NOT ask.
+    empty_remote = tmp_path / 'empty_remote.git'
+    _git(tmp_path, 'init', '--bare', '--initial-branch=main', str(empty_remote))
+    empty_local = tmp_path / 'empty_local'
+    _unborn_app_repo(peer, empty_local)
+    _git(empty_local, 'remote', 'add', 'origin', str(empty_remote))
+    _command(peer, 'git_refresh')
+
+    committed = _command(peer, 'git_commit', message='empty remote ok')
+    assert committed['questions'] == []
+    assert committed['git']['unborn'] is False
+
+    # Unreachable remote asks as today and allows offline first commit when confirmed.
+    offline_local = tmp_path / 'offline_local'
+    _unborn_app_repo(peer, offline_local)
+    _git(offline_local, 'remote', 'add', 'origin', str(tmp_path / 'missing_remote.git'))
+    _command(peer, 'git_refresh')
+
+    cancelled_off = _command(peer, 'git_commit', [False], message='offline cancel')
+    assert cancelled_off['questions'][0]['kind'] == 'askyesno_warning'
+    assert 'separate history' in cancelled_off['questions'][0]['message'].lower()
+    assert cancelled_off['git']['unborn'] is True
+
+    confirmed_off = _command(peer, 'git_commit', [True], message='offline confirm')
+    assert confirmed_off['questions'][0]['kind'] == 'askyesno_warning'
+    assert confirmed_off['git']['unborn'] is False
+
+    # Configured upstream pointing to an empty branch on a remote that has another branch asks.
+    other_branch_remote = _populated_bare_remote(tmp_path, name='other_branch.git', branch='other')
+    tracked_local = tmp_path / 'tracked_other'
+    _unborn_app_repo(peer, tracked_local)
+    _git(tracked_local, 'remote', 'add', 'origin', str(other_branch_remote))
+    branch = _git(tracked_local, 'symbolic-ref', '--short', 'HEAD')
+    _git(tracked_local, 'config', f'branch.{branch}.remote', 'origin')
+    _git(tracked_local, 'config', f'branch.{branch}.merge', f'refs/heads/{branch}')
+    _command(peer, 'git_refresh')
+
+    cancelled_other = _command(peer, 'git_commit', [False], message='other branch exists')
+    assert cancelled_other['questions'][0]['kind'] == 'askyesno_warning'
+    assert 'separate history' in cancelled_other['questions'][0]['message'].lower()
+    assert 'origin/other' in cancelled_other['questions'][0]['message']
+    assert cancelled_other['git']['unborn'] is True
