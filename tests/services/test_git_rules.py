@@ -62,6 +62,58 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     assert 'unreadable UTF-8' in bad_warning and 'profile_Work/key1.txt' in bad_warning
 
 
+def test_password_warning_catches_printable_key_sequences_and_ignores_shortcuts() -> None:
+    must_warn = {
+        'keypad_pin': 'KP_8\nKP_4\nKP_6\nKP_2\nKP_9\nKP_1\nKP_ENTER\n',
+        'single_line_keypad': 'KP_8 KP_4 KP_6 KP_2\n',
+        'keydown_pin': 'KEYDOWN 8\nKEYUP 8\nKEYDOWN 4\nKEYUP 4\nKEYDOWN 6\nKEYUP 6\nKEYDOWN ENTER\nKEYUP ENTER\n',
+        'keydown_letters': 'KEYDOWN a\nKEYUP a\nKEYDOWN b\nKEYUP b\nKEYDOWN c\nKEYUP c\n',
+        'shift_lines': 'SHIFT a\nRSHIFT 1\nSHIFT !\n',
+        'shift_combo': 'SHIFT a b c\n',
+        'inject_mod_pin': 'INJECT_MOD KP_1\nINJECT_MOD KP_2\nINJECT_MOD KP_3\n',
+        'repeat_keypad': 'KP_1\nREPEAT 2\n',
+        'repeat_after_comment': 'KP_1\n// hold\nREPEAT 2\n',
+        'repeat_var': 'KP_1\nREPEAT $n\n',
+        'while_loop_key': 'VAR i = 0\nWHILE i < 4\nKP_1\ni = i + 1\nEND_WHILE\n',
+        'fun_key': 'FUN tap()\nKEYDOWN 5\nKEYUP 5\nEND_FUN\ntap()\ntap()\ntap()\n',
+        'function_key': 'FUNCTION tap()\nKP_5\nEND_FUNCTION\n',
+        'loop_blocks_pin': 'LOOP0:\nKP_1\nLOOP1:\nKP_2\nLOOP2:\nKP_3\n',
+        'enter_combo_pin': 'ENTER 1 2 3\n',
+        'shift_slash_repeat': 'SHIFT /\nREPEAT 2\n',
+        'keydown_space_repeat': 'KEYDOWN SPACE\nREPEAT 2\n',
+        'inject_mod_repeat': 'INJECT_MOD KP_1\nREPEAT 2\n',
+        'hidtx_raw': 'HIDTX 1\n',
+        'puts_raw': 'PUTS 65\n',
+        'euro_keydown': 'KEYDOWN €\nKEYUP €\nKEYDOWN €\nKEYUP €\nKEYDOWN €\nKEYUP €\n',
+    }
+    for name, script in must_warn.items():
+        skipped = rules.scan_script_blobs({'profile_Work/notes.txt': script.encode('utf-8')})
+        assert not skipped.needs_warning
+        scan = rules.scan_script_blobs({'profile_Work/key1.txt': script.encode('utf-8')})
+        assert scan.needs_warning, f'expected warning for {name}'
+        warning = rules.format_password_warning(scan.hits, unreadable=scan.unreadable)
+        assert 'KP_8' not in warning and '846291' not in warning
+
+    must_not_warn = {
+        'ctrl_copy': 'CTRL c\n',
+        'inject_mod_ctrl_copy': 'INJECT_MOD CTRL c\n',
+        'gui_run': 'GUI r\n',
+        'alt_f4': 'ALT F4\n',
+        'ctrl_shift_paste': 'CTRL SHIFT v\n',
+        'command_space': 'COMMAND SPACE\n',
+        'nav_and_media': 'UP\nDOWN\nLEFT\nRIGHT\nENTER\nTAB\nBACKSPACE\nF1\nF12\nLMOUSE\nMK_VOLUP\n',
+        'single_space': 'SPACE\n',
+        'keydown_shortcut': 'KEYDOWN CTRL\nKEYDOWN c\nKEYUP c\nKEYUP CTRL\n',
+        'repeat_delay': 'KP_1\nDELAY 50\nREPEAT 5\n',
+        'while_shortcut': 'WHILE 1\nCTRL c\nDELAY 100\nEND_WHILE\n',
+        'oled_print': 'OLED_PRINT Copy\nOLED_UPDATE\n',
+        'random_chars': 'RANDOM_NUMBER\nRANDOM_LETTER\nRANDOM_CHAR\n',
+    }
+    for name, script in must_not_warn.items():
+        scan = rules.scan_script_blobs({'profile_Work/key1.txt': script.encode('utf-8')})
+        assert not scan.needs_warning, f'unexpected warning for {name}: {scan}'
+
+
 def test_ignores_are_additive_and_stable() -> None:
     assert rules.merge_gitignore(None) == '*.dsb\nstate_dpp.sps\n'
     merged = rules.merge_gitignore('# custom\r\n*.dsb\r\nother')

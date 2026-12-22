@@ -3,6 +3,8 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+import dsvm_common
+
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.profile_names import trim_name
 from dpconfig.domain.sync_plan import is_protected
@@ -123,8 +125,42 @@ def merge_gitignore(existing: str | None) -> str:
 
 
 _PASSWORD_WORDS = frozenset(
-    {'STRING', 'STRINGLN', 'STRING_DELAY', 'STRINGLN_DELAY', 'STRING_BLOCK', 'STRINGLN_BLOCK', 'DEFINE', 'USE_UH'}
+    {
+        dsvm_common.kw_STRING,
+        dsvm_common.kw_STRINGLN,
+        dsvm_common.kw_STRING_BLOCK,
+        dsvm_common.kw_STRINGLN_BLOCK,
+        dsvm_common.kw_DEFINE,
+        dsvm_common.kw_HIDTX,
+        dsvm_common.kw_PUTS,
+        'STRING_DELAY',
+        'STRINGLN_DELAY',
+        'USE_UH',
+    }
 )
+_SHIFT_MODIFIER_CODES = frozenset({dsvm_common.KEY_LEFT_SHIFT, dsvm_common.KEY_RIGHT_SHIFT})
+_PRINTABLE_SPECIAL_CODES = frozenset(
+    {
+        *range(dsvm_common.KEY_KPSLASH, dsvm_common.KEY_KPDOT + 1),
+        dsvm_common.KEY_KPEQUAL,
+        dsvm_common.KEY_KPJPCOMMA,
+        dsvm_common.KEY_RO,
+        dsvm_common.KEY_YEN,
+    }
+) - {dsvm_common.KEY_KPENTER}
+_PRINTABLE_KEY_NAMES = frozenset(
+    name
+    for name, (code, kind) in dsvm_common.ds_hid_keyname_dict.items()
+    if kind == dsvm_common.KEY_TYPE_CHAR or (kind == dsvm_common.KEY_TYPE_SPECIAL and code in _PRINTABLE_SPECIAL_CODES)
+)
+_COMMAND_MODIFIER_NAMES = frozenset(
+    name
+    for name, (code, kind) in dsvm_common.ds_hid_keyname_dict.items()
+    if kind == dsvm_common.KEY_TYPE_MODIFIER and code not in _SHIFT_MODIFIER_CODES
+)
+_HID_KEY_NAMES = frozenset(dsvm_common.ds_hid_keyname_dict)
+_REPEATABLE_BLOCKS = frozenset({dsvm_common.kw_WHILE, dsvm_common.kw_FUN, dsvm_common.kw_FUNCTION})
+_PRINTABLE_KEY_THRESHOLD = 3
 _WORD_RE = re.compile(r'[A-Za-z0-9_]+')
 
 
@@ -136,11 +172,71 @@ def _line_hit(line: str) -> str | None:
     return None
 
 
+def _is_printable_token(token: str) -> bool:
+    if token.upper() in _PRINTABLE_KEY_NAMES:
+        return True
+    return len(token) == 1 and (
+        token.lower() in dsvm_common.valid_combo_chars or (token.isprintable() and not token.isspace())
+    )
+
+
+def _printable_key_presses(tokens: Sequence[str]) -> int:
+    index = 0
+    while index < len(tokens) and tokens[index].upper() == dsvm_common.kw_INJECT_MOD:
+        index += 1
+    active = tokens[index:]
+    if not active:
+        return 0
+    head = active[0].upper()
+    if head == dsvm_common.kw_KEYDOWN:
+        return int(len(active) >= 2 and _is_printable_token(active[1]))
+    if head not in _HID_KEY_NAMES:
+        return 0
+    if any(token.upper() in _COMMAND_MODIFIER_NAMES for token in active):
+        return 0
+    return sum(1 for token in active if _is_printable_token(token))
+
+
+def _repeat_extra(tokens: Sequence[str], last_presses: int) -> int:
+    if last_presses <= 0:
+        return 0
+    if len(tokens) >= 2:
+        try:
+            return max(0, int(tokens[1])) * last_presses
+        except ValueError:
+            return _PRINTABLE_KEY_THRESHOLD
+    return _PRINTABLE_KEY_THRESHOLD
+
+
 def _script_hits(path: str, text: str) -> Iterator[StringHit]:
+    printable_count = 0
+    first_printable_line: int | None = None
+    last_line_presses = 0
+    has_repeatable_block = False
     for number, line in enumerate(text.removeprefix('\ufeff').splitlines(), 1):
         command = _line_hit(line)
         if command is not None:
             yield StringHit(path, number, command)
+        code = line.partition(dsvm_common.kw_C_COMMENT)[0].strip()
+        if not code:
+            continue
+        tokens = code.split()
+        head = tokens[0].upper()
+        if head == dsvm_common.kw_REM:
+            continue
+        if head in _REPEATABLE_BLOCKS:
+            has_repeatable_block = True
+        if head == dsvm_common.kw_REPEAT:
+            printable_count += _repeat_extra(tokens, last_line_presses)
+            continue
+        presses = _printable_key_presses(tokens)
+        last_line_presses = presses
+        if presses:
+            printable_count += presses
+            if first_printable_line is None:
+                first_printable_line = number
+    if first_printable_line is not None and (printable_count >= _PRINTABLE_KEY_THRESHOLD or has_repeatable_block):
+        yield StringHit(path, first_printable_line, 'KEY_SEQUENCE')
 
 
 def scan_script_strings(files: Mapping[str, str]) -> tuple[StringHit, ...]:
@@ -177,8 +273,8 @@ def format_partially_staged(paths: Sequence[str], limit: int = 12) -> str:
 def format_password_warning(hits: Sequence[StringHit], limit: int = 12, unreadable: Sequence[str] = ()) -> str:
     lines = [
         (
-            'These scripts type text, define macros, import the user header, or could not be decoded cleanly. '
-            'Check for passwords before committing. '
+            'These scripts type text, press printable keys, define macros, import the user header, '
+            'or could not be decoded cleanly. Check for passwords before committing. '
             'Anyone with access to the repository can read them in Git history.'
         ),
         '',

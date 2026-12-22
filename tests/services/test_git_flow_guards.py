@@ -382,3 +382,40 @@ def test_recheck_after_overwrite_and_password_questions(peer: Peer, tmp_path: Pa
     assert refused_pw['questions'][1]['kind'] == 'showerror'
     assert 'upstream' in refused_pw['questions'][1]['message'].lower()
     assert refused_pw['git']['unborn'] is True
+
+
+def test_commit_warns_on_keypad_and_keydown_pin_but_not_ctrl_shortcut(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'pin_warn'
+    _init_desk_repo(folder)
+    head_before = _git(folder, 'rev-parse', 'HEAD')
+
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    _command(peer, 'select_key', slot=0)
+    _command(peer, 'store_script', profile=0, slot=0, tab='press', text='KP_8\nKP_4\nKP_6\nKP_2\nKP_9\nKP_1\nKP_ENTER')
+    cancelled_kp = _command(peer, 'git_commit', [True, True, False], message='keypad pin')
+    assert [q['title'] for q in cancelled_kp['questions']] == [
+        'Unsaved changes',
+        'Save these changes?',
+        'Possible typed passwords in scripts',
+    ]
+    assert 'profile_Desk/key1.txt:1' in cancelled_kp['questions'][2]['message']
+    assert 'KP_8' not in cancelled_kp['questions'][2]['message']
+    assert _git(folder, 'rev-parse', 'HEAD') == head_before
+
+    _command(
+        peer,
+        'store_script',
+        profile=0,
+        slot=0,
+        tab='press',
+        text='KEYDOWN 8\nKEYUP 8\nKEYDOWN 4\nKEYUP 4\nKEYDOWN 6\nKEYUP 6\nKEYDOWN ENTER\nKEYUP ENTER',
+    )
+    cancelled_kd = _command(peer, 'git_commit', [True, True, False], message='keydown pin')
+    assert cancelled_kd['questions'][-1]['title'] == 'Possible typed passwords in scripts'
+    assert _git(folder, 'rev-parse', 'HEAD') == head_before
+
+    _command(peer, 'store_script', profile=0, slot=0, tab='press', text='CTRL c')
+    committed_shortcut = _command(peer, 'git_commit', [True, True], message='plain copy shortcut')
+    assert [q['title'] for q in committed_shortcut['questions']] == ['Unsaved changes', 'Save these changes?']
+    assert committed_shortcut['git']['dirty_count'] == 0
+    assert _git(folder, 'show', 'HEAD:profile_Desk/key1.txt') == 'CTRL c'
