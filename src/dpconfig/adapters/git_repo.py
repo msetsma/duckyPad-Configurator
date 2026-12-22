@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Protocol
 
 from dpconfig.adapters import process_run, text_io
-from dpconfig.domain import git_rules
+from dpconfig.domain import git_layout, git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
 
@@ -71,6 +71,7 @@ class GitAdapter(Protocol):
     def conflicting_ignored_files(self, repo_root: str, changes: Sequence[tuple[str, str]]) -> tuple[str, ...]: ...
     def list_profile_folders(self, folder: str) -> tuple[str, ...]: ...
     def list_tree_profile_folders(self, repo_root: str, target_sha: str, scope_prefix: str) -> tuple[str, ...]: ...
+    def tree_snapshot(self, repo_root: str, commit_sha: str, scope_prefix: str) -> git_layout.TreeSnapshot: ...
     def merge_ff_only(self, repo_root: str, target_sha: str) -> str: ...
     def push(self, repo_root: str) -> str: ...
     def scope_prefix(self, repo_root: str, folder: str) -> str: ...
@@ -651,6 +652,17 @@ class SystemGit:
             if sep and git_rules.profile_folder_name(folder) is not None:
                 folders.add(folder)
         return tuple(sorted(folders))
+
+    def tree_snapshot(self, repo_root: str, commit_sha: str, scope_prefix: str) -> git_layout.TreeSnapshot:
+        result = self._run(repo_root, 'ls-tree', '-r', '-z', commit_sha, allow=(128,))
+        if result.returncode:
+            return git_layout.TreeSnapshot((), unreadable=True)
+        entries = git_layout.parse_tree_entries(result.stdout, scope_prefix)
+        blobs = self._cat_file_batch(repo_root, git_layout.needed_config_oids(entries))
+        script_oids = [oid for oid in git_layout.needed_script_oids(entries, blobs) if oid not in blobs]
+        if script_oids:
+            blobs.update(self._cat_file_batch(repo_root, script_oids))
+        return git_layout.build_tree_snapshot(entries, blobs)
 
     def merge_ff_only(self, repo_root: str, target_sha: str) -> str:
         try:

@@ -73,7 +73,7 @@ def peer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Peer]:
 def _command(
     peer: Peer,
     name: str,
-    answers: Sequence[bool | str | None] = (),
+    answers: Sequence[bool | int | str | None] = (),
     *,
     on_question: Callable[[dict[str, Any]], None] | None = None,
     **fields: object,

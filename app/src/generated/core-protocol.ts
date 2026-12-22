@@ -1040,8 +1040,9 @@ export interface QuestionButtons {
  * ``save_preview``: a bool, True to Save what ``Question.preview`` lists (F21); no answer is False, so Save stops.
  * ``connect_diff``: the index of the chosen answer of ``choices`` (0 uses the duckyPad's profiles, 1 keeps the
  * copy), -1 for Cancel, also when no UI answers; ``Question.diff`` lists the profiles (F8).
+ * ``askchoice``: the index of the chosen answer of ``choices``, -1 for Cancel (Cancel is first and focused).
  */
-export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device' | 'save_preview' | 'connect_diff';
+export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device' | 'save_preview' | 'connect_diff' | 'askchoice';
 
 /**
  * What Save's sync will change on the target, shown before it writes (F21, ``QuestionKind.SAVE_PREVIEW``): the

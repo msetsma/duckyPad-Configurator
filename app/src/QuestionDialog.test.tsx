@@ -47,6 +47,20 @@ describe('QuestionDialog', () => {
     render(<QuestionDialog onAnswer={() => {}} question={question({})} />);
     expect(shown()).toEqual([['No', 'btn secondary'], ['Yes', 'btn primary']]);
   });
+
+  it('puts Cancel first and focused for askchoice so no choice is a scrambling default', async () => {
+    const onAnswer = vi.fn();
+    render(<QuestionDialog onAnswer={onAnswer} question={question({
+      kind: 'askchoice', title: 'Confirm key layout after pull',
+      message: 'Git pull changed profile files.', choices: ['Load as Pro layout', 'Load as 2020 layout'],
+    })} />);
+    expect(shown()).toEqual([
+      ['Cancel', 'btn secondary'], ['Load as Pro layout', 'btn secondary'], ['Load as 2020 layout', 'btn secondary'],
+    ]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Load as 2020 layout' }));
+    expect(onAnswer).toHaveBeenCalledWith(1);
+  });
 });
 
 describe('the Save preview (F21)', () => {

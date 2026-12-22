@@ -335,6 +335,11 @@ class BridgeDialogs:
         picked = self._questions.ask(QuestionKind.CONNECT_DIFF, title, message, extras=extras)
         return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
 
+    def askchoice(self, title: str, message: str, choices: Sequence[str]) -> int:
+        """A choice with Cancel first (-1): no choice is the default, and no answer is -1."""
+        picked = self._questions.ask(QuestionKind.ASKCHOICE, title, message, extras=_Extras(choices=tuple(choices)))
+        return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
+
     def pick_row(self, title: str, rows: Sequence[str]) -> int:
         """A picker of text rows (``pick_device`` with no columns): the chosen row, -1 for Cancel."""
         picked = self._questions.ask(QuestionKind.PICK_DEVICE, title, extras=_Extras(tuple(rows)))

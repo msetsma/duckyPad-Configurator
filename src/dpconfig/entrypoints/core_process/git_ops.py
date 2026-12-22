@@ -72,7 +72,7 @@ class GitOps:
     def refresh_view(self) -> None:
         self.editor.view.git = _view(git_flow.inspect_session(self.app.session, self.git, self._file_job))
 
-    def reload_tree(self, *, ask_layout: bool = False) -> bool:
+    def reload_tree(self, *, source_is_pro: bool | None = None) -> bool:
         session = self.app.session
         copy = session.pad_copy
         updated_copy = None
@@ -83,17 +83,19 @@ class GitOps:
             if updated_copy is None or updated_copy.record is None:
                 return False
             target_is_pro = updated_copy.record.model == 'pro'
-            source_is_pro: bool | None = target_is_pro
+            resolved_source: bool | None = target_is_pro
         else:
             target_is_pro = session.device.device_type == session.device.dp24
-            source_is_pro = (
-                None if ask_layout else (target_is_pro if session.source_is_pro is None else session.source_is_pro)
+            resolved_source = (
+                source_is_pro
+                if source_is_pro is not None
+                else (target_is_pro if session.source_is_pro is None else session.source_is_pro)
             )
         loaded = connect_flow.reload_folder(
             session,
             self.ops.connect_ports(),
             session.root_path,
-            source_is_pro=source_is_pro,
+            source_is_pro=resolved_source,
             target_is_pro=target_is_pro,
             ask=False,
         )
@@ -149,6 +151,7 @@ class GitOps:
             self.invalidate_loaded,
             self.disk_changed_files,
             self._file_job,
+            self.dialogs.askchoice,
         )
         session = self.app.session
         actions: dict[type[Record], Callable[[Any], GitStatus | None]] = {

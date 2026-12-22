@@ -1,14 +1,15 @@
 """Manual commits and fast-forward sync for the open local profile tree."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Protocol
 
 from dpconfig.adapters.git_repo import GitAdapter, StagedCommit
-from dpconfig.domain import git_rules
+from dpconfig.domain import git_layout, git_rules
 from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.git_layout import LayoutVerdict
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
@@ -31,8 +32,24 @@ class ExpectedGitView:
     upstream: str | None
 
 
+_PULL_LAYOUT_TITLE = 'Confirm key layout after pull'
+_PULL_LAYOUT_CHOICES = ('Load as Pro layout', 'Load as 2020 layout')
+
+
+def _pull_layout_message(*, old_is_pro: bool) -> str:
+    previous = 'duckyPad Pro (20 keys)' if old_is_pro else 'duckyPad 2020 (15 keys)'
+    return (
+        f'Git pull changed profile files in this folder, and the app could not tell which key layout '
+        f'the updated files use (previously opened as {previous}).\n\n'
+        '- Load as Pro layout: read keys 1 to 20, encoders, and expansion modules as duckyPad Pro.\n'
+        '- Load as 2020 layout: read keys 1 to 15 as duckyPad 2020 and map them to the Pro grid.\n'
+        '- Cancel: keep the pulled files on disk and leave editing and Save disabled until you reopen the folder.\n\n'
+        'Choosing the wrong layout puts keys 4 and above on the wrong slots.'
+    )
+
+
 class ReloadTree(Protocol):
-    def __call__(self, *, ask_layout: bool = False) -> bool: ...
+    def __call__(self, *, source_is_pro: bool | None = None) -> bool: ...
 
 
 @dataclass(frozen=True)
@@ -45,6 +62,7 @@ class GitPorts:
     invalidate_loaded: Callable[[], object]
     disk_changed_files: Callable[[], tuple[str, ...] | None]
     file_job: FileJob
+    ask_choice: Callable[[str, str, Sequence[str]], int]
 
 
 def inspect_session(session: Session, git: GitAdapter, file_job: FileJob) -> GitStatus | None:
@@ -448,10 +466,36 @@ def _apply_fetched_pull(
         if 'timed out' in str(exc) or _merge_may_have_changed_tree(session, ports, root, pinned):
             ports.invalidate_loaded()
         raise
-    ask_layout = git_rules.incoming_may_change_layout(
+    may_change_layout = session.pad_copy is None and git_rules.incoming_may_change_layout(
         changes, prefix, [str(profile.name) for profile in session.profiles], target_folders
     )
-    if not ports.reload_tree(ask_layout=ask_layout):
+    source_is_pro: bool | None = None
+    if may_change_layout:
+        old_is_pro = (
+            session.device.device_type == session.device.dp24
+            if session.source_is_pro is None
+            else session.source_is_pro
+        )
+        if pinned.sha is not None:
+            before_tree = ports.file_job(partial(ports.git.tree_snapshot, root, pinned.sha, prefix))
+            after_tree = ports.file_job(partial(ports.git.tree_snapshot, root, target_sha, prefix))
+            decision = git_layout.infer_post_pull_layout(before_tree, after_tree, old_is_pro=old_is_pro)
+        else:
+            decision = git_layout.LayoutDecision(LayoutVerdict.UNCLEAR, None, 'no previous commit')
+        if decision.verdict == LayoutVerdict.UNCLEAR:
+            picked = ports.ask_choice(
+                _PULL_LAYOUT_TITLE, _pull_layout_message(old_is_pro=old_is_pro), _PULL_LAYOUT_CHOICES
+            )
+            if picked not in {0, 1}:
+                ports.invalidate_loaded()
+                raise GitError(
+                    'Git updated the folder, but the key layout was not confirmed. '
+                    'Editing and Save are disabled until you reopen the folder with the right layout.'
+                )
+            source_is_pro = picked == 0
+        else:
+            source_is_pro = decision.is_pro
+    if not ports.reload_tree(source_is_pro=source_is_pro):
         ports.invalidate_loaded()
         raise GitError(
             'Git updated the folder, but the updated profiles could not be loaded. '

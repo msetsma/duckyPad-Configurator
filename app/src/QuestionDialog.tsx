@@ -38,6 +38,9 @@ function choices({ kind, buttons, choices: labels }: Question): Choice[] {
     case 'connect_diff': // F8: Cancel first, then each answer by its index
       return [{ label: 'Cancel', value: -1, tier: 'secondary' },
         ...labels.map((label, index): Choice => ({ label, value: index, tier: index === 0 ? 'danger' : 'primary' }))];
+    case 'askchoice': // Cancel first and focused, choices neutral so no choice is a scrambling default
+      return [{ label: 'Cancel', value: -1, tier: 'secondary' },
+        ...labels.map((label, index): Choice => ({ label, value: index, tier: 'secondary' }))];
     default:
       return [{ ...yes('OK'), value: null }];
   }
