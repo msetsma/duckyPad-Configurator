@@ -9,25 +9,53 @@ the messages ``recv`` gives, unless the peer was made with ``auto_flush=False``.
 """
 
 import json
+import os
 import queue
+import tempfile
 import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 from pydantic import TypeAdapter
 
+from dpconfig.adapters import shared
 from dpconfig.entrypoints.core_process.core import Core, Handler, new_app_state
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL, CommandKind, CoreMessage, Record
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer.app_state import AppState
 
 
-__all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'BuildCore', 'Edit', 'Fail', 'Peer', 'Slow']
+__all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'BuildCore', 'Edit', 'Fail', 'Peer', 'Slow', 'ensure_temp_app_data']
 
 BuildCore = Callable[[LineWriter, AppState], Core]
 
 TIMEOUT_S = 10
 CORE_MESSAGE: TypeAdapter[Any] = TypeAdapter(CoreMessage)
+_TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
+
+
+def ensure_temp_app_data(app_data_path: str | Path | None = None, *, temp_root: str | Path | None = None) -> None:
+    """Refuse to run test helpers when app-data points outside a temporary folder."""
+    target = Path(shared.app_save_path if app_data_path is None else app_data_path)
+    root = _TEMP_ROOT if temp_root is None else Path(temp_root)
+    target_norm = os.path.normcase(str(target.resolve()))
+    root_norm = os.path.normcase(str(root.resolve()))
+    try:
+        inside = os.path.commonpath([root_norm, target_norm]) == root_norm and target_norm != root_norm
+    except ValueError:
+        inside = False
+    if not inside:
+        message = (
+            f'Refusing to run test helper Peer against non-temporary app-data folder: {target}\n'
+            'Run under pytest (tests/conftest.py sandboxes app-data) or set HOME, USERPROFILE, '
+            'APPDATA, LOCALAPPDATA and XDG_DATA_HOME to a temporary folder before starting Python.'
+        )
+        raise RuntimeError(message)
+
+
+ensure_temp_app_data(shared.app_save_path)
+ensure_temp_app_data(shared.backup_path)
 
 
 class Slow(Record):
@@ -98,6 +126,8 @@ class Peer:
         auto_flush: bool = True,
     ) -> None:
         """``build`` makes the core from the writer and the state; by default a ``Core`` over ``handlers``."""
+        ensure_temp_app_data(shared.app_save_path)
+        ensure_temp_app_data(shared.backup_path)
         self.out: queue.SimpleQueue[dict[str, Any]] = queue.SimpleQueue()
         self._lines: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()
         self.release = threading.Event()
