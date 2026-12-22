@@ -51,6 +51,13 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     assert rules.scan_script_blobs({'profile_Work/key1.txt': b'STRING secret\n\xff\xfe'}) == rules.ScriptScan(
         (StringHit('profile_Work/key1.txt', 1, 'STRING'),), ('profile_Work/key1.txt',)
     )
+    for encoding in ('utf-16-le', 'utf-16-be'):
+        raw = 'STRING secret\n'.encode(encoding)
+        scan = rules.scan_script_blobs({'profile_Work/key1.txt': raw})
+        assert scan.needs_warning
+        assert scan.unreadable == ('profile_Work/key1.txt',)
+    nul_scan = rules.scan_script_blobs({'user_header.txt': b'DELAY 10\x00\n'})
+    assert nul_scan.needs_warning and nul_scan.unreadable == ('user_header.txt',)
     bad_warning = rules.format_password_warning((), unreadable=('profile_Work/key1.txt',))
     assert 'unreadable UTF-8' in bad_warning and 'profile_Work/key1.txt' in bad_warning
 
@@ -89,7 +96,21 @@ def test_status_handles_spaces_and_rename_sources_and_conflicts() -> None:
         ('path with spaces', 'profile A/key1.txt'),
         False,
         ('profile A/key1.txt',),
+        ('path with spaces', 'tracked.dsb'),
+        (),
     )
+    filtered = rules.parse_porcelain_v2(
+        '# branch.head main\n'
+        '1 .M N... 100644 100644 100644 a a clean_lf.txt\n'
+        '1 .M N... 100644 100755 100644 a a mode_changed.txt\n'
+        '1 MM N... 100644 100644 100644 a b staged_lf.txt\n'
+        '1 MM N... 100644 100644 100644 a b real_partial.txt\n'
+        '1 .M S... 160000 160000 160000 a a submod\n',
+        unchanged_worktree=('clean_lf.txt', 'mode_changed.txt', 'staged_lf.txt', 'submod'),
+    )
+    assert filtered.changed_files == ('mode_changed.txt', 'real_partial.txt', 'staged_lf.txt', 'submod')
+    assert filtered.partially_staged == ('real_partial.txt',)
+    assert filtered.stat_only_paths == ('clean_lf.txt',)
     assert rules.parse_git_version('git version 2.25.1') == (2, 25, 1)
     assert rules.parse_git_version('git version 2.26.0') == rules.MIN_GIT_VERSION
     assert rules.parse_git_version('git version 2.47.1.windows.2') == (2, 47, 1)

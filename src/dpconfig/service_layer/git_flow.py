@@ -36,7 +36,7 @@ class GitPorts:
     save_copy: Callable[[], object]
     reload_tree: Callable[[], bool]
     invalidate_loaded: Callable[[], object]
-    disk_changed_files: Callable[[], tuple[str, ...]]
+    disk_changed_files: Callable[[], tuple[str, ...] | None]
     file_job: FileJob
 
 
@@ -133,15 +133,24 @@ def _verify_pinned(ports: GitPorts, root: str, pinned: _PinnedHead, *, verb: str
 
 def _confirm_disk_overwrite(ports: GitPorts, root: str, pinned: _PinnedHead) -> bool:
     changed_on_disk = ports.disk_changed_files()
-    if not changed_on_disk:
+    if changed_on_disk is not None and not changed_on_disk:
         return True
-    listed = '\n'.join(changed_on_disk[:12])
-    more = f'\nAnd {len(changed_on_disk) - 12} more.' if len(changed_on_disk) > 12 else ''
+    if changed_on_disk is None:
+        title = 'Files on disk could not be checked'
+        message = (
+            'Could not tell whether profile files changed on disk since this folder was loaded or saved. '
+            'Saving and committing may overwrite changes made outside the app.'
+        )
+    else:
+        title = 'Files changed on disk'
+        listed = '\n'.join(changed_on_disk[:12])
+        more = f'\nAnd {len(changed_on_disk) - 12} more.' if len(changed_on_disk) > 12 else ''
+        message = (
+            'These profile files changed on disk since this folder was loaded or saved. '
+            f'Saving and committing will overwrite them with the editor contents:\n\n{listed}{more}'
+        )
     if not ports.dialogs.askyesno_warning(
-        'Files changed on disk',
-        'These profile files changed on disk since this folder was loaded or saved. '
-        f'Saving and committing will overwrite them with the editor contents:\n\n{listed}{more}',
-        buttons=Buttons('Overwrite and commit', 'Cancel', danger=True),
+        title, message, buttons=Buttons('Overwrite and commit', 'Cancel', danger=True)
     ):
         ports.status.set('Commit cancelled')
         return False

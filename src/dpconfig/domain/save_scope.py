@@ -36,6 +36,9 @@ class SaveScope:
     files: frozenset[str]
     protected: frozenset[str]
 
+    def _is_model_folder(self, top: str) -> bool:
+        return _file_key(top) in {_file_key(folder) for folder in self.folders}
+
     def may_touch(self, rel_path: str) -> bool:
         """True when Save could write or delete the file ``rel_path``, whatever the two versions hold."""
         top, _, rest = rel_path.partition('/')
@@ -45,8 +48,8 @@ class SaveScope:
             return True
         if is_protected(rel_path, self.protected):
             return self._is_deleted_in_skipped_folder(top, rest)
-        if top in self.folders and rest:
-            return is_duckypad_file(rest) or rest == STATE_SPS_NAME
+        if rest and self._is_model_folder(top):
+            return '/' not in rest and (is_duckypad_file(rest) or rest == STATE_SPS_NAME)
         return True
 
     def _is_deleted_in_skipped_folder(self, top: str, rest: str) -> bool:
@@ -54,17 +57,16 @@ class SaveScope:
 
         Key files, after a question (``stale_key_files``), and the state file (B149).
         """
-        is_model_folder = _file_key(top) in {_file_key(folder) for folder in self.folders}
         return (
             top in self.protected
-            and is_model_folder
+            and self._is_model_folder(top)
             and (rest == STATE_SPS_NAME or KEY_FILE.fullmatch(rest) is not None)
         )
 
     def may_enter(self, rel_path: str) -> bool:
         """True when Save could touch files in the folder ``rel_path``; sub-folders of a kept one stay as they are."""
         top, _, rest = rel_path.partition('/')
-        return is_duckypad_file(top) and not (rest and top in self.folders)
+        return is_duckypad_file(top) and not (rest and self._is_model_folder(top))
 
 
 def _profile_files(profile: dp_profile, device_type: int) -> Iterator[str]:
@@ -77,13 +79,21 @@ def _profile_files(profile: dp_profile, device_type: int) -> Iterator[str]:
 
 
 def make_save_scope(
-    profiles: Sequence[dp_profile], settings: dp_global_settings, device_type: int, protected: frozenset[str]
+    profiles: Sequence[dp_profile],
+    settings: dp_global_settings,
+    device_type: int,
+    protected: frozenset[str],
+    *,
+    header_file: bool = False,
 ) -> SaveScope:
     """The scope of saving ``profiles`` to a ``device_type`` target; a key owns its release files even without a script.
 
     Those are the old files Save may ask to delete (``stale_key_files``).
     """
-    root_files = [profile_info_dot_txt, *([user_header_dot_txt] if settings.user_header_line_list else [])]
+    root_files = [
+        profile_info_dot_txt,
+        *([user_header_dot_txt] if settings.user_header_line_list or header_file else []),
+    ]
     files = [*root_files, *(path for profile in profiles for path in _profile_files(profile, device_type))]
     return SaveScope(
         folders=frozenset(f'profile_{profile.name}' for profile in profiles),

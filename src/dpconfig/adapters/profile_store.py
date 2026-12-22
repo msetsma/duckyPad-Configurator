@@ -162,7 +162,7 @@ def _load_user_header(root_path: str, report: LoadReport) -> tuple[list[str], Lo
     return [], report.with_skipped(SkippedPath(user_header_dot_txt, SkipReason.UNREADABLE))
 
 
-def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
+def load_tree(root_path: str, *, is_dir_for_dp24: bool, capture_disk: bool = False) -> LoadedTree:
     """Load every profile and the user header under ``root_path``.
 
     A tree saved from a duckyPad 2020 is converted to the Pro key layout.
@@ -172,7 +172,7 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     next Save would delete it on the card (B170).
     """
     device_before = Path(root_path).stat().st_dev
-    disk_files = disk_snapshot.capture_disk_snapshot(root_path)
+    disk_files = disk_snapshot.capture_disk_snapshot(root_path) if capture_disk else None
     profiles = profile_reader.build_profile(root_path)
     report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
     user_header, report = _load_user_header(root_path, report)

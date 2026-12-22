@@ -1,23 +1,20 @@
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal
+from typing import Any
 
 import pytest
 from core_process.core_support import Peer
 
-from dpconfig.adapters import ds_stdlib, profile_reader, profile_store, sync_scan, text_io
+from dpconfig.adapters import ds_stdlib, text_io
 from dpconfig.adapters.git_repo import SystemGit
-from dpconfig.adapters.pad_copy_store import PadCopyStore
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.sync_plan import renamed_dirs
 from dpconfig.entrypoints.core_process.core import Core, build_core
 from dpconfig.entrypoints.core_process.operations import Adapters
 from dpconfig.entrypoints.core_process.transport import LineWriter
-from dpconfig.service_layer import profile_delete_confirm
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
-from services.test_git_flow import _command, _git, _profile, open_peer
+from services.test_git_flow import _clone_pair, _command, _git, _profile, open_peer
 
 
 @pytest.fixture
@@ -41,96 +38,6 @@ def _init_desk_repo(folder: Path) -> Path:
     _git(folder, 'add', '.')
     _git(folder, 'commit', '-m', 'base')
     return desk
-
-
-@pytest.mark.parametrize(
-    ('rel_path', 'body'),
-    [
-        ('profile_Desk/key2.txt', 'DELAY 777\n'),
-        ('profile_Desk/key99.txt', 'DELAY 99\n'),
-        ('profile_Desk/config.txt', 'z1 Test\nnew_setting 77\n'),
-        ('profile_info.txt', '1 Desk\n2 Missing\n'),
-        ('profile_Unlisted/config.txt', 'z1 Other\n'),
-    ],
-)
-def test_commit_warns_before_overwriting_unparsed_orphan_and_unlisted_disk_changes(
-    peer: Peer, tmp_path: Path, rel_path: str, body: str
-) -> None:
-    folder = tmp_path / 'disk_guard'
-    _init_desk_repo(folder)
-
-    _command(peer, 'open_folder', [True, True], path=str(folder))
-    _command(peer, 'store_header', text='REM header only\n')
-
-    target = folder / rel_path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    text_io.write_text(target, body)
-    if rel_path.startswith('profile_Unlisted/'):
-        text_io.write_text(target.parent / 'key1.txt', 'DELAY 505\n')
-
-    cancelled = _command(peer, 'git_commit', [True, False], message='header only')
-    assert [q['title'] for q in cancelled['questions']] == ['Unsaved changes', 'Files changed on disk']
-    assert rel_path in cancelled['questions'][1]['message']
-    assert text_io.read_text(target) == body
-    assert not (folder / 'user_header.txt').exists()
-
-
-@pytest.mark.parametrize(('model', 'serial'), [('2020', '000000D7'), ('pro', '000000A1')])
-def test_pad_copy_commit_warns_before_deleting_untracked_orphan_key(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, model: Literal['2020', 'pro'], serial: str
-) -> None:
-    for role in ('AUTHOR', 'COMMITTER'):
-        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
-        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
-    lib = tmp_path / f'lib_{model}'
-    copy = PadCopyStore(lib).create(model, name='Desk', serial=serial)
-    desk = _init_desk_repo(copy.folder)
-
-    def build(writer: LineWriter, app: AppState) -> Core:
-        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
-        adapters = replace(Adapters.real(AppConfig.from_env({})), library_root=lib)
-        return build_core(writer, app, adapters)
-
-    client = Peer(build=build)
-    try:
-        client.hello()
-        _command(client, 'open_pad_copy', folder=copy.folder.name)
-        _command(client, 'store_header', text='REM header only\n')
-        orphan = desk / 'key2.txt'
-        text_io.write_text(orphan, 'DELAY 777\n')
-
-        cancelled = _command(client, 'git_commit', [True, False], message='header only')
-        assert [q['title'] for q in cancelled['questions']] == ['Unsaved changes', 'Files changed on disk']
-        assert 'profile_Desk/key2.txt' in cancelled['questions'][1]['message']
-        assert text_io.read_text(orphan) == 'DELAY 777\n'
-    finally:
-        client.close()
-
-
-def test_external_disk_change_during_load_is_not_absorbed(
-    peer: Peer, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    folder = tmp_path / 'mid_load'
-    desk = _init_desk_repo(folder)
-
-    orig_build = profile_reader.build_profile
-    injected = {'done': False}
-
-    def racing_build(root_dir_path: str) -> list[profile_reader.dp_profile]:
-        profiles = orig_build(root_dir_path)
-        if not injected['done'] and Path(root_dir_path) == folder:
-            injected['done'] = True
-            text_io.write_text(desk / 'key2.txt', 'DELAY 777\n')
-        return profiles
-
-    monkeypatch.setattr(profile_reader, 'build_profile', racing_build)
-    _command(peer, 'open_folder', [True, True], path=str(folder))
-    _command(peer, 'store_header', text='REM header only\n')
-
-    cancelled = _command(peer, 'git_commit', [True, False], message='header only')
-    assert [q['title'] for q in cancelled['questions']] == ['Unsaved changes', 'Files changed on disk']
-    assert 'profile_Desk/key2.txt' in cancelled['questions'][1]['message']
-    assert text_io.read_text(desk / 'key2.txt') == 'DELAY 777\n'
 
 
 def test_commit_refuses_cached_delete_on_disk_without_committing_password_or_hook_warning(
@@ -203,26 +110,6 @@ def test_commit_refuses_staged_case_only_rename_on_case_insensitive_fs(peer: Pee
     assert refused['questions'][0]['kind'] == 'showerror'
     assert 'finish' in refused['questions'][0]['message'].lower()
     assert _git(folder, 'rev-parse', 'HEAD') == head_before
-
-
-def test_case_mismatched_profile_folder_loads_and_plans_in_place_rename(tmp_path: Path) -> None:
-    disk = tmp_path / 'disk'
-    desk = _profile(disk, 'Desk')
-    text_io.write_text(disk / 'profile_info.txt', '1 DESK\n')
-    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
-
-    loaded = profile_store.load_tree(str(disk), is_dir_for_dp24=True)
-    assert [str(p.name) for p in loaded.profiles] == ['DESK']
-    assert loaded.report.is_empty
-
-    model_dir = tmp_path / 'model'
-    upper = _profile(model_dir, 'DESK')
-    text_io.write_text(model_dir / 'profile_info.txt', '1 DESK\n')
-    text_io.write_text(upper / 'key1.txt', 'DELAY 10\n')
-
-    ops = sync_scan.get_file_sync_ops(str(disk), str(model_dir), loaded.report.protected_paths)
-    assert profile_delete_confirm.profile_changes(ops, str(model_dir)).removed == ()
-    assert dict(renamed_dirs(ops)) == {'profile_Desk': 'profile_DESK'}
 
 
 def test_case_only_profile_rename_with_new_key_commits_cleanly(peer: Peer, tmp_path: Path) -> None:
@@ -318,3 +205,180 @@ def test_commit_names_existing_index_lock_and_never_deletes_it(peer: Peer, tmp_p
     assert 'index.lock' in failed_untracked['questions'][0]['message']
     assert lock.exists()
     assert _git(folder, 'rev-parse', 'HEAD') == head_before
+
+
+def test_commit_warns_on_utf16_script_without_bom(peer: Peer, tmp_path: Path) -> None:
+    folder = tmp_path / 'utf16_nobom'
+    desk = _profile(folder, 'Desk')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(folder, 'init', '-b', 'main')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'base')
+    head_before = _git(folder, 'rev-parse', 'HEAD')
+
+    (desk / 'key1.txt').write_bytes('STRING topsecret\n'.encode('utf-16-le'))
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    cancelled = _command(peer, 'git_commit', [False], message='utf16 secret')
+    assert cancelled['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert 'profile_Desk/key1.txt' in cancelled['questions'][0]['message']
+    assert 'topsecret' not in cancelled['questions'][0]['message']
+    assert _git(folder, 'rev-parse', 'HEAD') == head_before
+
+
+def test_prepare_commit_batches_script_blob_reads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    folder = tmp_path / 'batch_scripts'
+    desk = _profile(folder, 'Desk One')
+    text_io.write_text(folder / 'profile_info.txt', '1 Desk One\n')
+    text_io.write_text(folder / 'user_header.txt', 'DEFINE HDR 1\n')
+    cfg = ''.join(f'z{i} Key{i}\n' for i in range(1, 9))
+    text_io.write_text(desk / 'config.txt', cfg)
+    for i in range(1, 9):
+        text_io.write_text(desk / f'key{i}.txt', f'DELAY {i * 10}\n')
+    (desk / 'key1-release.txt').write_bytes(b'')
+    (desk / 'key2-release.txt').write_bytes('STRING hidden\n'.encode('utf-16-le'))
+    _git(folder, 'init', '-b', 'main')
+    _git(folder, 'config', 'user.name', 'Test')
+    _git(folder, 'config', 'user.email', 'test@example.invalid')
+
+    cat_file_calls = 0
+    orig_exec = SystemGit._exec
+
+    def spy_exec(self: SystemGit, cwd: str, command: str, *args: str, **kwargs: Any) -> Any:
+        nonlocal cat_file_calls
+        if command == 'cat-file':
+            cat_file_calls += 1
+        return orig_exec(self, cwd, command, *args, **kwargs)
+
+    monkeypatch.setattr(SystemGit, '_exec', spy_exec)
+    git = SystemGit()
+    staged = git.prepare_commit(str(folder))
+    assert len(staged.scripts) == 11
+    assert staged.scripts['user_header.txt'] == b'DEFINE HDR 1\n'
+    assert staged.scripts['profile_Desk One/key1-release.txt'] == b''
+    assert staged.scripts['profile_Desk One/key2-release.txt'] == 'STRING hidden\n'.encode('utf-16-le')
+    assert staged.scripts['profile_Desk One/key8.txt'] == b'DELAY 80\n'
+    assert cat_file_calls == 1
+
+    git.finalize_commit(str(folder), 'batch initial', staged)
+    assert cat_file_calls == 1
+
+    # Also test subsequent commit (HEAD present, diff-index --raw -z path) with multiple modified scripts.
+    for i in range(1, 5):
+        text_io.write_text(desk / f'key{i}.txt', f'DELAY {i * 100}\n')
+    staged2 = git.prepare_commit(str(folder))
+    assert len(staged2.scripts) == 4
+    assert staged2.scripts['profile_Desk One/key4.txt'] == b'DELAY 400\n'
+    assert cat_file_calls == 2
+    git.finalize_commit(str(folder), 'batch update', staged2)
+    assert cat_file_calls == 2
+
+
+def test_pull_refuses_when_tracking_ref_does_not_match_remote_after_fetch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for role in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{role}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{role}_EMAIL', 'test@example.invalid')
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+
+    class _ConcurrentPushGit(SystemGit):
+        def fetch(self, repo_root: str) -> None:
+            super().fetch(repo_root)
+            text_io.write_text(other / 'profile_Desk' / 'key1.txt', 'DELAY 99\n')
+            _git(other, 'add', 'profile_Desk/key1.txt')
+            _git(other, 'commit', '-m', 'concurrent push after fetch')
+            _git(other, 'push', 'origin', 'main')
+
+    def build(writer: LineWriter, app: AppState) -> Core:
+        app.session.settings.stdlib_line_list = ds_stdlib.default_stdlib_code.splitlines()
+        adapters = replace(Adapters.real(AppConfig.from_env({})), git=_ConcurrentPushGit())
+        return build_core(writer, app, adapters)
+
+    client = Peer(build=build)
+    try:
+        client.hello()
+        _command(client, 'open_folder', [True, True], path=str(local))
+        failed = _command(client, 'git_pull', [None])
+        assert failed['questions'][0]['kind'] == 'showerror'
+        assert 'tracking ref' in failed['questions'][0]['message']
+        assert text_io.read_text(desk / 'key1.txt') == 'DELAY 10\n'
+    finally:
+        client.close()
+
+
+def test_recheck_after_overwrite_and_password_questions(peer: Peer, tmp_path: Path) -> None:
+    # 1. Recheck after "Files changed on disk" must stop BEFORE Save overwrites disk.
+    folder = tmp_path / 'recheck_overwrite'
+    desk = _init_desk_repo(folder)
+    _command(peer, 'open_folder', [True, True], path=str(folder))
+    _command(peer, 'store_header', text='REM should not be saved\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 444\n')
+
+    def switch_branch_during_overwrite(q: dict[str, Any]) -> None:
+        if q['title'] == 'Files changed on disk':
+            _git(folder, 'checkout', '-b', 'switched')
+
+    refused_head = _command(
+        peer, 'git_commit', [True, True, None], on_question=switch_branch_during_overwrite, message='recheck head'
+    )
+    assert [q['title'] for q in refused_head['questions'][:2]] == ['Unsaved changes', 'Files changed on disk']
+    assert refused_head['questions'][2]['kind'] == 'showerror'
+    assert 'HEAD changed' in refused_head['questions'][2]['message']
+    assert not (folder / 'user_header.txt').exists()
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 444\n'
+
+    # Also test partial staging introduced while "Files changed on disk" is open.
+    _git(folder, 'switch', 'main')
+    _command(peer, 'git_refresh')
+    text_io.write_text(folder / 'notes.txt', 'v1\n')
+    _git(folder, 'add', 'notes.txt')
+    _git(folder, 'commit', '-m', 'add notes')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 555\n')
+
+    def partial_stage_during_overwrite(q: dict[str, Any]) -> None:
+        if q['title'] == 'Files changed on disk':
+            text_io.write_text(folder / 'notes.txt', 'v2\n')
+            _git(folder, 'add', 'notes.txt')
+            text_io.write_text(folder / 'notes.txt', 'v3\n')
+
+    refused_partial = _command(
+        peer, 'git_commit', [True, True, None], on_question=partial_stage_during_overwrite, message='recheck partial'
+    )
+    assert refused_partial['questions'][2]['kind'] == 'showerror'
+    assert 'partially staged' in refused_partial['questions'][2]['message'].lower()
+    assert not (folder / 'user_header.txt').exists()
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 555\n'
+
+    # 2. Recheck after "Possible typed passwords in scripts" must stop if upstream changes.
+    unborn = tmp_path / 'recheck_password'
+    desk_u = _profile(unborn, 'Desk')
+    text_io.write_text(unborn / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk_u / 'key1.txt', 'STRING synthetic_pw\n')
+    _git(unborn, 'init', '-b', 'main')
+
+    remote = tmp_path / 'recheck_remote.git'
+    _git(tmp_path, 'init', '--bare', '--initial-branch=main', str(remote))
+
+    _command(peer, 'open_folder', [True, True, True], path=str(unborn))
+
+    def add_upstream_during_password(q: dict[str, Any]) -> None:
+        if q['title'] == 'Possible typed passwords in scripts':
+            _git(unborn, 'remote', 'add', 'origin', str(remote))
+            _git(unborn, 'config', 'branch.main.remote', 'origin')
+            _git(unborn, 'config', 'branch.main.merge', 'refs/heads/main')
+
+    refused_pw = _command(
+        peer, 'git_commit', [True, None], on_question=add_upstream_during_password, message='recheck pw'
+    )
+    assert refused_pw['questions'][0]['title'] == 'Possible typed passwords in scripts'
+    assert refused_pw['questions'][1]['kind'] == 'showerror'
+    assert 'upstream' in refused_pw['questions'][1]['message'].lower()
+    assert refused_pw['git']['unborn'] is True

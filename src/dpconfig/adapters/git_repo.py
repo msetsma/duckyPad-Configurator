@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Protocol
 
 from dpconfig.adapters import text_io
+from dpconfig.adapters.console_log import console
 from dpconfig.domain import git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
@@ -123,6 +124,7 @@ class SystemGit:
         index_file: Path | None = None,
         input_bytes: bytes | None = None,
         timeout: float | None = None,
+        config: Sequence[str] = (),
     ) -> subprocess.CompletedProcess[bytes]:
         binary = self._binary()
         if timeout is None:
@@ -131,9 +133,10 @@ class SystemGit:
                 if command == 'commit'
                 else (60 if command in {'fetch', 'push', 'ls-remote'} else 15)
             )
+        config_args = [item for entry in config for item in ('-c', entry)]
         try:
             result = subprocess.run(
-                [binary, '-C', folder, '-c', 'core.quotepath=false', command, *args],
+                [binary, '-C', folder, '-c', 'core.quotepath=false', *config_args, command, *args],
                 input=input_bytes,
                 stdin=None if input_bytes is not None else subprocess.DEVNULL,
                 capture_output=True,
@@ -174,7 +177,32 @@ class SystemGit:
         raw = self._run(
             repo_root, 'status', '--porcelain=v2', '--branch', '--no-renames', '-uall', '-z', index_file=index_file
         )
-        return git_rules.parse_porcelain_v2(raw.stdout)
+        parsed = git_rules.parse_porcelain_v2(raw.stdout)
+        if not parsed.stat_check_paths:
+            return parsed
+        diff_out = self._run(
+            repo_root,
+            'diff',
+            '--no-ext-diff',
+            '--no-textconv',
+            '--no-renames',
+            '--no-color',
+            '--ignore-submodules=none',
+            '--name-only',
+            '-z',
+            '--',
+            index_file=index_file,
+        ).stdout
+        diff_paths = {p.replace('\\', '/') for p in diff_out.split('\0') if p}
+        unchanged = tuple(p for p in parsed.stat_check_paths if p not in diff_paths)
+        if not unchanged:
+            return parsed
+        return git_rules.parse_porcelain_v2(raw.stdout, unchanged_worktree=unchanged)
+
+    def _refresh_stat_only(self, repo_root: str) -> None:
+        status = self._status(repo_root)
+        if status.stat_only_paths:
+            self._exec_paths(repo_root, 'add', paths=status.stat_only_paths, config=('core.safecrlf=false',))
 
     def inspect(self, folder: str) -> GitStatus:
         if error := self._version_error(folder):
@@ -288,18 +316,85 @@ class SystemGit:
             ).stdout
         return [p for p in raw.split('\0') if p]
 
+    def _staged_script_oids(
+        self, repo_root: str, head_sha: str | None, *, index_file: Path | None
+    ) -> list[tuple[str, str]]:
+        if head_sha is None:
+            raw = self._run(repo_root, 'ls-files', '--stage', '-z', index_file=index_file).stdout
+            out: list[tuple[str, str]] = []
+            for entry in raw.split('\0'):
+                if not entry:
+                    continue
+                meta, _, rel = entry.partition('\t')
+                mode, oid, *_ = meta.split()
+                if rel and mode != '160000' and git_rules.is_script_path(rel):
+                    out.append((rel, oid))
+            return out
+        raw = self._run(
+            repo_root,
+            'diff-index',
+            '--cached',
+            '--no-renames',
+            '--diff-filter=AMCT',
+            '--raw',
+            '-z',
+            head_sha,
+            index_file=index_file,
+        ).stdout
+        fields = iter(raw.rstrip('\0').split('\0')) if raw else iter(())
+        out = []
+        for meta in fields:
+            rel = next(fields, '')
+            if not meta or not rel:
+                continue
+            parts = meta.lstrip(':').split()
+            new_mode, new_oid = parts[1], parts[3]
+            if new_mode != '160000' and git_rules.is_script_path(rel):
+                out.append((rel, new_oid))
+        return out
+
+    def _cat_file_batch(self, repo_root: str, oids: Sequence[str]) -> dict[str, bytes]:
+        unique = list(dict.fromkeys(oids))
+        if not unique:
+            return {}
+        data = self._exec(
+            repo_root, 'cat-file', '--batch', input_bytes=('\n'.join(unique) + '\n').encode('ascii')
+        ).stdout
+        blobs: dict[str, bytes] = {}
+        pos = 0
+        for expected_oid in unique:
+            nl = data.find(b'\n', pos)
+            if nl == -1:
+                raise GitError('Could not read staged script contents from Git.')
+            parts = data[pos:nl].decode('ascii', errors='replace').split(' ')
+            if len(parts) != 3 or parts[1] != 'blob':
+                raise GitError('Could not read staged script contents from Git.')
+            size = int(parts[2])
+            start = nl + 1
+            end = start + size
+            if end > len(data) or data[end : end + 1] != b'\n':
+                raise GitError('Could not read staged script contents from Git.')
+            blobs[expected_oid] = data[start:end]
+            pos = end + 1
+        return blobs
+
     def _read_staged_scripts(
         self, repo_root: str, head_sha: str | None, *, index_file: Path | None
     ) -> dict[str, bytes]:
-        staged = self._cached_paths(repo_root, head_sha, diff_filter='AMCT', index_file=index_file)
-        return {
-            rel: self._exec(repo_root, 'cat-file', 'blob', f':{rel}', index_file=index_file).stdout
-            for rel in staged
-            if git_rules.is_script_path(rel)
-        }
+        script_oids = self._staged_script_oids(repo_root, head_sha, index_file=index_file)
+        if not script_oids:
+            return {}
+        blobs = self._cat_file_batch(repo_root, [oid for _, oid in script_oids])
+        return {rel: blobs[oid] for rel, oid in script_oids}
 
     def _exec_paths(
-        self, repo_root: str, command: str, *args: str, paths: Sequence[str], index_file: Path | None = None
+        self,
+        repo_root: str,
+        command: str,
+        *args: str,
+        paths: Sequence[str],
+        index_file: Path | None = None,
+        config: Sequence[str] = (),
     ) -> None:
         self._exec(
             repo_root,
@@ -309,10 +404,15 @@ class SystemGit:
             '--pathspec-file-nul',
             index_file=index_file,
             input_bytes='\0'.join(paths).encode('utf-8'),
+            config=config,
         )
 
     def _finish_commit(self, repo_root: str, staged: StagedCommit) -> CommitOutcome:
         committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()
+        try:
+            self._refresh_stat_only(repo_root)
+        except GitError as exc:
+            console.warning('post-commit index refresh skipped: %s', exc)
         return CommitOutcome(self._last_commit(repo_root), tree_changed=committed_tree != staged.tree_sha)
 
     def _build_only_index(
@@ -336,6 +436,9 @@ class SystemGit:
         return self._run(repo_root, 'write-tree', index_file=only_index).stdout.strip()
 
     def prepare_commit(self, repo_root: str) -> StagedCommit:
+        return self._prepare_commit(repo_root, read_scripts=True)
+
+    def _prepare_commit(self, repo_root: str, *, read_scripts: bool) -> StagedCommit:
         if error := self._version_error(repo_root):
             raise GitError(error)
         if operation := self.in_progress_operation(repo_root):
@@ -364,7 +467,7 @@ class SystemGit:
                     'Some staged changes in Git (such as a cached removal, file mode change, or case-only rename) '
                     'cannot be committed from the app. Finish that commit in Git first.'
                 )
-            scripts = self._read_staged_scripts(repo_root, head_sha, index_file=only_index)
+            scripts = self._read_staged_scripts(repo_root, head_sha, index_file=only_index) if read_scripts else {}
             return StagedCommit(staged, scripts, only_tree, head_ref, head_sha, previous_index, status.untracked_files)
         finally:
             temp_index.unlink(missing_ok=True)
@@ -381,7 +484,7 @@ class SystemGit:
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome:
         if not staged.tree_sha:
             raise GitError('Nothing to commit: working tree is clean.')
-        self._verify_staged_matches(self.prepare_commit(repo_root), staged)
+        self._verify_staged_matches(self._prepare_commit(repo_root, read_scripts=False), staged)
         try:
             if staged.untracked_paths:
                 self._exec_paths(repo_root, 'add', '-N', paths=staged.untracked_paths)
@@ -453,6 +556,7 @@ class SystemGit:
         return tuple(sorted(folders))
 
     def merge_ff_only(self, repo_root: str, target_sha: str) -> str:
+        self._refresh_stat_only(repo_root)
         return self._run(repo_root, 'merge', '--ff-only', '--no-overwrite-ignore', target_sha).stdout.strip()
 
     def _config_all(self, repo_root: str, key: str) -> tuple[str, ...]:

@@ -36,7 +36,7 @@ def _hash_file(path: Path) -> str:
 
 def _entry_fingerprint(entry: os.DirEntry[str]) -> str:
     try:
-        if entry.is_symlink():
+        if entry.is_symlink() or entry.is_junction():
             return f'link:{Path(entry.path).readlink()}'
         if entry.is_dir(follow_symlinks=False):
             return 'dir'
@@ -46,28 +46,34 @@ def _entry_fingerprint(entry: os.DirEntry[str]) -> str:
 
 
 def _walk_dir(directory: Path, prefix: str, out: dict[str, str]) -> None:
-    with os.scandir(directory) as entries:
-        for entry in entries:
-            if is_ignored_build_output(entry.name):
-                continue
-            rel = f'{prefix}/{entry.name}'
-            fingerprint = _entry_fingerprint(entry)
-            out[rel] = fingerprint
-            if fingerprint == 'dir':
-                _walk_dir(Path(entry.path), rel, out)
+    try:
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if is_ignored_build_output(entry.name):
+                    continue
+                rel = f'{prefix}/{entry.name}'
+                fingerprint = _entry_fingerprint(entry)
+                out[rel] = fingerprint
+                if fingerprint == 'dir':
+                    _walk_dir(Path(entry.path), rel, out)
+    except OSError:
+        out[prefix] = 'dir:unreadable'
 
 
-def capture_disk_snapshot(root_path: str) -> DiskSnapshot:
-    """Capture every on-disk entry under ``root_path`` that Save may overwrite or delete."""
+def capture_disk_snapshot(root_path: str) -> DiskSnapshot | None:
+    """Capture every on-disk entry under ``root_path`` that Save may overwrite or delete; None if root is unreadable."""
     out: dict[str, str] = {}
-    with os.scandir(root_path) as entries:
-        for entry in entries:
-            if not is_duckypad_file(entry.name) or is_ignored_build_output(entry.name):
-                continue
-            fingerprint = _entry_fingerprint(entry)
-            out[entry.name] = fingerprint
-            if fingerprint == 'dir':
-                _walk_dir(Path(entry.path), entry.name, out)
+    try:
+        with os.scandir(root_path) as entries:
+            for entry in entries:
+                if not is_duckypad_file(entry.name) or is_ignored_build_output(entry.name):
+                    continue
+                fingerprint = _entry_fingerprint(entry)
+                out[entry.name] = fingerprint
+                if fingerprint == 'dir':
+                    _walk_dir(Path(entry.path), entry.name, out)
+    except OSError:
+        return None
     return MappingProxyType(out)
 
 
@@ -134,13 +140,16 @@ def update_after_sync(
 ) -> DiskSnapshot | None:
     """Advance ``previous`` by the sync ``ops`` applied from ``backup_path`` onto ``root_path``."""
     if previous is None:
-        return capture_disk_snapshot(root_path) if root_path and Path(root_path).is_dir() else None
-    if not backup_path or not Path(backup_path).is_dir():
+        return capture_disk_snapshot(root_path) if root_path else None
+    if not backup_path:
         return previous
+    backup_snapshot = capture_disk_snapshot(backup_path)
+    if backup_snapshot is None:
+        return None
     updated = dict(previous)
     _apply_removals(updated, ops)
     actual_names = _apply_renames(updated, root_path, ops)
-    for rel, fingerprint in capture_disk_snapshot(backup_path).items():
+    for rel, fingerprint in backup_snapshot.items():
         top, slash, rest = rel.partition('/')
         updated[f'{actual_names.get(top, top)}{slash}{rest}'] = fingerprint
     return MappingProxyType(updated)

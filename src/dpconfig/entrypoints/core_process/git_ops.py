@@ -7,6 +7,7 @@ from dpconfig.adapters import disk_snapshot
 from dpconfig.adapters.git_repo import GitAdapter
 from dpconfig.adapters.pad_copy_store import PadCopyStore
 from dpconfig.domain.git_rules import GitStatus
+from dpconfig.domain.save_scope import make_save_scope
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import Editor
 from dpconfig.entrypoints.core_process.operations import CoreGrid, Operations
@@ -104,15 +105,25 @@ class GitOps:
                     session.pad_changed = False
         return loaded
 
-    def disk_changed_files(self) -> tuple[str, ...]:
+    def disk_changed_files(self) -> tuple[str, ...] | None:
         session = self.app.session
         if session.disk_files is None or not session.root_path:
-            return ()
-        try:
-            actual = self._file_job(partial(disk_snapshot.capture_disk_snapshot, session.root_path))
-        except OSError:
-            return ('profile files on disk could not be read',)
-        return disk_snapshot.diff_disk_snapshots(session.disk_files, actual)
+            return None
+        actual = self._file_job(partial(disk_snapshot.capture_disk_snapshot, session.root_path))
+        if actual is None:
+            return None
+        written = session.skipped_on_load.written_over(session.root_path, self._file_job)
+        protected = session.skipped_on_load.report.protected_paths - written
+        scope = make_save_scope(
+            session.profiles,
+            session.settings,
+            session.device.device_type,
+            protected,
+            header_file=session.pad_copy is not None,
+        )
+        return tuple(
+            path for path in disk_snapshot.diff_disk_snapshots(session.disk_files, actual) if scope.may_touch(path)
+        )
 
     def invalidate_loaded(self) -> None:
         self.app.session.mark_sync_started()

@@ -96,6 +96,8 @@ class ParsedPorcelain:
     worktree_changed: tuple[str, ...] = ()
     upstream_missing: bool = False
     untracked_files: tuple[str, ...] = ()
+    stat_check_paths: tuple[str, ...] = ()
+    stat_only_paths: tuple[str, ...] = ()
 
 
 def is_ignored_build_output(rel_path: str) -> bool:
@@ -156,6 +158,9 @@ def scan_script_blobs(files: Mapping[str, bytes]) -> ScriptScan:
         except UnicodeDecodeError:
             unreadable.append(path)
             text = raw.decode('utf-8', errors='replace')
+        else:
+            if '\x00' in text:
+                unreadable.append(path)
         hits.extend(_script_hits(path, text))
     return ScriptScan(tuple(hits), tuple(unreadable))
 
@@ -198,16 +203,21 @@ def _classify_tracked(xy: str, path: str, partial: set[str], staged_deleted: set
 
 
 def _porcelain_paths(
-    output: str,
-) -> tuple[dict[str, str], list[str], bool, tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    output: str, unchanged_worktree: Collection[str] = ()
+) -> tuple[
+    dict[str, str], list[str], bool, tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]
+]:
     nul = '\0' in output
     records = iter(output.split('\0') if nul else output.splitlines())
+    unchanged = {p.replace('\\', '/') for p in unchanged_worktree}
     headers: dict[str, str] = {}
     paths: list[str] = []
     worktree: list[str] = []
     partial: set[str] = set()
     staged_deleted: set[str] = set()
     untracked: list[str] = []
+    stat_check: list[str] = []
+    stat_only: list[str] = []
     conflicts = False
     for line in records:
         tag, _, body = line.partition(' ')
@@ -219,10 +229,19 @@ def _porcelain_paths(
             worktree.append(body)
             untracked.append(body)
         elif tag == '1':
-            path = line.split(' ', 8)[-1]
+            fields = line.split(' ', 8)
+            xy, sub, mode_index, mode_worktree, path = fields[1], fields[2], fields[4], fields[5], fields[8]
+            norm_path = path.replace('\\', '/')
+            if sub == 'N...' and xy[1] == 'M' and mode_index == mode_worktree:
+                stat_check.append(norm_path)
+                if norm_path in unchanged:
+                    if xy == '.M':
+                        stat_only.append(norm_path)
+                        continue
+                    xy = f'{xy[0]}.'
             if not is_ignored_build_output(path):
                 paths.append(path)
-            _classify_tracked(line[2:4], path, partial, staged_deleted, worktree)
+            _classify_tracked(xy, path, partial, staged_deleted, worktree)
         elif tag == 'u':
             conflicts = True
             paths.append(line.split(' ', 10)[-1])
@@ -230,12 +249,23 @@ def _porcelain_paths(
     norm_partial = tuple(sorted(p.replace('\\', '/') for p in partial))
     norm_worktree = tuple(sorted({p.replace('\\', '/') for p in worktree}))
     norm_untracked = tuple(sorted({p.replace('\\', '/') for p in untracked}))
-    return headers, paths, conflicts, norm_partial, norm_worktree, norm_untracked
+    return (
+        headers,
+        paths,
+        conflicts,
+        norm_partial,
+        norm_worktree,
+        norm_untracked,
+        tuple(sorted(set(stat_check))),
+        tuple(sorted(set(stat_only))),
+    )
 
 
-def parse_porcelain_v2(output: str) -> ParsedPorcelain:
+def parse_porcelain_v2(output: str, *, unchanged_worktree: Collection[str] = ()) -> ParsedPorcelain:
     """Accept the NUL-delimited form used on disk and the line-oriented form."""
-    headers, paths, conflicts, partial, worktree, untracked = _porcelain_paths(output)
+    headers, paths, conflicts, partial, worktree, untracked, stat_check, stat_only = _porcelain_paths(
+        output, unchanged_worktree
+    )
     head = headers.get('branch.head')
     detached = head == '(detached)'
     unborn = headers.get('branch.oid') == '(initial)'
@@ -255,6 +285,8 @@ def parse_porcelain_v2(output: str) -> ParsedPorcelain:
         worktree,
         bool(upstream) and 'branch.ab' not in headers and not unborn,
         untracked,
+        stat_check,
+        stat_only,
     )
 
 

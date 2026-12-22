@@ -77,7 +77,12 @@ def _show_first_profile(ports: ConnectPorts) -> None:
 
 
 def select_root_folder(
-    state: Session, ports: ConnectPorts, root_path: str | None = None, is_dir_for_dp24: bool | None = None
+    state: Session,
+    ports: ConnectPorts,
+    root_path: str | None = None,
+    *,
+    is_dir_for_dp24: bool | None = None,
+    capture_disk: bool = True,
 ) -> bool:
     """Load the tree at ``root_path`` (ask for a folder when None) as the new target; False when cancelled."""
     if root_path is None:
@@ -94,7 +99,7 @@ def select_root_folder(
         _ask_target_model(state, ports)
 
     try:
-        loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+        loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24, capture_disk=capture_disk)
     except ProfileLoadError as e:
         hint = _MIRROR_HINT if root_path == ports.deps.hid_dump_path else ''
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, f'{e}{hint}')
@@ -299,7 +304,7 @@ def _load_pro(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo)
     if duckypad_drive_path is None:
         ports.dialogs.showinfo('Oops', _STORAGE_TIMEOUT_TEXT)
         return False
-    if not select_root_folder(state, ports, duckypad_drive_path, is_dir_for_dp24=True):
+    if not select_root_folder(state, ports, duckypad_drive_path, is_dir_for_dp24=True, capture_disk=False):
         return False
     state.device.connection_type = state.device.usbmsc
     return True
@@ -311,7 +316,7 @@ def _load_dp20(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo
     if deps.dump_sd(user_selected_dp['hid_path'], deps.hid_dump_path, deps.backup_path, deps.progress) is False:
         ports.dialogs.showerror('Error', _EMPTY_HID_TEXT)
         return False
-    if not select_root_folder(state, ports, deps.hid_dump_path, is_dir_for_dp24=False):
+    if not select_root_folder(state, ports, deps.hid_dump_path, is_dir_for_dp24=False, capture_disk=False):
         return False
     state.device.connection_type = state.device.hidmsg
     return True

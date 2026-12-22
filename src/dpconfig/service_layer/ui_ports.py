@@ -175,7 +175,7 @@ class GridView(Protocol):
 class LoadTree(Protocol):
     """Reads the profile tree under a folder (``profile_store.load_tree``)."""
 
-    def __call__(self, root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
+    def __call__(self, root_path: str, *, is_dir_for_dp24: bool, capture_disk: bool = False) -> LoadedTree:
         """The loaded tree; raises ``ProfileLoadError``."""
         ...
 
