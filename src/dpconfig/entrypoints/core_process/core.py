@@ -74,6 +74,7 @@ from dpconfig.entrypoints.core_process.editor import (
     InvalidCommandError,
     state_fields,
 )
+from dpconfig.entrypoints.core_process.git_ops import GitOps
 from dpconfig.entrypoints.core_process.pad_copies import PadCopies
 from dpconfig.entrypoints.core_process.protocol import (
     OTHER_SESSION,
@@ -274,6 +275,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         settings=view.settings,
         **pad_copy_state.state_fields(session),
         pad_copies=view.pad_copies,
+        git=view.git,
     )
 
 
@@ -550,6 +552,8 @@ def build_core(
         **editor.handlers(),
         **SnippetCommands(editor, adapters.snippets).handlers(),
     }
+
+    handlers |= GitOps(ops, app, (dialogs, status), adapters.git, editor).handlers(handlers)
 
     fill = _CountFill()
 

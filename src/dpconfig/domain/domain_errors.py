@@ -18,6 +18,7 @@ __all__ = [
     'EjectTimeoutError',
     'EjectUnconfirmedError',
     'FolderTakenError',
+    'GitError',
     'HidRequestError',
     'MirrorUpdateError',
     'NetworkError',
@@ -33,6 +34,10 @@ __all__ = [
 
 class DuckypadError(Exception):
     """Base class of every domain error raised by the configurator services."""
+
+
+class GitError(DuckypadError):
+    """Git refused or could not run; the text is what Git said."""
 
 
 class CompileError(DuckypadError):

@@ -25,7 +25,7 @@ const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
 ];
 
 /** The page dialog that is open (`PageDialogs.tsx`); one at a time. */
-export type MenuDialog = 'export' | 'shortcuts' | 'profile_settings' | PadDialog | { update: string } | null;
+export type MenuDialog = 'git_commit' | 'export' | 'shortcuts' | 'profile_settings' | PadDialog | { update: string } | null;
 
 /** F8 §6: the pad copy dialogs (`PadCopies.tsx`), opened from the Device room, the palette and the empty screen. */
 export type PadDialog = 'pad_list' | 'new_pad_copy' | 'rename_pad_copy';
@@ -35,7 +35,7 @@ export type ProfileDialog = 'new_profile' | 'duplicate_profile' | 'rename_profil
 
 /** Where a command's control lives. */
 export type CommandSection =
-  'pads' | 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view' | 'insert';
+  'git' | 'pads' | 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view' | 'insert';
 
 /** F24 B2: the rooms of the rail (`shell/Rail.tsx`). */
 export type RoomName = 'edit' | 'device' | 'settings';
@@ -95,7 +95,7 @@ export interface CommandContext {
 export function pageCommands(ctx: CommandContext): readonly PageCommand[] {
   // The pad copy commands come last, so a palette search for "rename" finds Rename profile first.
   return [...roomCommands(ctx), ...menuCommands(ctx), ...deviceCommands(ctx), ...Object.values(profileCommands(ctx)),
-    ...viewCommands(ctx), ...insertCommands(ctx), ...padCommands(ctx)];
+    ...viewCommands(ctx), ...insertCommands(ctx), ...gitCommands(ctx), ...padCommands(ctx)];
 }
 
 /** F24 B2: the rail's rooms. */
@@ -137,6 +137,22 @@ function insertCommands({ state, locked, send, keywords, openBuilder }: CommandC
       label: `Insert snippet: ${snippet.name} (${oneLine(snippet.key_name, snippet.key_name_line2)})`, disabled: off,
       run: () => { if (slot !== null) void send({ name: 'insert_snippet', id: snippet.id, slot }); },
     })),
+  ];
+}
+
+/** F5: the Device room's Git card (`GitCard.tsx`). */
+function gitCommands({ state, locked, send, openDialog }: CommandContext): PageCommand[] {
+  const { git } = state;
+  const off = locked || !git?.repo;
+  return [
+    { id: 'git_init', section: 'git', label: 'Git: Create repository', disabled: locked || !git || git.repo || !!git.error,
+      run: () => void send({ name: 'git_init' }) },
+    { id: 'git_commit', section: 'git', label: 'Git: Commit...', disabled: off || (!git.changed && !state.unsaved),
+      run: () => openDialog('git_commit') },
+    { id: 'git_pull', section: 'git', label: 'Git: Pull', disabled: off || !git.upstream, run: () => void send({ name: 'git_pull' }) },
+    { id: 'git_push', section: 'git', label: 'Git: Push', disabled: off || !git.remote_name || !git.last_commit,
+      run: () => void send({ name: 'git_push' }) },
+    { id: 'git_refresh', section: 'git', label: 'Git: Refresh', disabled: locked || !git, run: () => void send({ name: 'git_refresh' }) },
   ];
 }
 

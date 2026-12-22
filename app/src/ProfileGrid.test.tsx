@@ -27,7 +27,7 @@ const STATE = {
   connect_hint: null,
   backups_dir: '',
   user_header: '', header_check: null, app_update: null, stdlib_fetch: null, settings: { backup_keep: 20, ui_scale: 1, save_preview: true, deploy_preview: true, library_root: '' },
-    pad_copy: null, pad_connected: false, deploy_line: null, marks: { profiles: [], removed: 0, header: false, count: 0 }, pad_copies: [],
+    git: null, pad_copy: null, pad_connected: false, deploy_line: null, marks: { profiles: [], removed: 0, header: false, count: 0 }, pad_copies: [],
 } satisfies State;
 
 function setup(change: Partial<State> = {}, disabled = false) {

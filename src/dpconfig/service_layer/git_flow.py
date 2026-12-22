@@ -1,0 +1,165 @@
+"""The Git card's buttons (F5, dpc-x91): Commit, Push and Pull, each run once when the user presses it.
+
+They warn and then do what the user said. Git is a developer's tool: what Git refuses is shown in its own words and
+fixed in Git. The app never merges, never guesses the pad model of a pulled folder, and never runs Git by itself except
+to read the status.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+from dpconfig.adapters.git_cli import GitCli
+from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.git_status import GitStatus, listed, typed_text_lines
+from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
+from dpconfig.service_layer.worker import FileJob
+
+
+__all__ = ['GitPorts', 'commit', 'init', 'layout_name', 'pull', 'push']
+
+UNSAVED_TITLE = 'Save before committing?'
+UNSAVED_TEXT = 'Git commits what is saved in the folder. You have edits that are not saved yet.'
+PASSWORDS_TITLE = 'Any passwords in here?'
+PASSWORDS_TEXT = (
+    'These changed scripts type text. Once pushed, anyone who can see the repository can read them, '
+    'and deleting them later does not remove them from its history.'
+)
+NO_CHANGES_TEXT = 'Nothing to commit'
+PULL_TITLE = 'Pull these changes?'
+DIVERGED_TITLE = 'Both sides have new commits'
+DIVERGED_TEXT = (
+    'You have {ahead} commit(s) that are not pushed, and {upstream} has {behind} that you do not have. '
+    'Merge or rebase in Git, then open the folder again.'
+)
+RELOAD_TITLE = 'Pulled, but the folder did not load'
+RELOAD_TEXT = 'The files on disk changed. Editing is off so a Save cannot replace them. Fix the files, then open the folder again.'
+
+
+@dataclass(frozen=True)
+class GitPorts:
+    """``save`` is the app's Save, ``reload`` loads the folder again (True when it loaded), ``lock`` turns editing off."""
+
+    dialogs: SaveDialogs
+    status: StatusLine
+    git: GitCli
+    save: Callable[[], object]
+    reload: Callable[[], bool]
+    lock: Callable[[], object]
+    file_job: FileJob
+
+
+def layout_name(session: Session) -> str:
+    """The pad model whose key numbers the open folder uses."""
+    return 'duckyPad Pro' if session.folder_is_pro else 'duckyPad 2020'
+
+
+def _look(session: Session, ports: GitPorts) -> GitStatus:
+    status = ports.file_job(lambda: ports.git.status(session.root_path))
+    if status is None:
+        raise GitError('This folder is not a Git repository.')
+    return status
+
+
+def init(session: Session, ports: GitPorts) -> None:
+    ports.status.set('Creating the repository...')
+    ports.file_job(lambda: ports.git.init(session.root_path))
+    ports.status.set('Repository created')
+
+
+def _saved(session: Session, ports: GitPorts) -> bool:
+    """Whether everything is saved, after asking to save what is not."""
+    if not session.has_unsaved_changes():
+        return True
+    buttons = Buttons(yes='Save and commit', no='Cancel')
+    if ports.dialogs.askyesno_warning(UNSAVED_TITLE, UNSAVED_TEXT, buttons=buttons):
+        ports.save()
+    return not session.has_unsaved_changes()
+
+
+def commit(session: Session, ports: GitPorts, message: str) -> None:
+    """Commit every change in the folder, after the password warning."""
+    if not _saved(session, ports):
+        ports.status.set('Commit cancelled')
+        return
+    status = _look(session, ports)
+    if not status.changed:
+        ports.status.set(NO_CHANGES_TEXT)
+        return
+    typed = typed_text_lines(ports.file_job(lambda: ports.git.scripts(status)))
+    buttons = Buttons(yes='Commit anyway', no='Cancel', danger=True)
+    if typed and not ports.dialogs.askyesno_warning(
+        PASSWORDS_TITLE, f'{PASSWORDS_TEXT}\n\n{listed(typed)}', buttons=buttons
+    ):
+        ports.status.set('Commit cancelled')
+        return
+    ports.status.set('Committing...')
+    ports.file_job(lambda: ports.git.commit(session.root_path, message))
+    ports.status.set('Committed')
+
+
+def push(session: Session, ports: GitPorts) -> None:
+    """Push the branch; one that was never pushed is published after a question."""
+    status = _look(session, ports)
+    publish_to = None if status.upstream else status.remote
+    if publish_to and not ports.dialogs.askokcancel(
+        'Publish this branch?',
+        f'{status.branch or "This commit"} is not on {publish_to} yet. Push puts it there.',
+        buttons=Buttons(yes='Publish', no='Cancel'),
+    ):
+        ports.status.set('Push cancelled')
+        return
+    ports.status.set('Pushing...')
+    ports.file_job(lambda: ports.git.push(session.root_path, publish_to))
+    ports.status.set('Pushed')
+
+
+def _pull_text(session: Session, status: GitStatus, incoming: tuple[str, ...]) -> str:
+    warnings = [f'The folder opens again as {layout_name(session)}. Cancel if these files are for the other model.']
+    if session.has_unsaved_changes():
+        warnings.append('Your unsaved edits in the app will be lost.')
+    if status.changed:
+        warnings.append(
+            f'{len(status.changed)} changed file(s) are not committed. Git stops if a pull would replace one.'
+        )
+    return '\n\n'.join((listed(incoming), *warnings))
+
+
+def pull(session: Session, ports: GitPorts) -> None:
+    """Fetch, show what changes, fast-forward, then load the folder again."""
+    ports.status.set('Checking for changes...')
+    ports.file_job(lambda: ports.git.fetch(session.root_path))
+    status = _look(session, ports)
+    if not status.behind:
+        ports.status.set('Already up to date')
+        return
+    if status.ahead:
+        text = DIVERGED_TEXT.format(ahead=status.ahead, behind=status.behind, upstream=status.upstream)
+        ports.dialogs.showwarning(DIVERGED_TITLE, text)
+        ports.status.set('Nothing pulled')
+        return
+    incoming = ports.file_job(lambda: ports.git.incoming(session.root_path))
+    buttons = Buttons(yes='Pull', no='Cancel', danger=session.has_unsaved_changes())
+    if not ports.dialogs.askyesno_warning(PULL_TITLE, _pull_text(session, status, incoming), buttons=buttons):
+        ports.status.set('Nothing pulled')
+        return
+    ports.status.set('Pulling...')
+    try:
+        ports.file_job(lambda: ports.git.fast_forward(session.root_path))
+    except GitError:
+        # A file another program holds open can stop Git half way, with some files replaced already.
+        if replace(_look(session, ports), last_commit=None) != replace(status, last_commit=None):
+            _reload(ports)
+        raise
+    if _reload(ports):
+        ports.status.set(f'Pulled {len(incoming)} changed file(s)')
+
+
+def _reload(ports: GitPorts) -> bool:
+    """Load the pulled files; when that fails, the old profiles stay on screen and must not be saved over them."""
+    if ports.reload():
+        return True
+    ports.lock()
+    ports.dialogs.showwarning(RELOAD_TITLE, RELOAD_TEXT)
+    ports.status.set(RELOAD_TITLE)
+    return False

@@ -167,3 +167,26 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .workspace.compact { display: none; }
 :root:has(.body.nav-hidden) .workspace.compact { display: block; }
 @media (max-height: 760px) { .nav > .workspace { display: none; } .workspace.compact { display: block; } }
+/* F5: the Git card. */
+.git-card { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-card); background: var(--bg-nav);
+  box-shadow: 0 0 0 1px var(--border-subtle); }
+.git-head { display: flex; align-items: center; gap: var(--sp-3); }
+.git-logo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--text); color: var(--bg-nav); }
+.git-logo svg { width: 26px; height: 26px; }
+.git-title { flex: 1; min-width: 0; }
+.git-title b { display: block; font-size: var(--fs-l); overflow-wrap: anywhere; }
+.git-title small { color: var(--text-muted); font-size: var(--fs-s); }
+.git-chips, .git-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.git-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--tint); font-size: var(--fs-s); }
+.git-chip .icon { width: 14px; height: 14px; color: var(--text-muted); }
+.git-chip[data-tone="ok"] .icon { color: var(--success-solid); }
+.git-chip[data-tone="warn"] .icon { color: var(--warning-solid); }
+.git-last, .git-note { margin: 0; color: var(--text-muted); font-size: var(--fs-s); overflow-wrap: anywhere; }
+.git-last code { color: var(--text); font: var(--fs-s) var(--mono); }
+.git-actions { padding-top: var(--sp-3); border-top: 1px solid var(--border-subtle); }
+.git-dialog-title { display: flex; align-items: center; gap: var(--sp-2); }
+.git-dialog-title svg { width: 20px; height: 20px; }
+.git-message { display: grid; gap: 6px; }
+.git-message input { padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r); background: var(--tint); color: var(--text); font: inherit; }
+.git-message input::placeholder { color: var(--text-faint); }
+.git-message input:focus-visible { outline: 2px solid var(--focus-ring); }
