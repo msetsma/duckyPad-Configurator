@@ -116,6 +116,33 @@ def test_layout_decision_table_all_edge_cases() -> None:
     a_added = TreeSnapshot((_snap('Desk', {4: ('A', b'1\n'), 7: ('B', b'2\n')}),))
     assert infer_post_pull_layout(b_empty, a_added, old_is_pro=False).verdict == LayoutVerdict.UNCLEAR
 
+    # 10. Legacy profile folders without profile_info.txt and scoped subfolder prefix.
+    ls_before = (
+        '100644 blob oid_b_cfg\tpads/desk/profile1_Desk/config.txt\0'
+        '100644 blob oid_b_k4\tpads/desk/profile1_Desk/key4.txt\0'
+        '100644 blob oid_b_k5\tpads/desk/profile1_Desk/key5.txt\0'
+        '100644 blob oid_other\tpads/other/profile_Other/config.txt\0'
+    )
+    ls_after = (
+        '100644 blob oid_a_cfg\tpads/desk/profile1_Desk/config.txt\0'
+        '100644 blob oid_a_k5\tpads/desk/profile1_Desk/key5.txt\0'
+        '100644 blob oid_a_k6\tpads/desk/profile1_Desk/key6.txt\0'
+        '100644 blob oid_other\tpads/other/profile_Other/config.txt\0'
+    )
+    blobs = {
+        'oid_b_cfg': b'z4 K4\nz5 K5\n',
+        'oid_b_k4': b'DELAY 40\n',
+        'oid_b_k5': b'DELAY 50\n',
+        'oid_a_cfg': b'z5 K4\nz6 K5\n',
+        'oid_a_k5': b'DELAY 40\r\n',
+        'oid_a_k6': b'DELAY 50\r\n',
+        'oid_other': b'z1 X\nz20 Y\n',
+    }
+    b_legacy = git_layout.build_tree_snapshot(git_layout.parse_tree_entries(ls_before, 'pads/desk/'), blobs)
+    a_legacy = git_layout.build_tree_snapshot(git_layout.parse_tree_entries(ls_after, 'pads/desk/'), blobs)
+    d_legacy = infer_post_pull_layout(b_legacy, a_legacy, old_is_pro=False)
+    assert d_legacy.verdict == LayoutVerdict.SWITCH and d_legacy.is_pro is True
+
 
 def _random_profiles(rng: random.Random, *, is_pro: bool) -> list[dp_profile]:
     pro_shared_slots = [DP20_TO_DP24_LOOKUP_0IDX[i] for i in range(15)]
@@ -194,7 +221,7 @@ def _apply_random_edits(rng: random.Random, profiles: list[dp_profile], *, targe
 def test_random_trees_never_silently_pick_wrong_layout(tmp_path: Path) -> None:
     rng = random.Random(20261222)
     counts = {'silent_keep': 0, 'silent_switch': 0, 'unclear': 0, 'silent_wrong': 0}
-    trials = 500
+    trials = 1000
     settings = dp_global_settings()
     for trial in range(trials):
         old_is_pro = rng.choice([True, False])
@@ -233,4 +260,4 @@ def test_random_trees_never_silently_pick_wrong_layout(tmp_path: Path) -> None:
             counts['silent_switch'] += 1
 
     assert counts['silent_wrong'] == 0, counts
-    assert counts['silent_keep'] > 100 and counts['silent_switch'] > 100, counts
+    assert counts['silent_keep'] > 300 and counts['silent_switch'] > 300, counts

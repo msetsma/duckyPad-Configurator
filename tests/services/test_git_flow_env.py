@@ -293,3 +293,48 @@ def test_pyinstaller_library_paths_are_restored_in_git_env(monkeypatch: pytest.M
     monkeypatch.setattr('sys.frozen', False, raising=False)
     git.inspect(str(repo))
     assert captured[0]['LD_LIBRARY_PATH'] == '/tmp/_MEI12345'
+
+
+def test_macos_xcode_select_errors_and_bare_repo_and_trailing_slash_ceiling(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / 'repo'
+    (repo / '.git').mkdir(parents=True)
+
+    # Missing/timed-out xcode-select still refuses to launch /usr/bin/git.
+    for exc in (FileNotFoundError('xcode-select'), subprocess.TimeoutExpired(['xcode-select', '-p'], 5.0)):
+
+        def failing_runner(
+            args: Sequence[str],
+            *,
+            env: Mapping[str, str],
+            input_bytes: bytes | None = None,
+            timeout: float | None = None,
+            err: Exception = exc,
+        ) -> subprocess.CompletedProcess[bytes]:
+            del env, input_bytes, timeout
+            if 'xcode-select' in args[0]:
+                raise err
+            raise AssertionError(f'/usr/bin/git must never be started: {args}')
+
+        git = SystemGit(platform='darwin', which=lambda _: '/usr/bin/git', runner=failing_runner)
+        status = git.inspect(str(repo))
+        assert status.kind == GitRepoKind.UNAVAILABLE
+        assert status.error is not None and 'xcode-select --install' in status.error
+
+    # Trailing slash in GIT_CEILING_DIRECTORIES still stops before parent/.git.
+    child = repo / 'nested'
+    child.mkdir()
+    monkeypatch.setenv('GIT_CEILING_DIRECTORIES', str(repo) + '/')
+    no_call_git = SystemGit(
+        platform='linux',
+        which=lambda _: '/usr/bin/git',
+        runner=lambda args, **_kw: (_ for _ in ()).throw(AssertionError(f'unexpected call: {args}')),
+    )
+    assert no_call_git.inspect(str(child)).kind == GitRepoKind.NOT_REPO
+
+    # Bare repository (HEAD + objects/) still invokes git so it reports the real Git error.
+    bare = tmp_path / 'bare.git'
+    _git(tmp_path, 'init', '--bare', str(bare))
+    monkeypatch.delenv('GIT_CEILING_DIRECTORIES', raising=False)
+    assert SystemGit().inspect(str(bare)).kind == GitRepoKind.ERROR

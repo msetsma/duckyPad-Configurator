@@ -17,6 +17,13 @@ def test_peer_refuses_non_temporary_app_data_folder(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match='Refusing to run test helper Peer'):
         ensure_temp_app_data(fake_home / 'duckypad_config', temp_root=fake_temp)
 
+    # Prefix-similar sibling directory, temp_root itself, and '..' traversal must all be rejected.
+    sibling = tmp_path / 'temp_root_evil'
+    sibling.mkdir()
+    for bad in (sibling / 'duckypad_config', fake_temp, fake_temp / '..' / 'real_user_home' / 'duckypad_config'):
+        with pytest.raises(RuntimeError, match='Refusing to run test helper Peer'):
+            ensure_temp_app_data(bad, temp_root=fake_temp)
+
     # Subdirectory inside temp_root is allowed.
     ensure_temp_app_data(fake_temp / 'sandbox' / 'duckypad_config', temp_root=fake_temp)
 
