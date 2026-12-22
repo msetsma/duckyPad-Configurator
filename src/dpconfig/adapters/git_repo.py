@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Protocol
 
 from dpconfig.adapters import text_io
-from dpconfig.adapters.console_log import console
 from dpconfig.domain import git_rules
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_rules import GitRepoKind, GitStatus
@@ -60,7 +59,6 @@ class GitAdapter(Protocol):
     def remote_upstream_sha(self, repo_root: str, *, timeout: float | None = None) -> str | None: ...
     def prepare_commit(self, repo_root: str) -> StagedCommit: ...
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome: ...
-    def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str: ...
     def fetch(self, repo_root: str) -> None: ...
     def resolve_ref_or_none(self, repo_root: str, ref: str) -> str | None: ...
     def incoming_changes(self, repo_root: str, target_sha: str) -> tuple[tuple[str, str], ...]: ...
@@ -412,10 +410,6 @@ class SystemGit:
 
     def _finish_commit(self, repo_root: str, staged: StagedCommit) -> CommitOutcome:
         committed_tree = self._run(repo_root, 'rev-parse', '--verify', 'HEAD^{tree}').stdout.strip()
-        try:
-            self._refresh_stat_only(repo_root)
-        except GitError as exc:
-            console.warning('post-commit index refresh skipped: %s', exc)
         return CommitOutcome(self._last_commit(repo_root), tree_changed=committed_tree != staged.tree_sha)
 
     def _build_only_index(
@@ -484,6 +478,21 @@ class SystemGit:
         if fresh.tree_sha != staged.tree_sha:
             raise GitError('Files changed while waiting for confirmation. Review changes and commit again.')
 
+    def _lock_error(self, repo_root: str, operation: str, exc: GitError) -> GitError | None:
+        lock_path = self._index_lock_path(repo_root)
+        if lock_path is None or not lock_path.exists():
+            return None
+        if 'timed out' in str(exc):
+            return GitError(
+                f'{exc} A Git lock file was left behind: {lock_path}\n\n'
+                'Wait for any running Git process to finish, or remove that lock file before trying again.'
+            )
+        return GitError(
+            f'{operation} failed because a lock file exists: {lock_path}\n\n'
+            'Another Git process may be running, or an earlier Git command stopped unexpectedly. '
+            'Wait for it to finish, or remove that lock file before trying again.'
+        )
+
     def finalize_commit(self, repo_root: str, message: str, staged: StagedCommit) -> CommitOutcome:
         if not staged.tree_sha:
             raise GitError('Nothing to commit: working tree is clean.')
@@ -495,27 +504,10 @@ class SystemGit:
         except GitError as exc:
             if self.head_sha(repo_root) != staged.head_sha:
                 return self._finish_commit(repo_root, staged)
-            lock_path = self._index_lock_path(repo_root)
-            if lock_path is not None and lock_path.exists():
-                if 'timed out' in str(exc):
-                    raise GitError(
-                        f'{exc} A Git lock file was left behind: {lock_path}\n\n'
-                        'Wait for any running Git process to finish, or remove that lock file before trying again.'
-                    ) from exc
-                raise GitError(
-                    f'Git commit failed because a lock file exists: {lock_path}\n\n'
-                    'Another Git process may be running, or an earlier Git command stopped unexpectedly. '
-                    'Wait for it to finish, or remove that lock file before trying again.'
-                ) from exc
+            if lock_error := self._lock_error(repo_root, 'Git commit', exc):
+                raise lock_error from exc
             raise
         return self._finish_commit(repo_root, staged)
-
-    def commit(self, repo_root: str, message: str, paths: Sequence[str] = ()) -> str:
-        del paths
-        staged = self.prepare_commit(repo_root)
-        if not staged.staged_paths:
-            raise GitError('Nothing to commit: working tree is clean.')
-        return self.finalize_commit(repo_root, message, staged).summary
 
     def fetch(self, repo_root: str) -> None:
         self._run(repo_root, 'fetch')
@@ -559,8 +551,13 @@ class SystemGit:
         return tuple(sorted(folders))
 
     def merge_ff_only(self, repo_root: str, target_sha: str) -> str:
-        self._refresh_stat_only(repo_root)
-        return self._run(repo_root, 'merge', '--ff-only', '--no-overwrite-ignore', target_sha).stdout.strip()
+        try:
+            self._refresh_stat_only(repo_root)
+            return self._run(repo_root, 'merge', '--ff-only', '--no-overwrite-ignore', target_sha).stdout.strip()
+        except GitError as exc:
+            if lock_error := self._lock_error(repo_root, 'Git pull', exc):
+                raise lock_error from exc
+            raise
 
     def _config_all(self, repo_root: str, key: str) -> tuple[str, ...]:
         out = self._run(repo_root, 'config', '--get-all', key, allow=(1,)).stdout

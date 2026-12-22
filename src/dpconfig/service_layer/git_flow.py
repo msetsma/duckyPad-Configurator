@@ -402,6 +402,20 @@ def _revalidate_before_merge(
         raise GitError('Pull would overwrite ignored local files:\n\n' + '\n'.join(ignored))
 
 
+def _merge_may_have_changed_tree(session: Session, ports: GitPorts, root: str, pinned: _PinnedHead) -> bool:
+    try:
+        if ports.file_job(partial(ports.git.head_sha, root)) != pinned.sha:
+            return True
+        if ports.file_job(partial(ports.git.in_progress_operation, root)) is not None:
+            return True
+        if ports.disk_changed_files() != ():
+            return True
+        current = inspect_session(session, ports.git, ports.file_job)
+    except GitError:
+        return True
+    return current is None or current.kind != GitRepoKind.REPO or bool(current.changed_files) or current.has_conflicts
+
+
 def _apply_fetched_pull(
     session: Session, ports: GitPorts, state: GitStatus, root: str, pinned: _PinnedHead, *, target_sha: str
 ) -> tuple[bool, GitStatus | None, _PinnedHead]:
@@ -416,7 +430,8 @@ def _apply_fetched_pull(
     try:
         ports.file_job(partial(ports.git.merge_ff_only, root, target_sha))
     except GitError:
-        ports.invalidate_loaded()
+        if _merge_may_have_changed_tree(session, ports, root, pinned):
+            ports.invalidate_loaded()
         raise
     if not ports.reload_tree():
         ports.invalidate_loaded()

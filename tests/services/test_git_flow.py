@@ -162,7 +162,7 @@ def test_push_pull_sync_and_protected_deletions(peer: Peer, tmp_path: Path) -> N
     text_io.write_text(folder / 'profile_info.txt', '1 Keep\n2 Remove\n')
     text_io.write_text(keep / 'key3.txt', 'REM orphan\n')
     git = SystemGit()
-    git.commit(str(local), 'initial', git.inspect(str(local)).changed_files)
+    git.finalize_commit(str(local), 'initial', git.prepare_commit(str(local)))
     _git(local, 'push', '-u', 'origin', 'main')
     _git(tmp_path, 'clone', str(remote), str(other))
     opened = _command(peer, 'open_folder', [True, True], path=str(folder))
@@ -186,7 +186,7 @@ def test_push_pull_sync_and_protected_deletions(peer: Peer, tmp_path: Path) -> N
     _git(other, 'rm', '-r', 'pads/desk/profile_Remove')
     text_io.write_text(desk / 'profile_info.txt', '1 Keep\n')
     text_io.write_text(desk / 'profile_Keep/key3.txt', 'REM edited\n')
-    git.commit(str(other), 'remove profile', git.inspect(str(other)).changed_files)
+    git.finalize_commit(str(other), 'remove profile', git.prepare_commit(str(other)))
     git.push(str(other))
     refused = _command(peer, 'git_pull', [False])
     assert refused['questions'][0]['title'] == 'Protected files in pull'

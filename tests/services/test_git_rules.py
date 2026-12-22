@@ -4,19 +4,19 @@ from dpconfig.domain.git_rules import StringHit
 
 def test_password_warning_only_identifies_commands_and_locations() -> None:
     key = 'profile_Work/KEY1-release.TXT'
-    hits = rules.scan_script_strings(
+    hits = rules.scan_script_blobs(
         {
             key: (
-                'REM substring note\nVAR $MY_STRING = 1\nDELAY 42\n'
-                'REM STRING private\n// STRING private\nSTRING  \n  STRING private\nstringln private\n'
-                'STRING_DELAY 20 private\nSTRINGLN_DELAY 20 private\n'
-                'STRING_BLOCK\nprivate\nEND_STRING\nSTRINGLN_BLOCK\nprivate\nEND_STRINGLN\n'
-                'DEFINE TYPE STRING\nDEFINE PIN 846291\nUSE_UH\n'
+                b'REM substring note\nVAR $MY_STRING = 1\nDELAY 42\n'
+                b'REM STRING private\n// STRING private\nSTRING  \n  STRING private\nstringln private\n'
+                b'STRING_DELAY 20 private\nSTRINGLN_DELAY 20 private\n'
+                b'STRING_BLOCK\nprivate\nEND_STRING\nSTRINGLN_BLOCK\nprivate\nEND_STRINGLN\n'
+                b'DEFINE TYPE STRING\nDEFINE PIN 846291\nUSE_UH\n'
             ),
-            'user_header.txt': 'DEFINE HEADER_SECRET private\nDEFINE PIN 1234\n',
-            'notes.txt': 'STRING private',
+            'user_header.txt': b'DEFINE HEADER_SECRET private\nDEFINE PIN 1234\n',
+            'notes.txt': b'STRING private',
         }
-    )
+    ).hits
     assert hits == (
         StringHit(key, 4, 'STRING'),
         StringHit(key, 5, 'STRING'),
@@ -38,12 +38,12 @@ def test_password_warning_only_identifies_commands_and_locations() -> None:
     assert 'passwords' in warning and f'{key}:14' in warning and 'And 2 more.' in warning
     full_warning = rules.format_password_warning(hits, limit=20)
     assert 'user_header.txt:1' in full_warning and 'user_header.txt:2' in full_warning and 'private' not in full_warning
-    assert rules.scan_script_strings(
+    assert rules.scan_script_blobs(
         {
-            'profile_Work/key1.txt': 'DEFINE DONE END_REM\nREM_BLOCK\nDONE\nSTRING synthetic_pw\n',
-            'profile_Work/key2.txt': 'STRING_BLOCK\nsecret\nEND_STRING // end\nDELAY 10\n',
+            'profile_Work/key1.txt': b'DEFINE DONE END_REM\nREM_BLOCK\nDONE\nSTRING synthetic_pw\n',
+            'profile_Work/key2.txt': b'STRING_BLOCK\nsecret\nEND_STRING // end\nDELAY 10\n',
         }
-    ) == (
+    ).hits == (
         StringHit('profile_Work/key1.txt', 1, 'DEFINE'),
         StringHit('profile_Work/key1.txt', 4, 'STRING'),
         StringHit('profile_Work/key2.txt', 1, 'STRING_BLOCK'),

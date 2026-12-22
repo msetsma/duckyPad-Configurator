@@ -521,3 +521,36 @@ def test_unborn_commit_empty_and_unreachable_remote_without_upstream(peer: Peer,
     assert 'separate history' in cancelled_other['questions'][0]['message'].lower()
     assert 'origin/other' in cancelled_other['questions'][0]['message']
     assert cancelled_other['git']['unborn'] is True
+
+
+def test_pull_names_index_lock_and_keeps_editing_enabled_when_unchanged(peer: Peer, tmp_path: Path) -> None:
+    remote, local, other = _clone_pair(tmp_path)
+    desk = _profile(local, 'Desk')
+    text_io.write_text(local / 'profile_info.txt', '1 Desk\n')
+    text_io.write_text(desk / 'key1.txt', 'DELAY 10\n')
+    _git(local, 'add', '.')
+    _git(local, 'commit', '-m', 'base')
+    _git(local, 'push', '-u', 'origin', 'main')
+    _git(tmp_path, 'clone', str(remote), str(other))
+    text_io.write_text(other / 'profile_Desk' / 'key1.txt', 'DELAY 99\n')
+    _git(other, 'add', 'profile_Desk/key1.txt')
+    _git(other, 'commit', '-m', 'incoming')
+    _git(other, 'push', 'origin', 'main')
+
+    _command(peer, 'open_folder', [True, True], path=str(local))
+    lock = local / '.git' / 'index.lock'
+    lock.write_bytes(b'lock')
+
+    failed = _command(peer, 'git_pull', [None])
+    assert failed['questions'][0]['kind'] == 'showerror'
+    assert 'index.lock' in failed['questions'][0]['message']
+    assert lock.exists()
+    assert failed['editable'] is True
+    assert failed['target_unknown'] is False
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 10\n'
+
+    lock.unlink()
+    pulled = _command(peer, 'git_pull')
+    assert pulled['questions'] == []
+    assert pulled['editable'] is True
+    assert text_io.read_text(desk / 'key1.txt') == 'DELAY 99\n'

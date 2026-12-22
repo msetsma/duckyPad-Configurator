@@ -44,6 +44,14 @@ describe('Git in the Device room', () => {
     expect(button('Git sync')).toBeDisabled();
   });
 
+  it('shows the real reason when Git is unavailable because the installed version is too old', async () => {
+    const reason = 'Git 2.26 or newer is required (found 2.20.1). Update Git and refresh.';
+    const { section, button } = await start({ ...NO_REPO, kind: 'unavailable', error: reason });
+    expect(section.getByText(reason)).toBeInTheDocument();
+    expect(section.queryByText(/Install Git and add it to your PATH/)).not.toBeInTheDocument();
+    expect(button('Initialize Git repository')).toBeDisabled();
+  });
+
   it('shows branch status and shares disabled states with all six palette commands', async () => {
     const { core, user, section, button } = await start(REPO);
     expect(section.getByText('Working tree clean')).toBeInTheDocument();

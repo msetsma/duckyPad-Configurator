@@ -4,6 +4,7 @@
 write, sync and device backup run against a local folder in ``tmp_path``.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -12,11 +13,13 @@ from link_support import make_symlink
 from profile_support import add_blank_key
 from save_fakes import GuiStub, SaveRun, make_save_run
 
-from dpconfig.adapters import link_check
+from dpconfig.adapters import link_check, sync_scan
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.duck_objs import dp_profile
-from dpconfig.domain.save_scope import SaveScope
+from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
+from dpconfig.domain.file_op import DpFileOp, FileAction
+from dpconfig.domain.save_scope import SaveScope, make_save_scope
+from dpconfig.domain.sync_plan import op_rel_path
 from dpconfig.service_layer import file_sync, save_flow
 
 
@@ -196,3 +199,121 @@ def test_linked_files_of_no_folder(tmp_path: Path) -> None:
     scope = SaveScope(folders=frozenset(), files=frozenset(), protected=frozenset())
     assert link_check.linked_files(str(tmp_path / 'gone'), scope) == ()
     assert link_check.linked_files('', scope) == ()
+
+
+@pytest.mark.parametrize('linked', ['profile_Straße/notes.txt', 'profile_Straße/sub/deep.txt'])
+def test_unicode_casefold_sibling_folder_still_refuses_links(tmp_path: Path, outside: Path, linked: str) -> None:
+    """``profile_Straße`` is not paired with ``profile_Strasse`` by sync_plan, so Save would RMDIR it."""
+    root = tmp_path / 'unicode_target'
+    (root / 'profile_Strasse').mkdir(parents=True)
+    link = root / linked
+    link.parent.mkdir(parents=True, exist_ok=True)
+    make_symlink(link, outside)
+    before = sorted(root.rglob('*'))
+
+    device = DuckyPadDevice()
+    device.device_type = device.dp24
+    device.connection_type = device.local_dir
+    profile = dp_profile()
+    profile.name = 'Strasse'
+    add_blank_key(profile, 0)
+    state = make_session(device=device, profiles=[profile], root_path=str(root))
+    gui = GuiStub()
+    make_save_run(tmp_path, gui, state, apply_sync=file_sync.apply_sync).save_click()
+    _assert_refused(tmp_path, gui, save_flow.linked_profiles_text((), 'folder', (linked,)))
+    assert outside.read_bytes() == OUTSIDE_TEXT
+    assert sorted(root.rglob('*')) == before
+
+
+def test_uppercase_state_file_link_refuses(tmp_path: Path, outside: Path, target: Path) -> None:
+    make_symlink(target / 'profile_Main' / 'STATE_DPP.SPS', outside)
+    gui = GuiStub()
+    _run(tmp_path, gui, target).save_click()
+    _assert_refused(tmp_path, gui, save_flow.linked_profiles_text((), 'folder', ('profile_Main/STATE_DPP.SPS',)))
+    assert outside.read_bytes() == OUTSIDE_TEXT
+
+
+def _sync_touched_files(device_root: Path, ops: Sequence[DpFileOp]) -> set[str]:
+    touched: set[str] = set()
+    for op in ops:
+        rel = op_rel_path(op)
+        if op.action in {FileAction.COPY_FILE, FileAction.DELETE_FILE}:
+            touched.add(rel)
+        elif op.action == FileAction.RMDIR:
+            folder = device_root / rel
+            if folder.is_dir():
+                for child in folder.rglob('*'):
+                    if child.is_file():
+                        touched.add(child.relative_to(device_root).as_posix())
+    return touched
+
+
+def test_save_scope_covers_every_file_sync_plan_writes_or_deletes(tmp_path: Path) -> None:
+    device = tmp_path / 'device'
+    model = tmp_path / 'model'
+    device_files = (
+        'profile_info.txt',
+        'notes.txt',
+        'keymaps/key1.txt',
+        'profile_Strasse/config.txt',
+        'profile_Strasse/key1.txt',
+        'profile_Strasse/key9.txt',
+        'profile_Strasse/notes.txt',
+        'profile_Strasse/sub/deep.txt',
+        'profile_Strasse/state_dpp.sps',
+        'profile_desk/config.txt',
+        'profile_desk/key1.txt',
+        'profile_desk/notes.txt',
+        'profile_desk/sub/deep.txt',
+        'profile_Straße/config.txt',
+        'profile_Straße/notes.txt',
+        'profile_Straße/sub/deep.txt',
+        'profile_Removed/notes.txt',
+        'profile_Removed/sub/keep.txt',
+        'profile_Removed/sub/drop.txt',
+        'profile_Unlisted/key1.txt',
+    )
+    for rel in device_files:
+        path = device / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('old\n', encoding='utf-8')
+    for rel in (
+        'profile_info.txt',
+        'profile_Strasse/config.txt',
+        'profile_Strasse/key1.txt',
+        'profile_DESK/config.txt',
+        'profile_DESK/key1.txt',
+    ):
+        path = model / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('new\n', encoding='utf-8')
+
+    protected = frozenset({'profile_Removed/sub/keep.txt', 'profile_Unlisted'})
+    profiles = []
+    for name in ('Strasse', 'DESK'):
+        profile = dp_profile()
+        profile.name = name
+        add_blank_key(profile, 0)
+        profiles.append(profile)
+    scope = make_save_scope(profiles, dp_global_settings(), DuckyPadDevice().dp24, protected)
+    ops = sync_scan.get_file_sync_ops(str(device), str(model), protected)
+
+    for rel in sorted(_sync_touched_files(device, ops)):
+        assert scope.may_touch(rel), f'may_touch missed sync target: {rel}'
+        parts = rel.split('/')
+        for depth in range(1, len(parts)):
+            ancestor = '/'.join(parts[:depth])
+            assert scope.may_enter(ancestor), f'may_enter missed ancestor {ancestor} of {rel}'
+
+    untouched = (
+        'notes.txt',
+        'keymaps/key1.txt',
+        'profile_Strasse/notes.txt',
+        'profile_Strasse/sub/deep.txt',
+        'profile_desk/notes.txt',
+        'profile_desk/sub/deep.txt',
+        'profile_Removed/sub/keep.txt',
+        'profile_Unlisted/key1.txt',
+    )
+    for rel in untouched:
+        assert not scope.may_touch(rel), f'may_touch unexpectedly true for untouched: {rel}'

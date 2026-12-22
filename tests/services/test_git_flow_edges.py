@@ -488,6 +488,26 @@ def _setup_two_branch_repo(tmp_path: Path) -> tuple[Path, Path, Path, Path, str,
     return remote, local, other, desk, side_remote_before, same_sha_before
 
 
+def _assert_switch_during_preview(peer: Peer, local: Path, same_sha_before: str) -> None:
+    def switch_during_preview(q: dict[str, Any]) -> None:
+        if q['kind'] == 'save_preview':
+            _git(local, 'switch', 'same_sha')
+
+    refused_preview = _command(
+        peer, 'git_commit', [True, True, None], on_question=switch_during_preview, message='preview switch'
+    )
+    assert refused_preview['questions'][-1]['kind'] == 'showerror'
+    assert 'HEAD changed' in refused_preview['questions'][-1]['message']
+    assert _git(local, 'rev-parse', 'refs/heads/same_sha') == same_sha_before
+    # dpc-fdl: Save writes the editor edits onto same_sha's working tree before Commit rechecks HEAD and refuses.
+    assert (local / 'user_header.txt').is_file()
+    assert refused_preview['git']['branch'] == 'same_sha'
+    assert refused_preview['git']['dirty_count'] >= 1
+    _git(local, 'checkout', '--', '.')
+    (local / 'user_header.txt').unlink(missing_ok=True)
+    _git(local, 'switch', 'main')
+
+
 def test_branch_switch_or_merge_during_early_questions_aborts_commit_pull_and_sync(peer: Peer, tmp_path: Path) -> None:
     remote, local, other, desk, side_remote_before, same_sha_before = _setup_two_branch_repo(tmp_path)
 
@@ -515,18 +535,7 @@ def test_branch_switch_or_merge_during_early_questions_aborts_commit_pull_and_sy
     _git(local, 'merge', '--abort')
     _command(peer, 'git_refresh')
 
-    def switch_during_preview(q: dict[str, Any]) -> None:
-        if q['kind'] == 'save_preview':
-            _git(local, 'switch', 'same_sha')
-
-    refused_preview = _command(
-        peer, 'git_commit', [True, True, None], on_question=switch_during_preview, message='preview switch'
-    )
-    assert refused_preview['questions'][-1]['kind'] == 'showerror'
-    assert _git(local, 'rev-parse', 'refs/heads/same_sha') == same_sha_before
-    _git(local, 'checkout', '--', '.')
-    (local / 'user_header.txt').unlink(missing_ok=True)
-    _git(local, 'switch', 'main')
+    _assert_switch_during_preview(peer, local, same_sha_before)
 
     _command(peer, 'open_folder', [True, True], path=str(local))
     _command(peer, 'store_header', text='REM sync edit\n')

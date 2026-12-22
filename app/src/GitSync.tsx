@@ -9,7 +9,7 @@ import { CommandButton } from './shell/CommandButton';
 function RepositoryStatus({ git }: { git: GitView | null }) {
   if (!git) return <p className="room-note">Open a local profile folder or pad copy to use Git.</p>;
   if (git.kind === 'not_repo') return <p className="room-note">Initialize a repository to keep a history of this folder.</p>;
-  if (git.kind === 'unavailable') return <p className="room-note">Install Git and add it to your PATH, then refresh.</p>;
+  if (git.kind === 'unavailable') return <p className="room-note">{git.error ?? 'Install Git and add it to your PATH, then refresh.'}</p>;
   if (git.kind === 'error') return <p className="room-note">{git.error ?? 'Check the repository in Git and refresh.'}</p>;
   return (
     <>

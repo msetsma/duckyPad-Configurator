@@ -29,7 +29,6 @@ __all__ = [
     'parse_porcelain_v2',
     'profile_folder_name',
     'scan_script_blobs',
-    'scan_script_strings',
     'stageable_paths',
 ]
 
@@ -237,10 +236,6 @@ def _script_hits(path: str, text: str) -> Iterator[StringHit]:
                 first_printable_line = number
     if first_printable_line is not None and (printable_count >= _PRINTABLE_KEY_THRESHOLD or has_repeatable_block):
         yield StringHit(path, first_printable_line, 'KEY_SEQUENCE')
-
-
-def scan_script_strings(files: Mapping[str, str]) -> tuple[StringHit, ...]:
-    return tuple(hit for path, text in files.items() if is_script_path(path) for hit in _script_hits(path, text))
 
 
 def scan_script_blobs(files: Mapping[str, bytes]) -> ScriptScan:
