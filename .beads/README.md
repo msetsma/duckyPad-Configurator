@@ -32,6 +32,7 @@ Work on one machine at a time. Have agents finish or pause, run `bd sync --remot
 2. Run `git ls-remote git@github.com:msetsma/duckyPad-Configurator-issues.git` **from your home folder**. On a computer with multiple GitHub keys, access can work inside a project folder and fail elsewhere. Beads needs access from both.
 3. In the main checkout, run `bd bootstrap --dry-run`. Expect a clone from `msetsma/duckyPad-Configurator-issues` on a fresh machine. If it proposes a fresh empty database, stop.
 4. Run `bd bootstrap --yes` once in that checkout. Verify `bd dolt remote list` and `bd list --status all --limit 0`. In linked worktrees, `bd where` should point to the same database. Start new work from current master so the agent instructions are present.
+5. If you use Codex, open it in the main checkout, run `/hooks` and trust this repo's hook. Codex skips the hook until you trust it, and again after the hook changes. In a linked worktree, Codex runs the main checkout's copy of the hook, so keep that checkout on current master.
 
 ## If something is wrong
 
