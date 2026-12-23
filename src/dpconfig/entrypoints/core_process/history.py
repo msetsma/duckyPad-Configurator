@@ -1,9 +1,10 @@
 """Undo and redo of the editor's model edits (owner round 2, items 20 and 35).
 
-The core keeps the history: before an edit that can change the profiles (``LABELS`` names those commands) the
-editor takes a ``Snapshot`` (a deep copy of every profile, with the selection); after it, the step is kept when the
-model changed (``model_snapshot.take_snapshot`` differs). ``undo`` puts the step's copy back and selects where the
-edit was; ``redo`` does the reverse. A new edit clears the redo list.
+The core keeps the history: before a command that can change the profiles in place the editor takes a ``Snapshot``
+(a deep copy of every profile, with the selection); after it, the step is kept when the model changed
+(``model_snapshot.take_snapshot`` differs). ``undo`` puts the step's copy back and selects where the edit was;
+``redo`` does the reverse. A new edit clears the redo list. ``LABELS`` must name every such command, the operation
+Import too: an undo puts the whole list back, so it would also take away a change that made no step (dpc-1gy).
 
 Text typed into one key coalesces: a name or script edit of the same slot right after another one (a key made on an
 empty slot by its first letters is one) joins the step before it, so one undo outside the code editor takes a new
@@ -23,6 +24,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     DuplicateKey,
     DuplicateProfile,
     EditHistory,
+    ImportProfile,
     MoveKey,
     MoveProfile,
     MoveProfileTo,
@@ -57,6 +59,7 @@ MAX_STEPS = 100
 LABELS: dict[type[Record], str] = {
     NewProfile: 'new profile',
     DuplicateProfile: 'duplicate profile',
+    ImportProfile: 'import profile',
     RenameProfile: 'rename profile',
     RemoveProfile: 'remove profile',
     MoveProfile: 'move profile',

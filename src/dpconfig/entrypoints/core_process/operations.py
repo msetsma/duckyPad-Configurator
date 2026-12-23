@@ -357,12 +357,12 @@ class Operations:
             session.open_copy(None)
 
     def import_profile(self, command: ImportProfile) -> None:
-        """Import (refused until a load): ``save_flow.import_profile``."""
-        del command
+        """Import (refused until a load): ``save_flow.import_profile``, a step of its own for ``undo``."""
         if not self._editor.view.editable:
             self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
-        save_flow.import_profile(self._app.session, offload.offload_save(self.save_ports(), self._app.jobs))
+        ports = offload.offload_save(self.save_ports(), self._app.jobs)
+        self._editor.recorded(lambda _command: save_flow.import_profile(self._app.session, ports), command)
 
     def export_profiles(self, command: ExportProfiles) -> None:
         """Export, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""

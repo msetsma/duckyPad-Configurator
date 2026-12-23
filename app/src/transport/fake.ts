@@ -437,6 +437,7 @@ export class FakeCore implements Transport {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
           if (!this.state.editable)
             return void await this.ask({ kind: 'showerror', title: 'Error', message: 'Nothing to import into or export yet.' });
+          this.beforeEdit(msg.id, command); // again: Import's step starts after the flushed text
           const names = this.state.profile_names;
           if (command.name === 'export_profiles') {
             if (command.profiles.some((row) => !names[row])) return 'invalid';

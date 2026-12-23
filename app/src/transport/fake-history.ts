@@ -7,6 +7,7 @@ import type { ScriptsCopy } from './fake-script-editor';
 export const HISTORY_LABELS: Partial<Record<Command['name'], string>> = {
   new_profile: 'new profile',
   duplicate_profile: 'duplicate profile',
+  import_profile: 'import profile',
   rename_profile: 'rename profile',
   remove_profile: 'remove profile',
   move_profile: 'move profile',

@@ -424,8 +424,8 @@ export interface RemoveKey {
  * Undo the last model edit, shown as ``State.history.undo`` (owner round 2, items 20 and 35; ``history``).
  *
  * Every profile and key edit is undoable: a key made on an empty slot (with the text typed into it), Remove key,
- * a rename, a colour, the options, a key moved or pasted, a profile added, duplicated, renamed, moved or removed,
- * and the profile settings. The model goes back as it was and the selection goes where the edit was.
+ * a rename, a colour, the options, a key moved or pasted, a profile added, imported, duplicated, renamed, moved or
+ * removed, and the profile settings. The model goes back as it was and the selection goes where the edit was.
  * ``invalid`` when ``State.history.undo`` is None.
  */
 export interface Undo {
