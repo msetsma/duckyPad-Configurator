@@ -100,6 +100,7 @@ def select_root_folder(
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, f'{e}{hint}')
         return False
     state.root_path = root_path
+    state.loads += 1
     ports.status.set('Selected: ' + root_path)
     state.profiles = loaded.profiles
     state.skipped_on_load.loaded(loaded.report)
@@ -148,6 +149,7 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     if state.profiles is before.profiles:
         return
     state.root_path = before.root_path
+    state.loads += 1
     state.profiles = before.profiles
     state.settings.user_header_line_list = before.user_header
     state.skipped_on_load = before.skipped

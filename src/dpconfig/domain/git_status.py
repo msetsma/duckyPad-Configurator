@@ -31,7 +31,8 @@ _PATH_FIELD = {'1': 8, 'u': 10}  # the field of a "git status --porcelain=v2" re
 class GitStatus:
     """One look at the repository; ``changed`` holds paths from ``root``, only those in the profile folder.
 
-    ``upstream`` is the remote branch only while Git can compare with it; ``remote`` is where a push goes.
+    ``upstream`` is the remote branch only while Git can compare with it; ``remote`` is where a push goes:
+    a remote's name, or a URL when the config gives one; ``remote_urls`` holds every address of it.
     """
 
     root: str
@@ -44,7 +45,7 @@ class GitStatus:
     has_commits: bool = True
     last_commit: str | None = None
     remote: str | None = None
-    remote_url: str | None = None
+    remote_urls: tuple[str, ...] = ()
 
 
 def parse_status(output: str, root: str) -> GitStatus:

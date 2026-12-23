@@ -180,6 +180,7 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     session.device.connection_type = scratch.device.connection_type
     session.device.info_dict = None
     session.root_path = scratch.root_path
+    session.loads += 1
     session.profiles = scratch.profiles
     session.settings.user_header_line_list = scratch.settings.user_header_line_list
     session.skipped_on_load = scratch.skipped_on_load

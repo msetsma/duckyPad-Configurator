@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 
 from dpconfig.adapters.git_cli import GitCli
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines
+from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines, without_secrets
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
@@ -36,12 +36,14 @@ DIVERGED_TEXT = (
     'Merge or rebase in Git, then open the folder again.'
 )
 RELOAD_TITLE = 'Pulled, but the folder did not load'
-RELOAD_TEXT = 'The files on disk changed. Editing is off so a Save cannot replace them. Fix the files, then open the folder again.'
+RELOAD_TEXT = (
+    'The files on disk changed. Editing and Deploy are off until it loads. Fix the files, then open the folder again.'
+)
 
 
 @dataclass(frozen=True)
 class GitPorts:
-    """``save`` is the app's Save, ``reload`` loads the folder again (True when it loaded), ``lock`` turns editing off."""
+    """``save`` is the app's Save, ``reload`` loads the folder again (True when it loaded), ``lock`` stops edits and Deploy."""
 
     dialogs: SaveDialogs
     status: StatusLine
@@ -108,7 +110,8 @@ def push(session: Session, ports: GitPorts) -> None:
     """Push the branch; one that was never pushed is published after a question."""
     status = _look(session, ports)
     publish_to = None if status.upstream else status.remote
-    where = f'{publish_to} ({parse_url(status.remote_url or "")[0]})'
+    names = ' and '.join(parse_url(url)[0] for url in status.remote_urls)
+    where = f'{without_secrets(publish_to or "")} ({names})'
     if publish_to and not ports.dialogs.askokcancel(
         'Publish this branch?',
         f'{status.branch or "This commit"} is not on {where} yet. Push puts it there.',

@@ -22,7 +22,9 @@ export function nextKeyIndex(index: KeyIndex, state: State): KeyIndex {
 /** The keys of every profile shown since the last load, the shown one up to date. */
 export function useKeyIndex(state: State | null): KeyIndex {
   const last = useRef<{ state: State | null; index: KeyIndex }>({ state: null, index: EMPTY });
-  if (state !== last.current.state)
-    last.current = { state, index: state ? nextKeyIndex(last.current.index, state) : last.current.index };
+  if (state !== last.current.state) {
+    const kept = state && state.loads !== last.current.state?.loads ? EMPTY : last.current.index;
+    last.current = { state, index: state ? nextKeyIndex(kept, state) : kept };
+  }
   return last.current.index;
 }

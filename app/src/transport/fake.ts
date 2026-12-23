@@ -54,6 +54,7 @@ const IDLE: Omit<State, 'version'> = {
   unsaved: false,
   target_unknown: false,
   root_path: '',
+  loads: 0,
   device_model: 'unknown',
   connection: 'none',
   profile_names: [],
@@ -384,7 +385,13 @@ export class FakeCore implements Transport {
       case 'git_pull':
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
+          const { behind } = this.git;
           this.git = await fakeGit(command, this.git, this.saveHost());
+          // A pull loads the folder again (`reload_folder`), here with another user header.
+          if (this.git.behind < behind) {
+            this.loadTree(this.state.root_path, this.state.device_model === 'pro' ? 'pro' : 'dp20', 'local_dir', FW_UNKNOWN);
+            this.publish({ user_header: 'REM pulled' });
+          }
           this.publish({ git: this.git });
         });
       case 'save':
@@ -660,7 +667,7 @@ export class FakeCore implements Transport {
     this.history.clear();
     this.publish({
       target_unknown: false, fw_update: fw, git: connection === 'local_dir' ? this.git : null,
-      root_path: root, device_model: model, connection,
+      root_path: root, loads: this.state.loads + 1, device_model: model, connection,
       profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
       selected_profile: tree.profiles.length ? 0 : null, profile: tree.profiles[0] ?? null, expansion_page: 0,
       selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,

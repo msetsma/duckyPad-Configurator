@@ -20,7 +20,7 @@ const PROFILE: ProfileView = {
 };
 
 const STATE = {
-  type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', device_model: 'pro', connection: 'local_dir',
+  type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', loads: 1, device_model: 'pro', connection: 'local_dir',
   profile_names: ['Work'], profile_summaries: [{ bg_color: '#355486', keys: 3, problems: 0 }], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
   visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null, history: { undo: null, redo: null }, clipboard: null, snippets: [],
   fw_update: { text: 'Firmware: Unknown', update_available: false },

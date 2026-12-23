@@ -91,3 +91,19 @@ it('offers Pull while Git cannot compare with the remote branch, and no Commit i
   await waitFor(() => expect(card.getByRole('button', { name: 'Commit...' })).toBeDisabled());
   expect(card.getByRole('button', { name: 'Push' })).toBeDisabled();
 });
+
+it('shows the pulled header in an open header tab, so typing cannot bring the old one back', async () => {
+  const { core, user } = await start({ ...REPO, behind: 1 });
+  await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: /^Edit/ }));
+  await user.click(await screen.findByRole('button', { name: /^User header:/ }));
+  expect(await screen.findByRole('textbox', { name: 'User header' })).not.toHaveTextContent('REM pulled');
+  await user.keyboard('{Control>}k{/Control}');
+  const palette = within(await screen.findByRole('dialog', { name: 'Command palette' }));
+  await user.type(palette.getByRole('combobox'), 'Git: Pull{Enter}');
+  await user.click(await screen.findByRole('button', { name: 'Pull' }));
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'User header' })).not.toBeInTheDocument());
+  await user.click(await screen.findByRole('button', { name: /^User header:/ }));
+  expect(await screen.findByRole('textbox', { name: 'User header' })).toHaveTextContent('REM pulled');
+  expect(core.sent.filter((sent) => sent.type === 'cmd' && sent.command.name === 'store_header').at(-1))
+    .toMatchObject({ command: { text: 'REM pulled' } });
+});

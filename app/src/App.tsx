@@ -76,9 +76,9 @@ interface FrameProps {
  */
 function useScriptCache(state: State | null) {
   const cache = useRef(new Map<string, string>());
-  const root = useRef<string | null>(null);
-  if (state && state.root_path !== root.current) {
-    root.current = state.root_path;
+  const loads = useRef<number | null>(null);
+  if (state && state.loads !== loads.current) {
+    loads.current = state.loads;
     cache.current = new Map();
   }
   const id = (profile: string, slot: number, side: ScriptTab) => `${profile}\u0000${slot}\u0000${side}`;

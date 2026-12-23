@@ -50,6 +50,7 @@ class Session:
         'clipboard',
         'device',
         'folder_is_pro',
+        'loads',
         'pad',
         'pad_changed',
         'pad_copy',
@@ -80,6 +81,7 @@ class Session:
         self.pad: Mapping[str, Any] | None = None
         self.pad_changed = False
         self.folder_is_pro = False
+        self.loads = 0
 
     def mark_saved(self) -> None:
         """The model now equals what was loaded or saved."""

@@ -53,7 +53,7 @@ describe('app frame', () => {
     // Re-send an old version by hand: the page must keep the newer one.
     act(() => {
       (fake as unknown as { emit: (m: unknown) => void }).emit({
-        type: 'state', version: 0, operation: null, unsaved: false, root_path: '',
+        type: 'state', version: 0, operation: null, unsaved: false, root_path: '', loads: 0,
         device_model: 'unknown', connection: 'none', profile_names: [],
       });
     });

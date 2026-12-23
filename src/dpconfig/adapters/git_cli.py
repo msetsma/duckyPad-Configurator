@@ -144,14 +144,17 @@ class SystemGit:
         # Git's own answer from the config: guessing here could publish a private branch to a public remote.
         ref = f'refs/heads/{state.branch}'
         own = _run(folder, 'for-each-ref', '--format=%(push:remotename)', ref).strip() if state.branch else ''
-        remote = next((name for name in (own, 'origin', *remotes) if name in remotes), None)
+        if own in {'', '.'}:  # "." is a branch that tracks a local one
+            own = next((name for name in ('origin', *remotes) if name in remotes), '')
+        # The config can also give a URL in place of a name.
+        urls = _run(folder, 'remote', 'get-url', '--push', '--all', own).splitlines() if own in remotes else [own]
         return replace(
             state,
             last_commit=_run(folder, 'log', '-1', '--no-show-signature', '--format=%h %s').strip()
             if state.has_commits
             else None,
-            remote=remote,
-            remote_url=_run(folder, 'remote', 'get-url', '--push', remote).strip() if remote else None,
+            remote=own or None,
+            remote_urls=tuple(url for url in urls if url),
         )
 
     def init(self, folder: str) -> None:

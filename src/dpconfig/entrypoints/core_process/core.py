@@ -263,6 +263,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         unsaved=session.has_unsaved_changes(),
         target_unknown=isinstance(session.saved, TargetUnknown),
         root_path=session.root_path,
+        loads=session.loads,
         device_model=_device_model(session.device),
         connection=_connection(session.device),
         profile_names=tuple(str(profile.name) for profile in session.profiles),

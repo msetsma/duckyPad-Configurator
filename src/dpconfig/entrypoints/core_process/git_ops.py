@@ -15,6 +15,7 @@ from dpconfig.domain.git_status import GitStatus, parse_url
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import Editor
 from dpconfig.entrypoints.core_process.operations import CoreGrid, Operations
+from dpconfig.entrypoints.core_process.pad_copies import refresh_list
 from dpconfig.entrypoints.core_process.protocol import (
     Connect,
     Deploy,
@@ -47,7 +48,7 @@ _CHANGES_FOLDER = (OpenFolder, Connect, OpenPadCopy, NewPadCopy, RenamePadCopy, 
 def git_view(status: GitStatus | None, error: str | None = None) -> GitView:
     """``status`` as the page gets it."""
     shown = status or GitStatus(root='')
-    name, on_github = parse_url(shown.remote_url) if shown.remote_url else (None, False)
+    name, on_github = parse_url(shown.remote_urls[0]) if shown.remote_urls else (None, False)
     return GitView(
         repo=status is not None,
         error=error,
@@ -132,12 +133,18 @@ class GitOps:
             git=self._git,
             save=lambda: self._ops.save(Save()),
             reload=self._reload,
-            lock=CoreGrid(self._editor).ui_reset,
+            lock=self._lock,
             file_job=lambda job: self._app.jobs.run(lambda _report: job()),
         )
 
+    def _lock(self) -> None:
+        """As before a load: the files are not the profiles in memory, so no edit, Save or Deploy may use either."""
+        CoreGrid(self._editor).ui_reset()
+        self._app.session.saved = None
+
     def _reload(self) -> bool:
         """Load the open folder again as the models it was open with; a pad copy as its ``pad.json`` says now."""
+        refresh_list(self._editor)
         session = self._app.session
         copy = session.pad_copy
         is_pro = session.device.device_type == session.device.dp24

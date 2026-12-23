@@ -413,6 +413,16 @@ def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
     pad.ok({'name': 'git_pull'})
     assert 'the model its pad.json names' in str(pad.asked[0][2])
     assert pad.state()['device_model'] == 'dp20'
+    assert pad.state()['pad_copies'][0]['model'] == '2020'
+
+    record.write_text('not a record', encoding='utf-8')
+    _git(tmp_path / 'pads-other', 'commit', '--all', '-m', 'Broken')
+    _git(tmp_path / 'pads-other', 'push')
+    pad.ok({'name': 'git_pull'})
+    assert pad.asked[-1][:2] == ('showwarning', git_flow.RELOAD_TITLE)
+    pad.asked.clear()
+    pad.ok({'name': 'deploy'})
+    assert pad.asked == []  # stopped before its preview: the profiles in memory are not the files
 
 
 @pytest.mark.parametrize(
@@ -493,3 +503,50 @@ def test_publish_asks_git_which_remote_a_branch_pushes_to(rig: Rig, other: Path,
     assert 'secret is not on team/x (private) yet' in str(rig.asked[0][2])
     assert _git(tmp_path / 'private.git', 'log', '-1', '--format=%s', 'secret') == 'First'
     assert 'secret' not in _git(tmp_path / 'remote.git', 'branch', '--list')
+
+
+@pytest.mark.parametrize('setting', ['branch.secret.remote', 'branch.secret.pushRemote', 'remote.pushDefault'])
+def test_publish_goes_to_a_push_remote_given_as_a_url(rig: Rig, other: Path, tmp_path: Path, setting: str) -> None:
+    del other
+    folder = rig.side.target
+    _git(tmp_path, 'init', '--bare', 'private.git')
+    _git(folder, 'switch', '--create', 'secret')
+    _git(folder, 'config', setting, (tmp_path / 'private.git').as_uri())
+    rig.asked.clear()
+    rig.ok({'name': 'git_push'})
+    assert '(private) yet' in str(rig.asked[0][2])
+    assert _git(tmp_path / 'private.git', 'log', '-1', '--format=%s', 'secret') == 'First'
+    assert 'secret' not in _git(tmp_path / 'remote.git', 'branch', '--list')
+
+
+def test_the_publish_question_hides_a_token_in_a_push_url(rig: Rig, other: Path) -> None:
+    del other
+    folder = rig.side.target
+    _git(folder, 'switch', '--create', 'secret')
+    _git(folder, 'config', 'remote.pushDefault', 'https://me:SECRET@example.invalid/x/pads.git')
+    rig.asked.clear()
+    rig.ok({'name': 'git_push'}, {'Publish this branch?': False})
+    assert 'https://example.invalid/x/pads.git (pads)' in str(rig.asked[0][2])
+
+
+def test_the_publish_question_names_every_push_url(rig: Rig, other: Path, tmp_path: Path) -> None:
+    del other
+    folder = rig.side.target
+    _git(tmp_path, 'init', '--bare', 'private.git')
+    for name in ('private.git', 'remote.git'):
+        _git(folder, 'remote', 'set-url', '--add', '--push', 'origin', str(tmp_path / name))
+    _git(folder, 'switch', '--create', 'secret')
+    rig.asked.clear()
+    rig.ok({'name': 'git_push'})
+    assert 'origin (private and remote)' in str(rig.asked[0][2])
+
+
+def test_a_pull_counts_as_a_load_so_the_page_drops_its_old_text(rig: Rig, other: Path) -> None:
+    before = rig.state()
+    (other / 'user_header.txt').write_text('REM afar\n', encoding='utf-8', newline='')
+    _git(other, 'add', '--all')
+    _publish(other)
+    rig.ok({'name': 'git_pull'})
+    after = rig.state()
+    assert (after['root_path'], after['loads']) == (before['root_path'], before['loads'] + 1)
+    assert 'REM afar' in after['user_header']
