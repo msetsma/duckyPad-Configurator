@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from dpconfig.adapters import load_report, pad_copy_store, profile_reader
+from dpconfig.adapters import device_backup, load_report, pad_copy_store, profile_reader
 from dpconfig.adapters.disk_files import DiskFiles, read_files
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.shared import delete_path, ensure_dir, last_two_levels
@@ -54,6 +54,10 @@ BACKUP_TIME_FORMAT = '%Y-%m-%dT%H-%M-%S'
 _PRO_BACKUP_PREFIX = 'duckyPad_Pro_backup_'
 _DP20_BACKUP_PREFIX = 'duckyPad_backup_'
 _PAD_COPY_NAME = re.compile(r'^(pro|2020)-[0-9A-F]{8}$')
+_BACKUP_NAME = re.compile(
+    rf'^(?P<prefix>{_PRO_BACKUP_PREFIX}|{_DP20_BACKUP_PREFIX})\d{{4}}-\d\d-\d\dT\d\d-\d\d-\d\d'
+    rf'(?P<copy>(?:_\d+)?{device_backup.DEVICE_BACKUP_SUFFIX})?$'
+)
 
 # What a tree write can raise on real input (B78). OSError: the folder exists or cannot be made, the disk is full or
 # gone, a file is locked. ValueError: a name or script that is not valid UTF-8 text (UnicodeEncodeError), or a NUL in
@@ -124,36 +128,47 @@ def make_backup_dir_name(device_type: int, now: datetime) -> str:
     return prefix + now.strftime(BACKUP_TIME_FORMAT)
 
 
-def _model_by_name(name: str) -> int | None:
-    """The model a folder's name tells: a Save's backup and the copy of its target next to it
-    (``device_backup``), or a linked pad copy (``pad_copy_store``); None for any other name."""
-    if name.startswith(_PRO_BACKUP_PREFIX):
-        return DP_MODEL_DUCKYPAD_PRO
-    if name.startswith(_DP20_BACKUP_PREFIX):
-        return DP_MODEL_OG_DUCKYPAD
+def _real_name(root_path: str) -> str:
+    """The folder's own name as its parent lists it: also for '.', 'x/..', a link, or the name typed in another case.
+
+    A path that cannot be resolved or listed keeps the name of its absolute path.
+    """
+    try:
+        path = Path(root_path).resolve()
+        names = [entry.name for entry in path.parent.iterdir()]
+    except (OSError, RuntimeError, ValueError):
+        return Path(root_path).absolute().name
+    same = [name for name in names if name.casefold() == path.name.casefold()]
+    return path.name if path.name in names or len(same) != 1 else same[0]
+
+
+def _sign_by_name(name: str) -> model_fit.FolderSign | None:
+    """The model a name the app writes tells: a Save's backup (``make_backup_dir_name``), the device copy next to
+    it (``device_backup.free_device_backup_path``), or a linked pad copy (``pad_copy_store``); None for any other."""
+    backup = _BACKUP_NAME.match(name)
+    if backup is not None:
+        model = DP_MODEL_DUCKYPAD_PRO if backup.group('prefix') == _PRO_BACKUP_PREFIX else DP_MODEL_OG_DUCKYPAD
+        return model_fit.FolderSign(model, by_name=True, device_copy=backup.group('copy') is not None)
     linked = _PAD_COPY_NAME.match(name)
-    return None if linked is None else model_fit.MODEL_TOKENS[linked.group(1)]
+    return None if linked is None else model_fit.FolderSign(model_fit.MODEL_TOKENS[linked.group(1)], by_name=True)
 
 
 def folder_model(root_path: str) -> model_fit.FolderSign | None:
     """The model ``root_path`` says it is for (dpc-7yv): by its name, by its ``pad.json``; None when nothing says.
 
-    Save names a backup for the model of its target, and copies that target next to it, so both names tell
-    it. ``ProfileLoadError`` when the name and ``pad.json`` disagree: the app does not guess which is right.
+    ``ProfileLoadError`` when the name and ``pad.json`` disagree: the app does not guess which is right.
     """
-    by_name = _model_by_name(Path(root_path).name)
+    by_name = _sign_by_name(_real_name(root_path))
     record_path = Path(root_path) / pad_copy_store.PAD_FILE
     record = pad_copy_store.read_record(Path(root_path))
     if record is None:
-        return None if by_name is None else model_fit.FolderSign(by_name)
+        return by_name
     by_record = model_fit.MODEL_TOKENS[record.model]
-    if by_name is None:
-        return model_fit.FolderSign(by_record, str(record_path))
-    if by_name != by_record:
+    if by_name is not None and by_name.model != by_record:
         raise ProfileLoadError(
-            model_fit.sign_conflict_text(root_path, (by_name, 'its name'), (by_record, f'its {record_path}'))
+            model_fit.sign_conflict_text(root_path, (by_name.model, 'its name'), (by_record, f'its {record_path}'))
         )
-    return model_fit.FolderSign(by_name)
+    return model_fit.FolderSign(by_record, by_name=by_name is not None, record=str(record_path))
 
 
 def read_user_header(path: str) -> list[str] | None:

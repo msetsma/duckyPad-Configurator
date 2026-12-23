@@ -316,7 +316,7 @@ def _dp20_pad(tmp_path: Path) -> FakePad:
 
 
 def test_a_pro_folder_is_never_pushed_to_a_2020(tmp_path: Path) -> None:
-    """dpc-7yv: a Pro's folder is refused on a 2020 after Connect, before anything is written."""
+    """dpc-7yv: a Pro's folder is refused on a 2020 right after the scan, before any other device step."""
     pad = _dp20_pad(tmp_path)
 
     with pytest.raises(PushError, match='is for a duckyPad Pro, and the target is a duckyPad 2020'):

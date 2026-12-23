@@ -65,10 +65,33 @@ class ProKey:
 
 @dataclass(frozen=True)
 class FolderSign:
-    """The model a folder says it is for. ``record`` is its ``pad.json`` when only that file says it."""
+    """The model a folder says it is for: by its name (``by_name``), by its ``pad.json`` (``record``), or both.
+
+    ``device_copy``: only the name of a Save's device copy says it. An older version's Save from a folder of
+    the other model wrote that copy in the other layout, so Open folder asks for it again.
+    """
 
     model: int
+    by_name: bool = False
     record: str | None = None
+    device_copy: bool = False
+
+    def said_by(self) -> str:
+        """What says the model: 'its name', 'its <pad.json>', or both."""
+        said = (['its name'] if self.by_name else []) + ([f'its {self.record}'] if self.record else [])
+        return ' and '.join(said)
+
+    def way_out(self) -> str:
+        """What to change when the sign is wrong: rename the folder, fix or remove its ``pad.json``."""
+        fixes = (['rename the folder'] if self.by_name else []) + (
+            [f'fix "model" in {self.record} or remove that file'] if self.record else []
+        )
+        return f'If it is not for a {model_name(self.model)}, {" and ".join(fixes)}.'
+
+    def refusal(self, folder: str, target: int, instead: str) -> str:
+        """``wrong_model_text`` for ``folder``, naming what said its model, with ``instead`` and the way out."""
+        what = f'{folder} ({self.said_by()} says so) is'
+        return wrong_model_text(what, self.model, target, f'{instead} {self.way_out()}')
 
 
 class ProKeysError(ProfileLoadError):
@@ -78,7 +101,9 @@ class ProKeysError(ProfileLoadError):
         super().__init__(
             f'These profiles are for a duckyPad Pro, not a duckyPad 2020: profile {found.profile} has key '
             f'{found.key}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
-            'Open them as a duckyPad Pro, or use them on a duckyPad Pro.'
+            f"If they are a Pro's profiles, use them with a duckyPad Pro. If they are for a duckyPad 2020, remove "
+            f'every line from z{_DP20_KEY_COUNT + 1} up from config.txt in each profile folder '
+            f'({found.folder}/config.txt has z{found.key}).'
         )
         self.found = found
 

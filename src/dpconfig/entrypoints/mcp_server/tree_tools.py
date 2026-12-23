@@ -142,7 +142,12 @@ class ProfileEdit:
 
 
 def _load(ws: Workspace, path: Path, model: Model) -> LoadedTree:
+    """The tree at ``path`` read as ``model``; refused when its name or ``pad.json`` says the other model (dpc-7yv)."""
     try:
+        sign = profile_store.folder_model(str(path))
+        if sign is not None and sign.model != MODELS[model]:
+            instead = f'Pass model "{_model_of(sign.model)}" for it.'
+            raise ProfileLoadError(sign.refusal(paths.shown(ws, path), MODELS[model], instead))
         return profile_store.load_tree(str(path), is_dir_for_dp24=model == 'pro')
     except ProfileLoadError as e:
         raise RefusedError(shorten(ws, str(e))) from e

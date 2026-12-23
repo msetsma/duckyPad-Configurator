@@ -170,3 +170,57 @@ def test_without_model_the_folder_is_refused_right_after_the_scan(tmp_path: Path
         push(PushRequest(folder=str(folder), yes=True), pad.adapters())
 
     assert pad.calls == ['scan']
+
+
+def test_a_backup_pushed_from_inside_or_in_other_case_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``push .`` from inside the backup, ``sub/..``, and the name in other case where case is ignored."""
+    folder = _named(tmp_path, DP20_BACKUP, 'dp20_typical')
+    (folder / 'sub').mkdir()
+    monkeypatch.chdir(folder)
+    spelled = ['.', str(folder / 'sub' / '..')]
+    if folder.with_name(folder.name.upper()).exists():
+        spelled.append(str(folder.with_name(folder.name.upper())))
+    for n, path in enumerate(spelled):
+        pad = _pad(tmp_path / f'pad{n}', 'pro')
+        with pytest.raises(PushError, match='its name says so'):
+            push(PushRequest(folder=path, yes=True), pad.adapters())
+        assert pad.calls == ['scan'], path
+
+
+def test_a_users_own_folder_named_like_a_backup_is_pushed_as_the_target(tmp_path: Path) -> None:
+    """Only the names Save writes are a sign: ``duckyPad_backup_mine`` holds a Pro's profiles and goes to a Pro."""
+    folder = _named(tmp_path, 'duckyPad_backup_mine', 'pro_typical')
+
+    outcome = push(PushRequest(folder=str(folder), yes=True), _pad(tmp_path, 'pro').adapters())
+
+    assert outcome.ok, outcome
+
+
+@pytest.mark.parametrize(
+    ('which', 'said'), [('dp20 backup', 'its name says so'), ('unlinked pro pad copy', 'pad.json')]
+)
+def test_the_refusal_names_what_told_the_model(tmp_path: Path, which: str, said: str) -> None:
+    folder, target = _sources(tmp_path, which)
+
+    with pytest.raises(PushError) as caught:
+        push(PushRequest(folder=str(folder), yes=True), _pad(tmp_path, target).adapters())
+
+    assert said in str(caught.value)
+
+
+def test_a_to_folder_2020_card_with_a_pros_key_says_what_to_remove(tmp_path: Path) -> None:
+    to = _named(tmp_path, 'card', 'dp20_typical')
+    with (to / 'profile_Default' / 'config.txt').open('a', encoding='utf-8') as f:
+        f.write('z16 Extra\n')
+    (to / 'profile_Default' / 'key16.txt').write_text('STRING extra\n', encoding='utf-8')
+    folder = _named(tmp_path, 'plain', 'dp20_typical')
+
+    outcome = push(
+        PushRequest(folder=str(folder), model='2020', to_folder=str(to), yes=True), _pad(tmp_path, '2020').adapters()
+    )
+
+    assert not outcome.ok
+    [error] = outcome.errors
+    assert ('z16' in error, 'remove' in error) == (True, True)

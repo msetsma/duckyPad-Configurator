@@ -233,6 +233,18 @@ def test_write_key_refuses_a_key_the_model_does_not_have(ws: Workspace, key: int
     _refused(lambda: tree_tools.write_key(ws, 'Work', key, KeyEdit('ENTER', name='k'), target), match=f'no key {key}')
 
 
+def test_write_key_refuses_a_tree_whose_name_says_the_other_model(ws: Workspace) -> None:
+    """dpc-7yv: a 2020 backup read as the default "pro" model is refused, and key 20 is never written there."""
+    backup = Target('duckyPad_backup_2026-12-10T08-00-00', '2020')
+    _new_profile(ws, target=backup)
+    before = snapshot(ws.root)
+    _refused(
+        lambda: tree_tools.write_key(ws, 'Work', 20, KeyEdit('ENTER', name='k'), Target(backup.tree)),
+        match='its name says so',
+    )
+    assert snapshot(ws.root) == before
+
+
 def test_write_key_on_an_encoder_and_an_expansion_key(ws: Workspace) -> None:
     _new_profile(ws)
     for key in (21, 68):

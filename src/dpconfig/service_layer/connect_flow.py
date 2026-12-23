@@ -76,8 +76,11 @@ def _target_for(state: Session, ports: ConnectPorts, root_path: str) -> FolderSi
 
     With no device known, the folder's sign (``folder_model``), else the user's answer (F18 R7), becomes the
     target's model. A known target refuses a folder whose sign names the other model. The sign is returned.
+    A device copy's name is no sign here: an older version may have written the other layout under it.
     """
     sign = ports.deps.folder_model(root_path)
+    if sign is not None and sign.device_copy and sign.record is None:
+        sign = None
     target = state.device.device_type
     if target == state.device.unknown:
         is_pro = sign.model == state.device.dp24 if sign is not None else None
@@ -86,7 +89,7 @@ def _target_for(state: Session, ports: ConnectPorts, root_path: str) -> FolderSi
         _use_model(state, ports, is_pro=is_pro)
     elif sign is not None and sign.model != target:
         instead = f'Use it with a {model_fit.model_name(sign.model)}.'
-        raise ProfileLoadError(model_fit.wrong_model_text(f'{root_path} is', sign.model, target, instead))
+        raise ProfileLoadError(sign.refusal(root_path, target, instead))
     return sign
 
 
@@ -96,7 +99,7 @@ def _load_error_text(error: ProfileLoadError, root_path: str, ports: ConnectPort
     if isinstance(error, model_fit.ProKeysError):
         if on_card:
             return model_fit.card_refusal(error.found)
-        if sign is not None and sign.record is not None:
+        if sign is not None and sign.record is not None and not sign.by_name:
             return (
                 f'{error}\n\n{sign.record} says these files are for a duckyPad 2020. '
                 'If they are a Pro\'s, put "model": "pro" in it.'

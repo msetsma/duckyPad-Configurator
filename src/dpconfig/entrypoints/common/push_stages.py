@@ -121,6 +121,7 @@ class PushRequest:
     folder_model: str | None = None
     to_folder: str | None = None
     allow_skipped: bool = False
+    folder_sign: model_fit.FolderSign | None = None  # what the folder says about its model; ``prepare`` reads it
 
 
 @dataclass(frozen=True)
@@ -308,10 +309,11 @@ def _refuse_other_model(request: PushRequest, target: int | None) -> None:
     made_for = _model_of(request.folder_model)
     if made_for is None or target is None or made_for == target:
         return
-    what = f'{request.folder} is'
-    raise PushError(
-        model_fit.wrong_model_text(what, made_for, target, f'Push it to a {model_fit.model_name(made_for)}.')
-    )
+    instead = f'Push it to a {model_fit.model_name(made_for)}.'
+    sign = request.folder_sign
+    if sign is not None:
+        raise PushError(sign.refusal(request.folder, target, instead))
+    raise PushError(model_fit.wrong_model_text(f'{request.folder} is', made_for, target, instead))
 
 
 def _token(model: int) -> str:
@@ -335,10 +337,10 @@ def _with_folder_model(request: PushRequest, ports: ConnectPorts) -> PushRequest
     if sign is None:
         return request
     if named is not None and named != sign.model:
-        said = 'its pad.json' if sign.record is not None else 'its name'
+        said = sign.said_by()
         option = f'--folder-model {request.folder_model}'
         raise PushError(model_fit.sign_conflict_text(request.folder, (sign.model, said), (named, option)))
-    return replace(request, folder_model=_token(sign.model))
+    return replace(request, folder_model=_token(sign.model), folder_sign=sign)
 
 
 def _check_to_folder(request: PushRequest, ports: ConnectPorts) -> None:
@@ -347,7 +349,7 @@ def _check_to_folder(request: PushRequest, ports: ConnectPorts) -> None:
     sign = _signed(ports, str(request.to_folder))
     if sign is not None and sign.model != target:
         instead = f'Push to it with --model {_token(sign.model)}.'
-        raise PushError(model_fit.wrong_model_text(f'{request.to_folder} is', sign.model, target, instead))
+        raise PushError(sign.refusal(str(request.to_folder), target, instead))
 
 
 def _check_request(request: PushRequest, loaded: LoadedTree) -> None:

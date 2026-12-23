@@ -8,6 +8,7 @@ from app_state_support import make_session
 from connect_fakes import OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
 
+from dpconfig.adapters import profile_store
 from dpconfig.adapters.pad_copy_store import PadCopyStore, PadModel
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.service_layer import connect_flow
@@ -51,18 +52,52 @@ def _open(tmp_path: Path, folder: Path, gui: FakeGui, state: Session | None = No
 
 
 @pytest.mark.parametrize(
-    ('name', 'tree', 'model'),
+    ('name', 'tree', 'answer'),
     [
-        (f'{DP20_BACKUP}_device_before_save', 'dp20_typical', DP_MODEL_OG_DUCKYPAD),
-        (f'{PRO_BACKUP}_3_device_before_save', 'pro_typical', DP_MODEL_DUCKYPAD_PRO),
+        (f'{PRO_BACKUP}_device_before_save', 'dp20_typical', False),
+        (f'{DP20_BACKUP}_3_device_before_save', 'pro_typical', True),
     ],
-    ids=['2020', 'pro'],
+    ids=['2020 files in a Pro name', 'Pro files in a 2020 name'],
 )
-def test_the_device_copy_next_to_a_backup_tells_its_model(tmp_path: Path, name: str, tree: str, model: int) -> None:
-    """Save copies the target there, and the target is the model the backup's name tells, so nothing is asked."""
-    gui = FakeGui()
+def test_the_device_copy_next_to_a_backup_asks_its_model(tmp_path: Path, name: str, tree: str, answer: bool) -> None:
+    """An older version's cross-model Save left the other model's files under that name, so Open folder asks."""
+    gui = FakeGui(yes_no=[answer])
     state = _open(tmp_path, _named(tmp_path, name, tree), gui)
-    assert (gui.asked, state.device.device_type) == ([], model)
+    assert gui.asked == ['Which duckyPad model was this backup made from?']
+    assert (state.device.device_type, _errors(gui)) == (DP_MODEL_DUCKYPAD_PRO if answer else DP_MODEL_OG_DUCKYPAD, [])
+
+
+@pytest.mark.parametrize(
+    'name', ['duckyPad_backup_mine', 'duckyPad_Pro_backup_2026-12-10', 'duckyPad_backup_2026-12-10T08-00-00x']
+)
+def test_a_name_the_app_never_writes_is_no_sign(tmp_path: Path, name: str) -> None:
+    gui = FakeGui(yes_no=[True])
+    state = _open(tmp_path, _named(tmp_path, name, 'pro_typical'), gui)
+    assert (gui.asked, state.device.device_type) == (
+        ['Which duckyPad model was this backup made from?'],
+        DP_MODEL_DUCKYPAD_PRO,
+    )
+
+
+def _spellings(tmp_path: Path, folder: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """``.`` from inside, ``sub/..``, and the name in other case where the file system ignores case."""
+    (folder / 'sub').mkdir()
+    monkeypatch.chdir(folder)
+    spelled = ['.', str(folder / 'sub' / '..')]
+    other_case = folder.with_name(folder.name.upper())
+    if other_case.exists():
+        spelled.append(str(other_case))
+    return spelled
+
+
+def test_the_name_is_read_from_the_folder_however_its_path_is_spelled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _named(tmp_path, DP20_BACKUP, 'dp20_typical')
+    for spelled in _spellings(tmp_path, folder, monkeypatch):
+        gui = FakeGui()
+        state = _open(tmp_path, Path(spelled), gui)
+        assert (spelled, gui.asked, state.device.device_type) == (spelled, [], DP_MODEL_OG_DUCKYPAD)
 
 
 @pytest.mark.parametrize(('model', 'serial'), [('2020', SERIAL), ('pro', SERIAL), ('2020', None), ('pro', None)])
@@ -94,7 +129,20 @@ def test_a_folder_of_the_other_model_is_refused_when_the_target_is_known(tmp_pat
     assert connect_flow.select_root_folder(state, run.ports, str(folder)) is False
     [error] = _errors(gui)
     assert 'is for a duckyPad Pro, and the target is a duckyPad 2020' in error
+    assert ('its name says so' in error, 'rename' in error) == (True, True)
     assert state.root_path == 'E:/'
+
+
+def test_a_pro_drive_with_a_2020_pad_json_names_it_and_says_to_remove_it(tmp_path: Path) -> None:
+    """A whole 2020 pad copy copied onto a Pro's card: Connect to that Pro names the pad.json to remove."""
+    state = _state(DP_MODEL_DUCKYPAD_PRO)
+    gui = FakeGui()
+    run = make_connect_run(tmp_path, gui, state)
+    drive = _pad_copy(tmp_path, '2020', 'pro_typical', serial=None)
+    assert connect_flow.select_root_folder(state, run.ports, str(drive)) is False
+    [error] = _errors(gui)
+    assert str(drive / 'pad.json') in error
+    assert 'remove' in error
 
 
 def test_a_pro_tree_in_a_2020_pad_copy_names_its_pad_json(tmp_path: Path) -> None:
@@ -131,3 +179,19 @@ def test_a_2020_card_with_a_pros_key_says_what_to_remove_on_the_card(tmp_path: P
     assert 'card reader' in error
     assert 'Open them as a duckyPad Pro' not in error
     assert state.root_path == 'E:/'
+
+
+def test_a_link_to_a_backup_reads_the_backups_name(tmp_path: Path) -> None:
+    folder = _named(tmp_path, DP20_BACKUP, 'dp20_typical')
+    link = tmp_path / 'mine'
+    try:
+        link.symlink_to(folder, target_is_directory=True)
+    except OSError as e:
+        pytest.skip(f'no symlinks here: {e}')
+    sign = profile_store.folder_model(str(link))
+    assert sign is not None
+    assert (sign.model, sign.by_name) == (DP_MODEL_OG_DUCKYPAD, True)
+
+
+def test_a_folder_that_is_not_there_says_nothing(tmp_path: Path) -> None:
+    assert profile_store.folder_model(str(tmp_path / 'gone' / DP20_BACKUP / '..' / 'x')) is None
