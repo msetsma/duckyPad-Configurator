@@ -68,6 +68,9 @@ if [ "$run_docs$run_python$run_app$run_rust" = 0000 ]; then
     exit 0
 fi
 
+# Git gives a hook GIT_DIR: a test that runs git in its own folder would then write to this repository.
+unset $(git rev-parse --local-env-vars)
+
 slow_filter=(-m 'not slow')
 [ "$mode" = release ] && slow_filter=()
 
