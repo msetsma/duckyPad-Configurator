@@ -61,10 +61,6 @@ def _change_pad(rig: Rig) -> None:
     (rig.side.target / 'profile_Coding' / 'key2.txt').write_bytes(b'STRING on the pad\n')
 
 
-def _nothing(rig: Rig) -> None:
-    del rig
-
-
 def _connect(rig: Rig) -> None:
     rig.ok({'name': 'connect'})
 
@@ -216,23 +212,25 @@ def test_what_loads_nothing_keeps_the_steps(tmp_path: Path, make_peer: Callable[
     assert rig.state()['profile_names'][0] == first
 
 
+@pytest.mark.parametrize('name', ['open_folder', 'connect_makes_the_copy'])
 def test_a_load_put_back_after_its_tree_was_read_keeps_the_steps(
-    tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     """``connect_flow._restore_model``: the profiles before the load come back, with ``State.loads`` counted up."""
     rig = _rig(tmp_path, make_peer)
     other = _other_folder(rig)
     rig.open()
     _leave_steps(rig)
-    names = rig.state()['profile_names']
+    names, loads = rig.state()['profile_names'], rig.state()['loads']
 
     def fails(_grid: CoreGrid) -> None:
         raise OSError('no display')
 
     with monkeypatch.context() as patched:
         patched.setattr(CoreGrid, 'enable_buttons', fails)
-        rig.ok({'name': 'open_folder', 'path': str(other)})
+        _do(rig, LOADS[name])
     state = rig.state()
+    assert state['loads'] == loads + 2  # the load, then the profiles put back
     assert (state['profile_names'], state['history'], state['editable']) == (names, STEPS, False)
     assert rig.run({'name': 'undo'})['ok'] is False  # editing is off until a load
 
