@@ -195,7 +195,7 @@ describe('Connect', () => {
     expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
   });
 
-  it('keeps the old profiles read-only after a load that failed past the firmware gate (DV-15)', async () => {
+  it('keeps the edits on when the duckyPad does not load', async () => {
     const { core, user } = await start();
     await user.click(connectButton());
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
@@ -204,6 +204,14 @@ describe('Connect', () => {
     const oops = await question('Oops');
     expect(oops).toHaveTextContent("duckyPad didn't show up in time!");
     await user.click(within(oops).getByRole('button', { name: 'OK' }));
+    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
+  });
+
+  it('shows the profiles read-only while the core has the edits off (DV-15)', async () => {
+    const { core, user } = await start();
+    await user.click(connectButton());
+    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
+    act(() => core.publish({ editable: false }));
     await vi.waitFor(() => expect(status()).toHaveTextContent('Editing is off until a load: press Connect or Open folder.'));
     expect(saveButton()).toBeDisabled();
     expect(screen.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute('aria-disabled', 'true');
