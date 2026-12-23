@@ -6,6 +6,13 @@ import { expect, it, vi } from 'vitest';
 import { App } from './App';
 import { FakeCore } from './transport/fake';
 
+/**
+ * The page takes commands again. A command's state arrives before its reply (core-protocol.md, client rule 4), and
+ * until the reply the page ignores the pad, Undo and the tabs: seeing the new state is not enough to go on.
+ * Reads `aria-disabled`, which `toBeEnabled` does not look at.
+ */
+const ready = () => vi.waitFor(() => expect(screen.getByRole('button', { name: /Rotate/ })).not.toHaveAttribute('aria-disabled', 'true'));
+
 async function openPro() {
   const core = new FakeCore();
   const user = userEvent.setup();
@@ -18,7 +25,7 @@ async function openPro() {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
   }
   await screen.findByRole('heading', { name: 'Shortcuts' });
-  await vi.waitFor(() => expect(open).toBeEnabled());
+  await ready();
   return { core, user };
 }
 
@@ -30,6 +37,7 @@ it('selects, drags to swap, undoes and rotates through the core', async () => {
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
   expect(core.sent.at(-1)).toMatchObject({ command: { name: 'select_key', slot: 0 } });
 
+  await ready();
   const source = screen.getByRole('button', { name: 'Key 1, Copy' });
   const target = screen.getByRole('button', { name: /^Encoder 2 push/ });
   fireEvent.pointerDown(source, { button: 0, clientX: 0, clientY: 0 });
@@ -39,10 +47,12 @@ it('selects, drags to swap, undoes and rotates through the core', async () => {
   expect(screen.getByRole('button', { name: 'Key 1, empty' })).toBeInTheDocument();
   expect(unsaved()).toBeInTheDocument();
 
+  await ready();
   await user.click(screen.getByRole('button', { name: 'Undo move key' }));
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
   await vi.waitFor(() => expect(unsaved()).toBeNull());
 
+  await ready();
   await user.click(screen.getByRole('button', { name: /Rotate/ }));
   await vi.waitFor(() => expect(screen.getByRole('button', { name: /Rotate/ })).toHaveAttribute('aria-pressed', 'true'));
   expect(core.sent.at(-1)).toMatchObject({ command: { name: 'set_landscape', value: true } });
@@ -56,6 +66,7 @@ it('a page turn clears the key selection (G20)', async () => {
   const { user } = await openPro();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
+  await ready();
   await user.click(screen.getByRole('button', { name: 'Next module' }));
   await screen.findByRole('heading', { name: 'Expansion module 2' });
   expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'false');
@@ -98,6 +109,7 @@ it('Ctrl+Z after Remove key puts the key back with its script (K10)', async () =
   const box = await screen.findByRole('textbox', { name: 'On Press script', hidden: true });
   expect(EditorView.findFromDOM(box)!.state.doc.toString()).toBe('CONTROL c');
   await vi.waitFor(() => expect(unsaved()).toBeNull());
+  await ready();
   expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Redo remove key' })).toBeEnabled();
 });
@@ -109,6 +121,7 @@ it('Undo after showing another profile brings the removed key back and shows its
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove key' })).toBeEnabled());
   await user.click(screen.getByRole('tab', { name: 'Media' }));
   await screen.findByRole('heading', { name: 'Media' });
+  await ready();
   await user.click(screen.getByRole('button', { name: 'Undo remove key' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
