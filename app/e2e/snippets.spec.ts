@@ -10,7 +10,7 @@ test('save a key, rename it, insert across profiles, undo and remove the snippet
   await page.goto('/');
   await button('Open folder').click();
   const question = page.getByRole('alertdialog');
-  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
   await expect(button('Open folder')).toBeEnabled();
   await button('Key 1, Copy').click();
   await keyMenu(page, 'Snippet library...');

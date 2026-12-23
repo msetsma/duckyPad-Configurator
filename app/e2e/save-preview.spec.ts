@@ -7,7 +7,7 @@ import { room } from './helpers';
 async function openFolder(page: Page): Promise<void> {
   const question = page.getByRole('alertdialog');
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
-  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 }
 

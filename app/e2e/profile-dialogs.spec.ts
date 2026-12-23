@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function openFolder(page: Page) {
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open folder' })).toBeEnabled();
 }

@@ -5,8 +5,6 @@ async function openWithThree(page: Page) {
   const question = page.getByRole('alertdialog');
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
   await question.getByRole('button', { name: 'Open as Pro' }).click();
-  await expect(question).toContainText('use this backup on');
-  await question.getByRole('button', { name: 'Use on Pro' }).click();
   await page.getByRole('tab', { name: 'Media', exact: true }).click();
   await page.getByRole('button', { name: 'New profile', exact: true }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('Games');

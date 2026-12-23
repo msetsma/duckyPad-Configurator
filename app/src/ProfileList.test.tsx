@@ -12,10 +12,8 @@ async function open(count: number, core = new FakeCore()) {
   const button = await screen.findByRole('button', { name: 'Open folder' });
   await vi.waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
-  for (const [text, name] of [[/made from/, 'Open as Pro'], [/use this backup on/, 'Use on Pro']] as const) {
-    await screen.findByText(text);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
-  }
+  await screen.findByText(/made from/);
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open as Pro' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Profile actions' })).toBeEnabled());
   return { core, user };

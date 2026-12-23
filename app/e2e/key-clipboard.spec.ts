@@ -9,7 +9,7 @@ async function openFolder(page: Page) {
   await page.evaluate(() => { window.__fakeCore!.profileCount = 4; });
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
   // The keys show before Open folder ends; until it ends the page sends nothing, so a key press would be lost.
   await expect(page.getByRole('button', { name: 'Open folder', exact: true })).toBeEnabled();

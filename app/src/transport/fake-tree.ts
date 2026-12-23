@@ -40,11 +40,23 @@ const NAMES = [
 const COLOURS = ['#355486', '#2d7d46', '#a83c32', '#7a4fb0', '#c2851b', '#1f7a8c', '#5b6270', '#b0457d'];
 const LABELS = ['Copy', 'Paste', 'Undo', 'Redo', 'Save', 'Find', 'Zoom+', 'Zoom-', 'Mute', 'Cam', 'Next', 'Prev', 'Play', 'Lock'];
 
+// tests/fixtures/profile/trees/dp20_typical in memory: its 2020 keys 1 to 15 in the Pro slots they map to (`key_layout`).
+const DP20_SLOTS = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18];
+const DP20_TYPICAL: FakeTree = {
+  profiles: [
+    profile('Default', BLUE, DP20_SLOTS.map((slot, index) => key(slot, `K${index + 1}`, BLUE, index === 14))),
+    profile('Photoshop', BLUE, [key(0, 'Undo', BLUE), key(18, 'Redo', BLUE)]),
+  ],
+  scripts: new Map(),
+  uncompiled: true,
+};
+
 /**
  * The profiles of a fixture tree the contract recordings load (`contract/*.json` opens `/contract/<tree>`), or null.
  * Keep the press scripts consistent with the key flags so pasting a key onto itself leaves the folder clean.
  */
 export function contractTree(root: string): FakeTree | null {
+  if (root.endsWith('/contract/dp20_typical')) return DP20_TYPICAL;
   if (!root.endsWith('/contract/pro_typical')) return null;
   return {
     profiles: [

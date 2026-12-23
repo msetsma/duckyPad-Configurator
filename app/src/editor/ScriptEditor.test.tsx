@@ -22,10 +22,8 @@ async function openFolder() {
   const open = await screen.findByRole('button', { name: 'Open folder' });
   await waitFor(() => expect(open).toBeEnabled());
   await user.click(open);
-  for (const [text, name] of [[/made from/, 'Open as Pro'], [/use this backup on/, 'Use on Pro']] as const) {
-    await screen.findByText(text);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
-  }
+  await screen.findByText(/made from/);
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open as Pro' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await waitFor(() => expect(open).toBeEnabled());
   const hold = () => { holding = true; };

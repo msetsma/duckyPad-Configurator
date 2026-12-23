@@ -24,9 +24,7 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   const user = userEvent.setup();
   render(<App transport={new FakeCore()} />);
   await user.click(await screen.findByRole('button', { name: 'Open folder' }));
-  for (const name of ['Open as Pro', 'Use on Pro']) {
-    await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name }));
-  }
+  await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Open as Pro' }));
   await waitFor(() => expect(button('Open folder')).toBeEnabled());
   await user.click(button('Key 1, Copy'));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Copy'));

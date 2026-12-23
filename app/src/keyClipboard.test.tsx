@@ -84,7 +84,6 @@ async function openFolder() {
   await waitFor(() => expect(open).toBeEnabled());
   await user.click(open);
   await user.click(await screen.findByRole('button', { name: 'Open as Pro' }));
-  await user.click(await screen.findByRole('button', { name: 'Use on Pro' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
   return { core, user };

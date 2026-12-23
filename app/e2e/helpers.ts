@@ -3,14 +3,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
 // Steps the specs share against the fake core (`src/transport/fake.ts`), for the F24 B2 screen: the rooms rail, the
 // navigator (header card, profile list, pad) and the editor area (editor tabs, path row, key strip, script, Problems).
 
-/** Open folder, answered "Open as Pro" and "Use on Pro" (or "Use on 2020"); returns once the page may send again. */
+/** Open folder, answered "Open as Pro" (or "Open as 2020"); returns once the page may send again. */
 export async function openFolder(page: Page, pro = true): Promise<void> {
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
   const question = page.getByRole('alertdialog');
-  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', pro ? 'Use on Pro' : 'Use on 2020']] as const) {
-    await expect(question).toContainText(text);
-    await question.getByRole('button', { name }).click();
-  }
+  await expect(question).toContainText('made from');
+  await question.getByRole('button', { name: pro ? 'Open as Pro' : 'Open as 2020' }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
   // The keys show before Open folder ends; until it ends the page sends nothing, so a key press would be lost.
   await expect(page.getByRole('button', { name: 'Open folder', exact: true })).toBeEnabled();

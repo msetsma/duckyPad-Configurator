@@ -5,10 +5,8 @@ test('select, drag to swap, carry with the keyboard and rotate on a Pro', async 
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
-    await expect(question).toContainText(text);
-    await question.getByRole('button', { name }).click();
-  }
+  await expect(question).toContainText('made from');
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
 
   const copy = page.getByRole('button', { name: 'Key 1, Copy' });
   await copy.click();
@@ -39,10 +37,8 @@ test('remove a key and bring it back with Ctrl+Z or the Undo button (K10)', asyn
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
-    await expect(question).toContainText(text);
-    await question.getByRole('button', { name }).click();
-  }
+  await expect(question).toContainText('made from');
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
 
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   await keyMenu(page, 'Remove key');
@@ -67,10 +63,8 @@ test('the key tools buttons remove and duplicate a key, and Undo takes each back
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
-    await expect(question).toContainText(text);
-    await question.getByRole('button', { name }).click();
-  }
+  await expect(question).toContainText('made from');
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
 
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   const tools = page.getByRole('group', { name: 'Key tools' });
@@ -92,9 +86,7 @@ test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in Setting
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText('made from');
-  await question.getByRole('button', { name: 'Open as Pro' }).click();
-  await expect(question).toContainText('use this backup on');
-  await question.getByRole('button', { name: 'Use on 2020' }).click(); // to use on a 2020
+  await question.getByRole('button', { name: 'Open as 2020' }).click();
 
   await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(15);
   await expect(page.getByRole('list', { name: /^Knob \d actions$/ })).toHaveCount(0);

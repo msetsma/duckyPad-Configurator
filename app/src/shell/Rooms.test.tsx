@@ -42,10 +42,8 @@ async function palette(user: User, label: string) {
 
 async function openFolder(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Open folder' }));
-  for (const [text, name] of [[/made from/, 'Open as Pro'], [/use this backup on/, 'Use on Pro']] as const) {
-    await screen.findByText(text);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
-  }
+  await screen.findByText(/made from/);
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open as Pro' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
 }
 

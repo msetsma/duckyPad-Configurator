@@ -58,7 +58,6 @@ describe('EmptyState', () => {
     const { core, user } = await start();
     await user.click(centre('Open a profile folder'));
     await answer(user, 'Open as Pro');
-    await answer(user, 'Use on Pro');
     await screen.findByRole('list', { name: 'Keys' });
     expect(core.sent).toContainEqual(expect.objectContaining({ command: { name: 'open_folder' } }));
     expect(core.pickedIn).toEqual([null]);
@@ -68,7 +67,6 @@ describe('EmptyState', () => {
     const { core, user } = await start();
     await user.click(centre('Open a backup'));
     await answer(user, 'Open as Pro');
-    await answer(user, 'Use on Pro');
     await screen.findByRole('list', { name: 'Keys' });
     expect(core.pickedIn).toEqual(['/appdata/profile_backups']);
     expect(core.sent).toContainEqual(expect.objectContaining({ command: { name: 'open_folder', path: '/example/profiles' } }));

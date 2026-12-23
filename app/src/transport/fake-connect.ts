@@ -39,7 +39,7 @@ export interface ConnectHost {
   ask: Ask;
   status(text: string): void;
   progress(text: string): void;
-  /** Connect's local-folder fallback: the folder and the two model questions, then the load. */
+  /** Connect's local-folder fallback: the folder and its model question, then the load as that model. */
   openFolder(): Promise<void>;
   /** The device's profiles are the target now, with its firmware label. */
   load(device: FakeDevice, root: string, label: FirmwareUpdate): Promise<void>;
