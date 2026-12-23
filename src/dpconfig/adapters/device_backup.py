@@ -93,6 +93,15 @@ def backup_failed_text(error: BaseException | None, target: str = 'duckyPad') ->
     )
 
 
+def _no_name_left_text(target: str) -> str:
+    """Dialog text when every backup name is taken: Save makes one more copy each time a file changes meanwhile."""
+    place = f'{_preposition(target)} the {target}'
+    return (
+        f'Save stopped: the files {place} kept changing while Save backed them up.\n\n'
+        f'Nothing {place} was changed; your edits stay in the app and in the new backup.'
+    )
+
+
 def _top_level_entries(root: Path) -> list[Path]:
     return sorted((entry for entry in root.iterdir() if is_duckypad_file(entry.name)), key=lambda p: p.name)
 
@@ -124,5 +133,6 @@ def back_up_device_tree(device_root: str, destination: str, target: str = 'ducky
         for entry in entries:
             _copy_entry(entry, out)
     except (OSError, shutil.Error) as e:
-        raise DeviceBackupError(backup_failed_text(e, target)) from e
+        is_taken = isinstance(e, FileExistsError) and e.filename == str(out)
+        raise DeviceBackupError(_no_name_left_text(target) if is_taken else backup_failed_text(e, target)) from e
     return DeviceBackup(source=device_root, destination=destination, entries=tuple(e.name for e in entries))
