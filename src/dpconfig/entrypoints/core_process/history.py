@@ -138,12 +138,8 @@ class History:  # gate: mutable: the undo and redo lists of the loaded model; fl
         """Drop the steps of another list than ``profiles``, the model now: a load replaced it."""
         if profiles is not self._profiles:
             self._profiles = profiles
-            self.clear()
-
-    def clear(self) -> None:
-        """No step is left: the model was loaded again."""
-        self._undo.clear()
-        self._redo.clear()
+            self._undo.clear()
+            self._redo.clear()
 
     def joins(self, slot: tuple[int, int] | None) -> bool:
         """A text edit of ``slot`` would join the last step: no redo waits and the last step typed into ``slot``."""
