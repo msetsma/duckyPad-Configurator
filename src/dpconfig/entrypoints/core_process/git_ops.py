@@ -160,5 +160,4 @@ class GitOps:
         )
         if loaded:
             session.pad_copy = copy
-            self._editor.view.history.clear()
         return loaded
