@@ -61,7 +61,6 @@ from dpconfig.service_layer import (
     connect_flow,
     connect_prompts,
     disk_guard,
-    dropped_keys,
     fw_gate,
     load_notice,
     pad_copy_flow,
@@ -81,9 +80,7 @@ KEY = b'STRING hi\n'
 TARGET = '<target>'  # an answer the run replaces with its own target folder
 PRO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': '000000A1', 'hid_path': b'p1', 'fw_version': '3.0.0'}
 MADE_FROM = ('askyesno', None)
-USE_ON = ('askyesno', None)
 NOTICE = ('showwarning', load_notice.NOTICE_TITLE)
-DROPPED = ('askyesno_warning', dropped_keys.DROPPED_TITLE)
 DELETE = ('askyesno_warning', profile_delete_confirm.CONFIRM_TITLE)
 STALE = ('askyesno_warning', stale_key_files.STALE_TITLE)
 DISK_CHANGED = ('askyesno_warning', disk_guard.DISK_CHANGED_TITLE)
@@ -91,7 +88,7 @@ UNSAVED = ('askyesno_warning', connect_prompts.UNSAVED_TITLE)
 PICK = ('pick_device', 'Select a duckyPad')
 INFO = ('askokcancel', 'Info')
 FOLDER = ('askdirectory', None)
-# A key 21 a 2020 has no slot for, release files of a key with no ``z3`` line
+# An encoder key (21), release files of a key with no ``z3`` line
 # (skipped and protected, stale once key 3 is assigned) and a stray file the load skips.
 MIXED_TREE = {
     'profile_info.txt': b'1 A\n2 B\n',
@@ -152,14 +149,14 @@ SCENARIOS = {
             Step('touch', ('profile_Gone/key1.txt',)),
             Step('save'),
         ),
-        answers=(True, False, True, None, True, True, True),
-        order=(MADE_FROM, USE_ON, DROPPED, NOTICE, DELETE, STALE, DISK_CHANGED),
+        answers=(True, None, True, True, True),
+        order=(MADE_FROM, NOTICE, DELETE, STALE, DISK_CHANGED),
     ),
     'open_with_unsaved_edits': Scenario(
         tree=_tree('pro_typical'),
         steps=(Step('open'), Step('key', (0, 'New', 'STRING new')), Step('open')),
-        answers=(True, True, True, True, True),
-        order=(MADE_FROM, USE_ON, UNSAVED, MADE_FROM, USE_ON),
+        answers=(True, True, True),
+        order=(MADE_FROM, UNSAVED, MADE_FROM),
     ),
     'connect_pick_and_firmware_gate': Scenario(
         tree=_tree('pro_typical'),
@@ -185,24 +182,24 @@ SCENARIOS = {
     'connect_scan_fails_on_macos_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
         steps=(Step('connect'),),
-        answers=(True, TARGET, True, True),
-        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the Input Monitoring hint, not a Yes/No question (F6)
+        answers=(True, TARGET, True),
+        order=(INFO, FOLDER, MADE_FROM),  # the Input Monitoring hint, not a Yes/No question (F6)
         scan=None,
         platform='darwin',
     ),
     'connect_scan_fails_on_linux_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
         steps=(Step('connect'),),
-        answers=(True, TARGET, True, True),
-        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the udev rule hint, OK/Cancel as the old sudo text (F2 5.4)
+        answers=(True, TARGET, True),
+        order=(INFO, FOLDER, MADE_FROM),  # the udev rule hint, OK/Cancel as the old sudo text (F2 5.4)
         scan=None,
         platform='linux',
     ),
     'connect_finds_nothing_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
         steps=(Step('connect'), Step('save')),
-        answers=(True, TARGET, True, True),
-        order=(INFO, FOLDER, MADE_FROM, USE_ON),
+        answers=(True, TARGET, True),
+        order=(INFO, FOLDER, MADE_FROM),
         scan=[],
     ),
 }
@@ -671,9 +668,11 @@ def test_commands_during_a_save_at_its_question_are_refused(tmp_path: Path, make
     peer.hello()
     run = CoreRun(side, peer, list(scenario.answers))
     run.command(1, Step('open'))
+    gone = {'profile_Gone/key1.txt': KEY}  # a folder the model lacks, so Save asks before it deletes it
+    _write(side.target, gone)
     peer.send({'type': 'cmd', 'id': 2, 'command': {'name': 'save'}})
     question = peer.recv_until_type('question')
-    assert (question['kind'], question['title']) == DROPPED
+    assert (question['kind'], question['title']) == NOTICE
     commands = [{'name': 'save'}, {'name': 'connect'}, {'name': 'open_folder', 'path': str(side.target)}]
     for cid, command in enumerate(commands, start=3):
         peer.send({'type': 'cmd', 'id': cid, 'command': command})
@@ -685,11 +684,14 @@ def test_commands_during_a_save_at_its_question_are_refused(tmp_path: Path, make
     assert refusals == [(cid, 'refused', 'save is running') for cid in range(3, 7)]
     assert got[-2]['type'] == 'state'
     assert got[-2]['operation'] == 'save'
-    peer.answer(question['id'], False)  # No to the dropped keys: Save stops before it writes
+    peer.answer(question['id'], None)
+    delete = peer.recv_until_type('question')
+    assert (delete['kind'], delete['title']) == DELETE
+    peer.answer(delete['id'], False)  # Cancel save: Save stops before it writes
     end = peer.recv_until_reply(2)
     assert end[-1]['ok'] is True
     assert end[-2]['operation'] is None
-    assert _snapshot(side.target) == MIXED_TREE
+    assert _snapshot(side.target) == {**MIXED_TREE, **gone}
 
 
 # --- the app settings -----------------------------------------------------------------------------

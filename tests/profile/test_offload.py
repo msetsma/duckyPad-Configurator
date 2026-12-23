@@ -528,8 +528,12 @@ def test_import_unzips_on_the_worker_and_adds_the_profile(tmp_path: Path) -> Non
     profile.name = 'New'
     on_worker: list[bool] = []
 
-    def import_zip(zip_path: str, temp_dir: str) -> duck_objs.dp_profile:
-        assert (zip_path, temp_dir) == ('profile.zip', str(tmp_path / 'temp_dir'))
+    def import_zip(zip_path: str, temp_dir: str, model: int) -> duck_objs.dp_profile:
+        assert (zip_path, temp_dir, model) == (
+            'profile.zip',
+            str(tmp_path / 'temp_dir'),
+            make_session().device.device_type,
+        )
         on_worker.append(_is_worker())
         return profile
 

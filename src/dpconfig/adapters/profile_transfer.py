@@ -2,6 +2,8 @@
 
 Export writes every profile to a temporary tree first (the GUI does that with
 its normal save path, Pro layout) and then zips the selected profile folders.
+Each zip's comment names the model the profiles were made for (``model_fit.MODEL_TOKENS``),
+and Import refuses a zip of the other model (dpc-7yv).
 """
 
 import zipfile
@@ -12,6 +14,7 @@ from typing import cast
 
 from dpconfig.adapters import profile_reader
 from dpconfig.adapters.shared import get_profile_dir, unzip_to_own_directory, zip_directory
+from dpconfig.domain import model_fit
 from dpconfig.domain.domain_errors import ProfileImportError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 
@@ -22,7 +25,7 @@ except ImportError:  # a Python built without liblzma; zipfile then refuses LZMA
     LZMAError = zipfile.BadZipFile
 
 
-__all__ = ['import_profile_zip', 'zip_profiles']
+__all__ = ['import_profile_zip', 'zip_profile_folder', 'zip_profiles']
 
 # What a bad zip, or a disk that refuses the unzip, can raise (B97, fixed); each has a test in test_import_bad_zip.py.
 _UNZIP_ERRORS = (
@@ -38,6 +41,24 @@ _UNZIP_ERRORS = (
 )
 
 
+_MARK = 'duckyPad model: '
+
+
+def zip_profile_folder(source_dir_path: str, output_zip_path: str, model: int) -> None:
+    """Zip one profile folder as Export does, with a comment that names ``model``, the model it is for."""
+    zip_directory(source_dir_path, output_zip_path)
+    token = next(name for name, value in model_fit.MODEL_TOKENS.items() if value == model)
+    with zipfile.ZipFile(output_zip_path, 'a') as zipf:
+        zipf.comment = f'{_MARK}{token}'.encode('ascii')
+
+
+def _marked_model(zip_path: str) -> int | None:
+    """The model Export named in the zip's comment; None for a zip with no such mark."""
+    with zipfile.ZipFile(zip_path) as zipf:
+        text = zipf.comment.decode('ascii', errors='replace').strip()
+    return model_fit.MODEL_TOKENS.get(text.removeprefix(_MARK)) if text.startswith(_MARK) else None
+
+
 def _unzip_profile_dir(zip_path: str, temp_dir_path: str) -> str:
     unzip_to_own_directory(zip_path, temp_dir_path)
     profile_dir = get_profile_dir(temp_dir_path)
@@ -46,15 +67,16 @@ def _unzip_profile_dir(zip_path: str, temp_dir_path: str) -> str:
     return profile_dir
 
 
-def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
-    """Unzip ``zip_path`` into ``temp_dir_path`` and load the profile inside.
+def import_profile_zip(zip_path: str, temp_dir_path: str, target: int) -> dp_profile:
+    """Unzip ``zip_path`` into ``temp_dir_path`` and load the profile inside, for a ``target`` model.
 
-    Raises ``ProfileImportError`` with the dialog text for any bad zip; another
-    error is a bug and propagates. The caller appends the returned profile to
-    its list.
+    Raises ``ProfileImportError`` with the dialog text for any bad zip, and for a profile made
+    for the other model (``model_fit.import_refusal``); another error is a bug and propagates.
+    The caller appends the returned profile to its list.
     """
     try:
         profile_dir = _unzip_profile_dir(zip_path, temp_dir_path)
+        made_for = _marked_model(zip_path)
     except _UNZIP_ERRORS as e:
         raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
     try:
@@ -63,6 +85,9 @@ def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
         raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
     if this_profile.name is None:
         raise ProfileImportError('Invalid Profile')
+    refusal = model_fit.import_refusal(this_profile, made_for, target)
+    if refusal is not None:
+        raise ProfileImportError(refusal)
     return this_profile
 
 

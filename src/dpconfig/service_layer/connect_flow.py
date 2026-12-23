@@ -12,6 +12,10 @@ duckyPad (B170). B17 (step 2): every platform gets a failed-scan
 dialog (``connect_prompts``). B65: a ``ProfileLoadError`` from the load ends
 it with a dialog and loads nothing. B142: with unsaved changes Connect asks
 first, before the scan.
+
+dpc-7yv: a tree is always loaded as the model it is for, and the target is that model. A
+duckyPad 2020 and a duckyPad Pro are not compatible, so no path asks which model to use a
+folder on, and ``profile_store.load_tree`` refuses a Pro's tree read for a 2020 (``model_fit``).
 """
 
 import copy
@@ -40,8 +44,6 @@ __all__ = [
 
 _MADE_FROM_TEXT = 'Which duckyPad model was this backup made from?'
 _MADE_FROM_BUTTONS = Buttons(yes='Open as Pro', no='Open as 2020')
-_USE_ON_TEXT = 'Which duckyPad are you planning to use this backup on?'
-_USE_ON_BUTTONS = Buttons(yes='Use on Pro', no='Use on 2020')
 _STORAGE_TIMEOUT_TEXT = "duckyPad didn't show up in time!\n\nTry pressing the connect button again."
 _EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub'
 _CONNECT_FAILED_TITLE = 'Connect failed'
@@ -57,14 +59,22 @@ _MIRROR_HINT = (
 )
 
 
-def _ask_target_model(state: Session, ports: ConnectPorts) -> None:
-    """Unknown device: ask which model the folder is for, and show or hide the encoder panel to match."""
-    if ports.dialogs.askyesno(message=_USE_ON_TEXT, buttons=_USE_ON_BUTTONS):
+def _use_model(state: Session, ports: ConnectPorts, *, is_pro: bool) -> None:
+    """Make the target a Pro or a 2020, and show or hide the encoder panel to match."""
+    if is_pro:
         state.device.device_type = state.device.dp24
         ports.grid.show_relf()
     else:
         state.device.device_type = state.device.dp20
         ports.grid.hide_relf()
+
+
+def _folder_is_pro(ports: ConnectPorts, root_path: str) -> bool:
+    """The model a local folder is for: the one its backup name tells, else the user's answer (F18 R7)."""
+    is_pro = ports.deps.backup_is_pro(root_path)
+    if is_pro is None:
+        is_pro = ports.dialogs.askyesno(message=_MADE_FROM_TEXT, buttons=_MADE_FROM_BUTTONS)
+    return is_pro
 
 
 def _show_first_profile(ports: ConnectPorts) -> None:
@@ -76,25 +86,22 @@ def _show_first_profile(ports: ConnectPorts) -> None:
         console.info('select_root_folder: %s', e)
 
 
-def select_root_folder(
-    state: Session, ports: ConnectPorts, root_path: str | None = None, is_dir_for_dp24: bool | None = None
-) -> bool:
-    """Load the tree at ``root_path`` (ask for a folder when None) as the new target; False when cancelled."""
+def select_root_folder(state: Session, ports: ConnectPorts, root_path: str | None = None) -> bool:
+    """Load the tree at ``root_path`` (ask for a folder when None) as the new target; False when cancelled.
+
+    The tree is loaded as the target's model. With no device known, the folder's own model becomes
+    the target's (dpc-7yv).
+    """
     if root_path is None:
         root_path = ports.dialogs.askdirectory()
     if len(root_path) <= 0:
         return False
 
-    if is_dir_for_dp24 is None:
-        is_dir_for_dp24 = ports.deps.backup_is_pro(root_path)
-    if is_dir_for_dp24 is None:  # F18 R7: asked only when the folder's name does not tell
-        is_dir_for_dp24 = ports.dialogs.askyesno(message=_MADE_FROM_TEXT, buttons=_MADE_FROM_BUTTONS)
-
     if state.device.device_type == state.device.unknown:
-        _ask_target_model(state, ports)
+        _use_model(state, ports, is_pro=_folder_is_pro(ports, root_path))
 
     try:
-        loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+        loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=state.device.device_type == state.device.dp24)
     except ProfileLoadError as e:
         hint = _MIRROR_HINT if root_path == ports.deps.hid_dump_path else ''
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, f'{e}{hint}')
@@ -105,7 +112,6 @@ def select_root_folder(
     state.profiles = loaded.profiles
     state.skipped_on_load.loaded(loaded.report)
     state.settings.user_header_line_list = loaded.user_header
-    state.folder_is_pro = is_dir_for_dp24
     state.disk = (loaded.files,)
     state.mark_saved()
 
@@ -126,7 +132,6 @@ class _ModelBefore:
     skipped: SkippedOnLoad
     saved: SavedModel
     disk: KnownFiles
-    folder_is_pro: bool
 
 
 def _capture_model(state: Session) -> _ModelBefore:
@@ -137,7 +142,6 @@ def _capture_model(state: Session) -> _ModelBefore:
         skipped=copy.copy(state.skipped_on_load),
         saved=state.saved,
         disk=state.disk,
-        folder_is_pro=state.folder_is_pro,
     )
 
 
@@ -158,7 +162,6 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     state.skipped_on_load = before.skipped
     state.saved = before.saved
     state.disk = before.disk
-    state.folder_is_pro = before.folder_is_pro
     ports.grid.ui_reset()
 
 
@@ -211,26 +214,24 @@ def open_copy_folder(state: Session, ports: ConnectPorts, root_path: str, *, is_
     ``ask`` False: the caller asked about unsaved changes already. The caller sets ``Session.pad_copy``.
     """
 
-    return _replace_model(state, ports, _load_as(root_path, folder_is_pro=is_pro, target_is_pro=is_pro), ask=ask)
+    return _replace_model(state, ports, _load_as(root_path, is_pro=is_pro), ask=ask)
 
 
-def reload_folder(state: Session, ports: ConnectPorts, *, folder_is_pro: bool, target_is_pro: bool) -> bool:
-    """F5: load the open folder again after a pull changed its files, with no question; True when loaded."""
-    load = _load_as(state.root_path, folder_is_pro=folder_is_pro, target_is_pro=target_is_pro)
-    return _replace_model(state, ports, load, ask=False)
+def reload_folder(state: Session, ports: ConnectPorts, *, is_pro: bool) -> bool:
+    """F5: load the open folder again as a Pro or a 2020 after a pull changed its files, with no question.
+
+    True when loaded. A 2020 folder whose pulled files are a Pro's is refused with the load error (dpc-7yv).
+    """
+    return _replace_model(state, ports, _load_as(state.root_path, is_pro=is_pro), ask=False)
 
 
-def _load_as(root_path: str, *, folder_is_pro: bool, target_is_pro: bool) -> Callable[[Session, ConnectPorts], bool]:
-    """A load of ``root_path`` with both models known: the one its files are for and the one it is used on."""
+def _load_as(root_path: str, *, is_pro: bool) -> Callable[[Session, ConnectPorts], bool]:
+    """A load of ``root_path`` whose model is known: its files are for it, and it is the target's."""
 
     def load(state: Session, ports: ConnectPorts) -> bool:
         _forget_device(state)
-        state.device.device_type = state.device.dp24 if target_is_pro else state.device.dp20
-        if target_is_pro:
-            ports.grid.show_relf()
-        else:
-            ports.grid.hide_relf()
-        return select_root_folder(state, ports, root_path, is_dir_for_dp24=folder_is_pro)
+        _use_model(state, ports, is_pro=is_pro)
+        return select_root_folder(state, ports, root_path)
 
     return load
 
@@ -306,7 +307,7 @@ def _load_pro(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo)
     if duckypad_drive_path is None:
         ports.dialogs.showinfo('Oops', _STORAGE_TIMEOUT_TEXT)
         return False
-    if not select_root_folder(state, ports, duckypad_drive_path, is_dir_for_dp24=True):
+    if not select_root_folder(state, ports, duckypad_drive_path):
         return False
     state.device.connection_type = state.device.usbmsc
     return True
@@ -318,7 +319,7 @@ def _load_dp20(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo
     if deps.dump_sd(user_selected_dp['hid_path'], deps.hid_dump_path, deps.backup_path, deps.progress) is False:
         ports.dialogs.showerror('Error', _EMPTY_HID_TEXT)
         return False
-    if not select_root_folder(state, ports, deps.hid_dump_path, is_dir_for_dp24=False):
+    if not select_root_folder(state, ports, deps.hid_dump_path):
         return False
     state.device.connection_type = state.device.hidmsg
     return True

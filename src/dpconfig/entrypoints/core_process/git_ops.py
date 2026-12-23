@@ -143,21 +143,18 @@ class GitOps:
         self._app.session.saved = None
 
     def _reload(self) -> bool:
-        """Load the open folder again as the models it was open with; a pad copy as its ``pad.json`` says now."""
+        """Load the open folder again as the model it was open as; a pad copy as its ``pad.json`` says now."""
         refresh_list(self._editor)
         session = self._app.session
         copy = session.pad_copy
         is_pro = session.device.device_type == session.device.dp24
-        folder_is_pro = session.folder_is_pro
         if copy is not None:
             folder = Path(copy.folder)
             copy = pad_copy_flow.library_copy(PadCopyStore(folder.parent.parent), folder.name)
             if copy is None or copy.record is None:
                 return False
-            is_pro = folder_is_pro = copy.record.model == 'pro'
-        loaded = connect_flow.reload_folder(
-            session, self._ops.connect_ports(), folder_is_pro=folder_is_pro, target_is_pro=is_pro
-        )
+            is_pro = copy.record.model == 'pro'
+        loaded = connect_flow.reload_folder(session, self._ops.connect_ports(), is_pro=is_pro)
         if loaded:
             session.pad_copy = copy
         return loaded

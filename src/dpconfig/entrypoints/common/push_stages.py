@@ -19,6 +19,9 @@ Save would delete or drop the duckyPad's copy of it without a question. ``allow_
 pushes anyway; the left-out key files and folders then stay on the duckyPad untouched.
 Files the app never reads (``UNRECOGNIZED``) are only logged as not pushed.
 
+dpc-7yv: the folder is pushed only to the model it is for. ``folder_model`` names that model; a target of
+the other model is refused (``model_fit``), and so is a folder read for a 2020 that has a Pro's keys.
+
 With ``to_folder`` the target is a local folder (an SD card in a card reader, a copy of
 one) instead of a duckyPad; Save then syncs to it as in the app's local-folder mode.
 
@@ -45,6 +48,7 @@ from dpconfig.adapters.console_log import console
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.profile_store import LoadedTree
 from dpconfig.adapters.shared import ext_lib_path
+from dpconfig.domain import model_fit
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import DuckypadError, ProfileLoadError
 from dpconfig.domain.dp_constants import user_header_dot_txt
@@ -102,10 +106,10 @@ class PushRequest:
     """What to push where.
 
     ``model`` picks the duckyPad ('pro' or '2020'; with ``to_folder`` it is the target's model and
-    required), ``serial`` picks it by serial number. ``folder_model`` is the layout the folder was
-    saved in; None means the target's model. ``profile`` is the profile the duckyPad shows after the
-    reboot. ``yes`` answers Yes to every question that guards data. ``allow_skipped`` pushes a folder
-    whose load left something out (see the module docstring).
+    required), ``serial`` picks it by serial number. ``folder_model`` is the model the folder is for
+    (a target of the other model is refused); None means the target's model. ``profile`` is the
+    profile the duckyPad shows after the reboot. ``yes`` answers Yes to every question that guards
+    data. ``allow_skipped`` pushes a folder whose load left something out (see the module docstring).
     """
 
     folder: str
@@ -289,10 +293,20 @@ def _target_folder_model(request: PushRequest) -> int:
     return model
 
 
+def _refuse_other_model(request: PushRequest, target: int | None) -> None:
+    """dpc-7yv: refuse a ``folder_model`` that is not the ``target``'s model (None: not known yet)."""
+    made_for = _model_of(request.folder_model)
+    if made_for is None or target is None or made_for == target:
+        return
+    what = f'{request.folder} is'
+    raise PushError(
+        model_fit.wrong_model_text(what, made_for, target, f'Push it to a {model_fit.model_name(made_for)}.')
+    )
+
+
 def _check_request(request: PushRequest, loaded: LoadedTree) -> None:
-    """Refuse options that name nothing, before any device step."""
-    _model_of(request.model)
-    _model_of(request.folder_model)
+    """Before any device step, refuse options that name nothing and a folder for a model ``--model`` does not name."""
+    _refuse_other_model(request, _model_of(request.model))
     if request.to_folder is not None:
         _target_folder_model(request)
         if not Path(request.to_folder).is_dir():
@@ -365,13 +379,10 @@ def _connect(session: Session, ports: ConnectPorts, request: PushRequest) -> Non
     if request.to_folder is None:
         connect_flow.connect_button_click(session, ports)
         return
-    device_type = _target_folder_model(request)
-    session.device.device_type = device_type
+    session.device.device_type = _target_folder_model(request)
     session.device.connection_type = session.device.local_dir
     session.device.info_dict = None
-    connect_flow.select_root_folder(
-        session, ports, request.to_folder, is_dir_for_dp24=device_type == DP_MODEL_DUCKYPAD_PRO
-    )
+    connect_flow.select_root_folder(session, ports, request.to_folder)
 
 
 def _use_folder(session: Session, folder: str, loaded: LoadedTree) -> None:
@@ -396,7 +407,7 @@ def _load_target(session: Session, ports: ConnectPorts, request: PushRequest, ui
         console.error('push: nothing was loaded from the target, so nothing was written')
         return None
     target = take_snapshot(session.profiles, session.settings)
-
+    _refuse_other_model(request, session.device.device_type)
     folder_model = request.folder_model
     if folder_model is None:
         folder_model = '2020' if session.device.device_type == DP_MODEL_OG_DUCKYPAD else 'pro'

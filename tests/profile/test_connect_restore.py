@@ -42,7 +42,6 @@ NOT_FOUND_TEXT = (
     '* Try Another Cable\n\n* Try an USB Hub\n\nOr open a local folder.'
 )
 MADE_FROM_TEXT = 'Which duckyPad model was this backup made from?'
-USE_ON_TEXT = 'Which duckyPad are you planning to use this backup on?'
 
 
 def _previous_device() -> DuckyPadDevice:
@@ -140,9 +139,9 @@ def test_b6_tree_load_failure_keeps_previous_path(tmp_path: Path) -> None:
 def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -> None:
     """B66 (fixed): the local folder target drops the previous device's ``info_dict``."""
     folder = str(TREES / 'pro_typical')
-    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, False])
+    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True])
     glue = _connect(tmp_path, gui)
-    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, None, folder)
+    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, None, folder)
     assert gui.display == 'Selected: ' + folder
     assert session_of(glue).profiles != ['old profiles']
     assert 'enable_buttons' in gui.calls
@@ -182,7 +181,7 @@ def test_rotary_panel_hidden_only_for_2020(device_type: int, visible: bool) -> N
 def test_folder_load_records_what_it_skipped(tmp_path: Path) -> None:
     """B4: a successful load hands its report to Save; a Connect that loads nothing keeps the old one."""
     folder = str(TREES / 'orphan_keys')
-    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, True])
+    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True])
     glue = _connect(tmp_path, gui)
     report = skipped_global(glue).report
     assert report.protected_paths == frozenset(
@@ -216,11 +215,9 @@ def test_picker_choice_is_the_target(tmp_path: Path) -> None:
 
 
 SCAN_FAILED_FOLDER: dict[str, Callable[[str], FakeGui]] = {
-    'windows_ok': lambda folder: FakeGui(scan=None, ok_cancel=[True], folder=folder, yes_no=[True, False]),
-    'linux_ok': lambda folder: FakeGui(
-        scan=None, platform='linux', ok_cancel=[True], folder=folder, yes_no=[True, False]
-    ),
-    'mac_no': lambda folder: FakeGui(scan=None, platform='darwin', folder=folder, yes_no=[False, True, False]),
+    'windows_ok': lambda folder: FakeGui(scan=None, ok_cancel=[True], folder=folder, yes_no=[True]),
+    'linux_ok': lambda folder: FakeGui(scan=None, platform='linux', ok_cancel=[True], folder=folder, yes_no=[True]),
+    'mac_no': lambda folder: FakeGui(scan=None, platform='darwin', folder=folder, yes_no=[False, True]),
 }
 
 
@@ -230,11 +227,11 @@ def test_folder_picked_after_failed_scan_becomes_the_new_target(tmp_path: Path, 
     folder = str(TREES / 'pro_typical')
     gui = SCAN_FAILED_FOLDER[name](folder)
     glue = _connect(tmp_path, gui)
-    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, None, folder)
+    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, None, folder)
     assert gui.display == 'Selected: ' + folder
     assert 'enable_buttons' in gui.calls
     assert 'instructions' not in gui.calls
-    assert _relf_calls(gui) == ['hide_relf']
+    assert _relf_calls(gui) == ['show_relf']
 
 
 def test_scan_failed_mac_yes_opens_the_instructions(tmp_path: Path) -> None:
@@ -245,11 +242,11 @@ def test_scan_failed_mac_yes_opens_the_instructions(tmp_path: Path) -> None:
 
 
 def test_folder_load_asks_the_model_questions_then_refreshes(tmp_path: Path) -> None:
-    """The not-found and model prompts' text, the encoder panel for "use on Pro", then the refresh order."""
+    """The not-found and model prompts' text, the encoder panel of a Pro folder, then the refresh order."""
     folder = str(TREES / 'pro_typical')
-    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, True])
+    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True])
     glue = _connect(tmp_path, gui)
-    assert gui.asked == [NOT_FOUND_TEXT, MADE_FROM_TEXT, USE_ON_TEXT]
+    assert gui.asked == [NOT_FOUND_TEXT, MADE_FROM_TEXT]
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, None, folder)
     assert _relf_calls(gui) == ['show_relf']
     assert gui.calls[-5:] == ['ui_reset', 'display', 'enable_buttons', 'select:0', 'display']

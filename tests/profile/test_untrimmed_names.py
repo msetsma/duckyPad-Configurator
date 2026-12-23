@@ -95,7 +95,7 @@ def test_rename_with_the_text_left_as_it_is_fixes_a_loaded_name() -> None:
 def test_import(tmp_path: Path, name: str, names: list[str], errors: list[str]) -> None:
     gui = GuiStub(open_path='p.zip')
     state = make_session(profiles=[_profile('Home')])
-    run = make_save_run(tmp_path, gui, state, import_zip=lambda zip_path, temp_dir: _profile(name))
+    run = make_save_run(tmp_path, gui, state, import_zip=lambda zip_path, temp_dir, model: _profile(name))
     save_flow.import_profile(state, run.ports)
     assert [profile.name for profile in state.profiles] == names
     assert gui.errors == errors

@@ -22,12 +22,12 @@ class ExportDeps:
     """What Export calls besides the save ports.
 
     ``zip_profiles(profiles, selection, output_dir, zip_folder)`` zips each selected profile folder of the temp save;
-    ``zip_directory(source, zip_path)`` zips one; ``ask_yesno(title, text)`` is the last question;
+    ``zip_directory(source, zip_path, model)`` zips one and marks it with the model it is for (dpc-7yv); ``ask_yesno(title, text)`` is the last question;
     ``open_folder`` shows a folder in the file browser.
     """
 
     zip_profiles: Callable[[Sequence[dp_profile], Sequence[int], str, Callable[[str, str], object]], object]
-    zip_directory: Callable[[str, str], object]
+    zip_directory: Callable[[str, str, int], object]
     ask_yesno: Callable[[str, str], bool]
     open_folder: Callable[[str], object]
 
@@ -38,10 +38,12 @@ def save_and_zip(
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them.
 
     The zips are made by ``ports.deps.file_job``, so on the worker when ``offload`` wrapped the ports (B11).
+    Each is marked with the open profiles' model, so Import refuses it on the other model (dpc-7yv).
     """
+    model = state.session.device.device_type
 
     def zip_folder(source: str, zip_path: str) -> None:
-        ports.deps.file_job(partial(deps.zip_directory, source, zip_path))
+        ports.deps.file_job(partial(deps.zip_directory, source, zip_path, model))
 
     startup_checks.finish_stdlib_fetch(state, ports.status)
     temp_dp = DuckyPadDevice()

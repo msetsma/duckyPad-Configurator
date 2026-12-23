@@ -22,8 +22,9 @@ from dpconfig.adapters.disk_files import DiskFiles, read_files
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.shared import delete_path, ensure_dir, last_two_levels
 from dpconfig.adapters.text_io import open_text_reader, open_text_writer, write_text
+from dpconfig.domain import model_fit
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
-from dpconfig.domain.domain_errors import SaveError
+from dpconfig.domain.domain_errors import ProfileLoadError, SaveError
 from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
@@ -162,10 +163,20 @@ def _load_user_header(root_path: str, report: LoadReport) -> tuple[list[str], Lo
     return [], report.with_skipped(SkippedPath(user_header_dot_txt, SkipReason.UNREADABLE))
 
 
+def _place_2020_keys(profiles: Sequence[dp_profile]) -> None:
+    """Move the keys of a tree read in a 2020's key numbers to their Pro slots; refuse a Pro's tree (dpc-7yv)."""
+    refusal = model_fit.pro_tree_refusal(profiles)
+    if refusal is not None:
+        raise ProfileLoadError(refusal)
+    for this_profile in profiles:
+        this_profile.keylist = dp20_keylist_to_dp24(this_profile.keylist)
+
+
 def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     """Load every profile and the user header under ``root_path``.
 
-    A tree saved from a duckyPad 2020 is converted to the Pro key layout.
+    A tree saved from a duckyPad 2020 is held in the Pro key layout in memory (``key_layout``).
+    ``ProfileLoadError`` when a tree read for a 2020 has a Pro's key numbers (dpc-7yv, ``model_fit``).
     The report is taken before that conversion, on the slot numbers on disk.
     ``FileNotFoundError`` when the folder went away meanwhile, or is now the empty mount
     point of a drive that did: a file that is gone reads as one that never was, and the
@@ -179,8 +190,7 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     if Path(root_path).stat().st_dev != device_before:
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), root_path)
     if is_dir_for_dp24 is False:
-        for this_profile in profiles:
-            this_profile.keylist = dp20_keylist_to_dp24(this_profile.keylist)
+        _place_2020_keys(profiles)
     return LoadedTree(profiles=profiles, user_header=user_header, report=report, files=files)
 
 

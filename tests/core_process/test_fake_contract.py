@@ -55,8 +55,8 @@ def _cmd(name: str, **fields: object) -> Step:
     return Step({'name': name, **fields})
 
 
-OPEN_PRO = Step({'name': 'open_folder', 'path': FOLDER}, (True, True))
-OPEN_2020 = Step({'name': 'open_folder', 'path': FOLDER}, (False, False))
+OPEN_PRO = Step({'name': 'open_folder', 'path': FOLDER}, (True,))
+OPEN_2020 = Step({'name': 'open_folder', 'path': FOLDER}, (False,))  # dpc-7yv: a 2020's own tree
 # F22c: copy key 1 of the first profile (Coding; the fake's Shortcuts), paste it onto itself (nothing unsaved), into an empty slot and over key 1 of
 # the second (Media in both), undo each and redo; the refusals of an empty clipboard, an empty or unshown slot, no undo and no redo.
 KEY_CLIPBOARD_PRO = (
@@ -102,14 +102,14 @@ SNIPPETS = (
 SCENARIOS = {
     'snippets': Scenario('pro_typical', SNIPPETS, state=True),
     'open_folder_pro': Scenario('pro_typical', (OPEN_PRO,)),
-    'open_folder_2020': Scenario('pro_typical', (OPEN_2020,)),
+    'open_folder_2020': Scenario('dp20_typical', (OPEN_2020,)),
     'key_clipboard_pro': Scenario('pro_typical', KEY_CLIPBOARD_PRO, state=True),
-    'key_clipboard_2020': Scenario('pro_typical', KEY_CLIPBOARD_2020, state=True),
+    'key_clipboard_2020': Scenario('dp20_typical', KEY_CLIPBOARD_2020, state=True),
     # F21: rename Coding, remove Gaming, then Save twice: Cancel at the preview, then Save.
     'save_folder_preview': Scenario(
         'pro_typical',
         (
-            Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),
+            OPEN_PRO,
             Step({'name': 'rename_profile', 'new_name': 'Work'}),
             Step({'name': 'select_profile', 'index': 2}),
             Step({'name': 'remove_profile'}, (True,)),
@@ -121,7 +121,7 @@ SCENARIOS = {
     'save_folder_edits': Scenario(
         'pro_typical',
         (
-            Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),
+            OPEN_PRO,
             Step({'name': 'save'}, (True,)),
             Step({'name': 'store_header', 'text': 'DEFINE HDR_DELAY 30\nFUN GREET()\n    STRING hi\nEND_FUN\n'}),
             Step({'name': 'save'}, (True,)),

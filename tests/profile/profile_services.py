@@ -61,4 +61,4 @@ def service_export(
 
 def service_import(zip_path: str, temp_dir_path: str) -> duck_objs.dp_profile:
     """The GUI's ``save_flow.import_profile`` minus the dialogs."""
-    return profile_transfer.import_profile_zip(zip_path, temp_dir_path)
+    return profile_transfer.import_profile_zip(zip_path, temp_dir_path, DP_MODEL_DUCKYPAD_PRO)

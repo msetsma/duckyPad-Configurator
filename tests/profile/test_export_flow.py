@@ -32,7 +32,7 @@ def _export(run: SaveRun, state: AppState, calls: list[str], *, see_files: bool)
 
     deps = export_flow.ExportDeps(
         zip_profiles=zip_profiles,
-        zip_directory=lambda source, zip_path: calls.append(f'zip:{source}:{zip_path}'),
+        zip_directory=lambda source, zip_path, model: calls.append(f'zip:{source}:{zip_path}:{model}'),
         ask_yesno=ask_yesno,
         open_folder=lambda path: calls.append(f'open:{path}'),
     )
@@ -52,7 +52,7 @@ def test_export_saves_zips_on_the_file_job_then_asks(tmp_path: Path, see_files: 
     )
     assert calls == [
         "zip_profiles:['Two']:out",
-        'zip:source:a.zip',
+        f'zip:source:a.zip:{state.session.device.device_type}',
         'ask:Info:Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?',
         *opened,
     ]

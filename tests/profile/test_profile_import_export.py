@@ -68,7 +68,7 @@ def _import_named(tmp_path: Path, name: str) -> tuple[list[str], list[str]]:
     profile.name = name
     gui = GuiStub(open_path='p.zip')
     state = make_session(profiles=[])
-    run = make_save_run(tmp_path, gui, state, import_zip=lambda zip_path, temp_dir: profile)
+    run = make_save_run(tmp_path, gui, state, import_zip=lambda zip_path, temp_dir, model: profile)
     save_flow.import_profile(state, run.ports)
     return [str(each.name) for each in state.profiles], gui.errors
 

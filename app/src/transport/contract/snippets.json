@@ -17,7 +17,6 @@
         "path": "<folder>"
       },
       "answers": [
-        true,
         true
       ]
     },
@@ -130,18 +129,6 @@
       "buttons": {
         "yes": "Open as Pro",
         "no": "Open as 2020",
-        "danger": false
-      },
-      "preview": null
-    },
-    {
-      "type": "question",
-      "kind": "askyesno",
-      "title": null,
-      "message": "Which duckyPad are you planning to use this backup on?",
-      "buttons": {
-        "yes": "Use on Pro",
-        "no": "Use on 2020",
         "danger": false
       },
       "preview": null

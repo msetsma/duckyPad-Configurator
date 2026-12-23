@@ -186,4 +186,4 @@ def test_config_that_cannot_be_read_loads_nothing(tmp_path: Path, monkeypatch: p
     with zipfile.ZipFile(tmp_path / 'one.zip', 'w') as archive:
         archive.writestr('profile_A/config.txt', b'z1 \x81\n')
     with pytest.raises(ProfileImportError, match='Import Failed'):
-        profile_transfer.import_profile_zip(str(tmp_path / 'one.zip'), str(tmp_path / 'temp'))
+        profile_transfer.import_profile_zip(str(tmp_path / 'one.zip'), str(tmp_path / 'temp'), DP_MODEL_DUCKYPAD_PRO)

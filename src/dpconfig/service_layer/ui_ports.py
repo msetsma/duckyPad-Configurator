@@ -268,7 +268,7 @@ class SaveDeps:
     backup_dir_name: Callable[[int, datetime], str]
     free_backup_path: Callable[[str], str]
     back_up_tree: Callable[[str, str, str], object]
-    import_zip: Callable[[str, str], dp_profile]
+    import_zip: Callable[[str, str, int], dp_profile]
     prune_backups: Callable[[str, Sequence[str]], object]
     file_job: FileJob
     show_profile: Callable[[dict, str], object]

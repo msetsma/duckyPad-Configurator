@@ -22,8 +22,8 @@ pad changed since the last Deploy and the owner kept the copy, until the next De
 ``disk`` holds the folder's files as the app last read or wrote them (dpc-267, ``disk_guard``): one record after a
 load or a Save, one more for each Save that stopped in its sync, which leaves old and new files; empty before a load.
 
-F5: ``folder_is_pro`` tells which model's key numbers the files at ``root_path`` use: the answer given at the load,
-then the target model once a Save wrote them.
+The files at ``root_path`` are always for the target's model, ``device.device_type`` (dpc-7yv): no load uses one
+model's files as the other model, so the app keeps no second model for them.
 """
 
 from collections.abc import Mapping
@@ -59,7 +59,6 @@ class Session:
         'clipboard',
         'device',
         'disk',
-        'folder_is_pro',
         'loads',
         'pad',
         'pad_changed',
@@ -91,7 +90,6 @@ class Session:
         self.pad_copy: PadCopy | None = None
         self.pad: Mapping[str, Any] | None = None
         self.pad_changed = False
-        self.folder_is_pro = False
         self.loads = 0
 
     def mark_saved(self) -> None:
