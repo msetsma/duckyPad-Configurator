@@ -12,9 +12,12 @@ touches no editor, so a Connect that loads nothing changes nothing. A pad then o
 Filling the copy from P (cases A and D) is a plain tree write and a local sync, not a Save: nothing
 compiles and none of Save's refusals run, so a pad that would not Save still opens, to be fixed in its
 copy. A copy case A made and could not fill is removed again. An unlinked copy picked for the pad is
-linked (its folder renamed, the serial written) only once Connect opens it or fills it.
+linked (its folder renamed, the serial written) only once Connect opens it or fills it. A copy whose files
+do not load, or whose ``pad.json`` is missing or unreadable, stops Connect with a message before any question,
+and is left as it is.
 
-The copy that is open already keeps its model and its unsaved edits. Opening another copy, or replacing
+The copy that is open already keeps its model and its unsaved edits, unless a pull changed its files and they
+did not load (``Session.saved`` None): Connect then loads it again. Opening another copy, or replacing
 the open one with P, asks about unsaved edits first (B142). A scan that finds nothing still offers Open
 folder: the folder it loads becomes the model, as Open folder's does.
 
@@ -28,10 +31,10 @@ from enum import StrEnum
 from pathlib import Path
 
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.pad_copy_store import PadCopy, PadCopyStore, PadModel, deployed
+from dpconfig.adapters.pad_copy_store import PAD_FILE, PadCopy, PadCopyStore, PadModel, PadRecord, deployed
 from dpconfig.adapters.profile_store import SaveTarget
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import DuckypadError, PadCopyError
+from dpconfig.domain.domain_errors import DuckypadError, PadCopyError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.domain.model_digest import digest_snapshot
 from dpconfig.service_layer import connect_flow, save_flow
@@ -57,6 +60,11 @@ __all__ = [
 ]
 
 COPY_ERROR_TITLE = 'Pad copy'
+_BROKEN_COPY_TEXT = (
+    'The pad copy on this computer did not load, so Connect stopped. No profiles were changed.\n\n{error}\n\n'
+    'Fix the files, then Connect again. Or, to start over from the duckyPad, move this folder somewhere else, '
+    'then Connect to make a new copy:\n\n{folder}'
+)
 _PAD_SAVE_FAILED = 'The duckyPad profiles could not be written into its copy. Nothing else changed.'
 
 
@@ -199,12 +207,29 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     ports.grid.update_profile_display()
 
 
+def _broken(copy: PadCopy, error: object) -> PadCopyError:
+    return PadCopyError(_BROKEN_COPY_TEXT.format(error=error, folder=copy.folder))
+
+
+def _record_of(copy: PadCopy) -> PadRecord:
+    if copy.record is None:
+        raise _broken(copy, f'{copy.folder / PAD_FILE} is missing or unreadable.')
+    return copy.record
+
+
 def _copy_snapshot(session: Session, ports: PadCopyPorts, copy: PadCopy, model: PadModel) -> ModelSnapshot:
-    """C: the copy as saved; the open copy's ``saved`` when it is this one, else read from disk."""
+    """C: the copy as saved; the open copy's ``saved`` when it is this one, else read from disk.
+
+    Raises ``PadCopyError`` when its files do not load.
+    """
     is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
     if is_open and isinstance(session.saved, ModelSnapshot):
         return session.saved
-    loaded = ports.connect.deps.load_tree(str(copy.folder), is_dir_for_dp24=model == 'pro')
+    try:
+        loaded = ports.connect.deps.load_tree(str(copy.folder), is_dir_for_dp24=model == 'pro')
+    except (ProfileLoadError, OSError) as e:
+        console.exception('connect: %s did not load: %s', copy.folder.name, e)
+        raise _broken(copy, e) from e
     settings = dp_global_settings()
     settings.user_header_line_list = loaded.user_header
     return take_snapshot(loaded.profiles, settings)
@@ -234,9 +259,7 @@ def _fill_copy(ports: PadCopyPorts, scratch: Session, copy: PadCopy) -> PadCopy 
     with ``user_header.txt`` also when it is empty; the copy's old files go to its folder backup; then a local
     sync makes the copy equal to P.
     """
-    if copy.record is None:
-        _error(ports, f'{copy.folder / "pad.json"} is unreadable: fix or remove it, then Connect again.')
-        return None
+    record = _record_of(copy)
     pad = digest_snapshot(take_snapshot(scratch.profiles, scratch.settings))
     target = _copy_session(scratch, copy)
     save = ports.save(target)
@@ -255,7 +278,7 @@ def _fill_copy(ports: PadCopyPorts, scratch: Session, copy: PadCopy) -> PadCopy 
         return None
     save_flow.prune_backups(target, save, staging)
     last = deployed(pad, ports.now(), backup=None)
-    return ports.store.write_record(copy, copy.record.model_copy(update={'last_deploy': last}))
+    return ports.store.write_record(copy, record.model_copy(update={'last_deploy': last}))
 
 
 def _choose_copy(ports: PadCopyPorts, model: PadModel, serial: str) -> PadCopy | None:
@@ -306,9 +329,9 @@ class _Pad:
 def _open_after_connect(session: Session, ports: PadCopyPorts, copy: PadCopy, pad: _Pad, *, ask: bool) -> bool:
     """Link ``copy`` and open it, asking about unsaved edits first unless ``ask`` is False; True when open.
 
-    The copy open already stays as it is, with its unsaved edits, when ``ask`` is True.
+    The copy open already stays as it is, with its unsaved edits, when ``ask`` is True and its files loaded.
     """
-    is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
+    is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder and session.saved is not None
     if ask and not is_open and not connect_flow.may_replace_model(ports.connect):
         return False
     copy = _linked(session, ports, copy, pad.serial)
@@ -360,10 +383,10 @@ def _open_pad(session: Session, ports: PadCopyPorts, pad: _Pad) -> None:
     if copy is None:
         _case_a(session, ports, pad)
         return
-    last = copy.record.last_deploy if copy.record is not None else None
+    last = _record_of(copy).last_deploy
     p_digest = digest_snapshot(take_snapshot(pad.scratch.profiles, pad.scratch.settings))
     c_digest = digest_snapshot(_copy_snapshot(session, ports, copy, pad.model))
-    case = connect_case(p_digest, c_digest, last) if copy.record is not None else ConnectCase.PAD_CHANGED
+    case = connect_case(p_digest, c_digest, last)
     console.info('connect: %s is %s', copy.folder.name, case.value)
     if case is ConnectCase.PAD_CHANGED:
         _case_d(session, ports, pad, copy, connect_diff(p_digest, c_digest, last))

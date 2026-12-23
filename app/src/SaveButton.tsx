@@ -44,15 +44,16 @@ export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
   );
 }
 
-/** Whether Deploy can run: a linked pad copy is open and its duckyPad was found by the last Connect or Deploy. */
+/** Whether Deploy can run: a linked pad copy is loaded and its duckyPad was found by the last Connect or Deploy. */
 export function deployReady(state: State | null): boolean {
-  return !!state?.pad_copy?.serial && state.pad_connected;
+  return !!state?.editable && !!state.pad_copy?.serial && state.pad_connected;
 }
 
 /** Why Deploy is off, as its tooltip; null while it can run. */
 function deployHint(state: State): string | null {
   const copy = state.pad_copy;
   if (!copy) return null;
+  if (!state.editable) return 'The files of this copy did not load. Fix them, then Connect again (Ctrl+Shift+K) to deploy.';
   if (!copy.serial) return 'Connect this copy\'s duckyPad once to link it, then Deploy.';
   if (!state.pad_connected) return `Connect ${copy.pad_name} to deploy.`;
   return null;
