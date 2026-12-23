@@ -41,8 +41,6 @@ export interface ConnectHost {
   progress(text: string): void;
   /** Connect's local-folder fallback: the folder and the two model questions, then the load. */
   openFolder(): Promise<void>;
-  /** The edit controls off before the device's load (`ui_reset`); a failed load keeps them off (DV-15). */
-  reset(): void;
   /** The device's profiles are the target now, with its firmware label. */
   load(device: FakeDevice, root: string, label: FirmwareUpdate): Promise<void>;
   /** A page the gate opened: the firmware guide or the app's releases. */
@@ -121,7 +119,6 @@ export async function fakeConnect(host: ConnectHost): Promise<void> {
     device = devices[row];
   }
   if (!(await gate(host, device))) return;
-  host.reset();
   const label = fwLabel(device, setup.fwUpdate);
   if (device.model === 'pro') {
     for (let left = 19; left > 17; left--) host.status(`duckyPad detected! Waiting for storage... ${left}`);

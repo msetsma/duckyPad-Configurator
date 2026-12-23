@@ -1,5 +1,6 @@
 """F5 through the core with real Git: the Git buttons on a folder that has a local bare repository as its remote."""
 
+import shutil
 import subprocess
 import time
 from collections.abc import Callable
@@ -10,13 +11,16 @@ import pytest
 
 from core_process.core_support import Peer
 from core_process.test_flush_close_transfer import Rig, _build
-from core_process.test_operations import Scenario, _side, _tree, _write
-from core_process.test_pad_copies import _copy, _rig as _pad_rig
+from core_process.test_operations import Scenario, _side, _snapshot, _tree, _write
+from core_process.test_pad_copies import PAD, _copy, _rig as _pad_rig
 from dpconfig.adapters import git_cli
 from dpconfig.adapters.git_cli import SystemGit
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_status import parse_status, parse_url, typed_text_lines, with_ignores, without_secrets
+from dpconfig.entrypoints.core_process.pad_copies import DIFF_TITLE, PICK_COPY_TITLE
 from dpconfig.service_layer import git_flow
+from dpconfig.service_layer.deploy_flow import DEPLOY_TITLE
+from dpconfig.service_layer.pad_copy_flow import COPY_ERROR_TITLE
 
 
 KEY = 'profile_Coding/key1.txt'
@@ -424,7 +428,113 @@ def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
     assert pad.asked[-1][:2] == ('showwarning', git_flow.RELOAD_TITLE)
     pad.asked.clear()
     pad.ok({'name': 'deploy'})
-    assert pad.asked == []  # stopped before its preview: the profiles in memory are not the files
+    ((kind, title, text),) = pad.asked
+    assert (kind, title) == ('showerror', DEPLOY_TITLE)
+    assert 'did not load' in str(text)
+
+
+LISTING = 'profile_info.txt'
+
+
+def _break_listing(folder: Path) -> None:
+    (folder / LISTING).unlink()
+    (folder / LISTING).mkdir()
+    (folder / LISTING / 'keep').write_text('', encoding='utf-8')
+
+
+def _break_record(folder: Path) -> None:
+    record = folder / 'pad.json'
+    text = record.read_text(encoding='utf-8')
+    record.write_text(f'<<<<<<< HEAD\n{text}=======\n{text}>>>>>>> afar\n', encoding='utf-8', newline='')
+
+
+def _remove_record(folder: Path) -> None:
+    (folder / 'pad.json').unlink()
+
+
+def _pull_damage(pad: Rig, folder: Path, tmp_path: Path, damage: Callable[[Path], None]) -> None:
+    """Publish the open copy in ``folder``, then pull a commit made elsewhere that does ``damage`` to it."""
+    _git(tmp_path, 'init', '--bare', 'pads.git')
+    pad.ok({'name': 'git_init'})
+    _git(folder, 'remote', 'add', 'origin', str(tmp_path / 'pads.git'))
+    pad.ok({'name': 'git_commit', 'message': 'First'})
+    pad.ok({'name': 'git_push'})
+    other = tmp_path / 'pads-other'
+    _git(tmp_path, 'clone', 'pads.git', other.name)
+    damage(other)
+    _git(other, 'add', '--all')
+    _git(other, 'commit', '-m', 'Broken')
+    _git(other, 'push')
+    pad.ok({'name': 'git_pull'})
+    assert pad.asked[-1][:2] == ('showwarning', git_flow.RELOAD_TITLE)
+
+
+@pytest.mark.parametrize(('damage', 'named'), [(_break_listing, LISTING), (_break_record, 'pad.json')])
+def test_after_a_pull_that_breaks_the_open_copy_deploy_and_connect_say_why_and_write_nothing(
+    rig: Rig, tmp_path: Path, make_peer: Callable[..., Peer], damage: Callable[[Path], None], named: str
+) -> None:
+    del rig  # only its Git settings
+    (tmp_path / 'pad').mkdir()
+    pad = _pad_rig(tmp_path / 'pad', make_peer)
+    pad.ok({'name': 'connect'})
+    pad.edit_first_key('DELAY 8')
+    pad.ok({'name': 'save'})
+    folder = _copy(pad)
+    _pull_damage(pad, folder, tmp_path, damage)
+    on_pad, on_disk = _snapshot(pad.side.target), _snapshot(folder)
+
+    pad.asked.clear()
+    pad.ok({'name': 'deploy'})
+    ((kind, title, text),) = pad.asked
+    assert (kind, title) == ('showerror', DEPLOY_TITLE)
+    assert 'did not load' in str(text)
+
+    pad.asked.clear()
+    pad.ok({'name': 'connect'})
+    ((kind, title, text),) = pad.asked
+    assert (kind, title) == ('showerror', COPY_ERROR_TITLE)
+    assert str(folder / named) in str(text)
+    assert pad.state()['editable'] is False
+    assert (_snapshot(pad.side.target), _snapshot(folder)) == (on_pad, on_disk)
+
+    _git(folder, 'checkout', 'HEAD~1', '--', '.')  # the user repairs the files
+    if (folder / LISTING).is_dir():
+        shutil.rmtree(folder / LISTING)
+        _git(folder, 'checkout', 'HEAD~1', '--', LISTING)
+    pad.asked.clear()
+    pad.ok({'name': 'connect'})
+    assert pad.asked == []
+    state = pad.state()
+    assert (state['editable'], state['history']['undo']) == (True, None)
+    pad.edit_first_key('DELAY 9')
+    pad.ok({'name': 'deploy'})
+    assert b'DELAY 9' in (pad.side.target / KEY).read_bytes()
+
+
+@pytest.mark.parametrize('damage', [_break_record, _remove_record])
+def test_after_a_pull_that_breaks_the_record_of_an_unlinked_copy_connect_stops_and_offers_it_once_repaired(
+    rig: Rig, tmp_path: Path, make_peer: Callable[..., Peer], damage: Callable[[Path], None]
+) -> None:
+    del rig  # only its Git settings
+    (tmp_path / 'pad').mkdir()
+    pad = _pad_rig(tmp_path / 'pad', make_peer)
+    pad.ok({'name': 'new_pad_copy', 'model': 'pro', 'pad_name': 'Desk'})
+    folder = _copy(pad, 'new-1')
+    _pull_damage(pad, folder, tmp_path, damage)
+    before = _snapshot(folder)
+
+    pad.asked.clear()
+    pad.ok({'name': 'connect'})
+    ((kind, title, text),) = pad.asked
+    assert (kind, title) == ('showerror', COPY_ERROR_TITLE)
+    assert str(folder / 'pad.json') in str(text)
+    assert not _copy(pad).exists()
+    assert _snapshot(folder) == before
+
+    _git(folder, 'checkout', 'HEAD~1', '--', 'pad.json')  # the user repairs it
+    pad.ok({'name': 'connect'}, {PICK_COPY_TITLE: 0, DIFF_TITLE: 1})  # this copy, and keep it
+    state = pad.state()
+    assert (state['editable'], state['pad_copy']['pad_name'], state['pad_copy']['folder']) == (True, 'Desk', PAD)
 
 
 @pytest.mark.parametrize(

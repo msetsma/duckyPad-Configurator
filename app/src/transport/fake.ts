@@ -684,7 +684,6 @@ export class FakeCore implements Transport {
       status: (text) => this.status(text),
       progress: (text) => this.progress(text),
       openFolder: async () => void await this.openFolder(null),
-      reset: () => this.publish({ editable: false, selected_key: null, key_editor: null }),
       // F8: the pad loads into a scratch session; the editor gets the pad's copy, a local folder in the library.
       load: async (device, root, label) => {
         if (device.model === 'unknown') return;

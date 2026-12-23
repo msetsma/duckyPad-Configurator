@@ -36,7 +36,7 @@ class Deploy(Record):
     scan looks only for the copy's pad: none found shows "Connect failed" and writes nothing. Then
     the questions of a Save to a duckyPad (``Delete profiles?``, the stale key files, ``save_preview``
     with ``SavePreview.pad_changed``), the device backup, the sync, the reboot. The editor stays on the
-    copy. Refused with a ``showerror`` when no linked copy is open.
+    copy. Refused with a ``showerror`` when no linked copy is open, or its files did not load after a pull.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.OPERATION

@@ -159,9 +159,13 @@ class PadCopies:
         del command
         view = self._editor.view
         before = view.fw_label
+        session = self._app.session
+        loads = session.loads
         startup_checks.finish_stdlib_fetch(self._app, self._status)
-        pad_copy_flow.connect(self._app.session, self._ports())
-        view.fw_label = fw_label.kept_label(before, view.fw_label, self._app.session.device, self._app.session.pad)
+        pad_copy_flow.connect(session, self._ports())
+        if session.loads != loads:
+            view.history.clear()  # its steps hold the profiles of the model before this load
+        view.fw_label = fw_label.kept_label(before, view.fw_label, session.device, session.pad)
 
     def deploy(self, command: Deploy) -> None:
         """``deploy_flow.deploy``: Save unsaved edits first, then push the copy to its pad."""
