@@ -1,6 +1,7 @@
 """The user's own ``git`` program, run on a profile folder (F5, dpc-x91).
 
-Every call is one plain Git command: Git decides what is allowed, and what it prints reaches the user as a ``GitError``.
+Every call runs plain Git commands: Git decides what is allowed, and what it prints reaches the user as a ``GitError``.
+Only ``commit`` adds rules of its own, so that it never loses a version the user staged.
 """
 
 import os
@@ -33,14 +34,20 @@ _LOCKED = (
     'Another Git program is using this repository, so nothing was committed. Wait until it is done, then commit again. '
     'If none is running, delete this file: {lock}'
 )
+_UNSTAGE = (
+    'run "git reset -- ." in the folder {folder}. '
+    'It unstages everything in that folder and keeps the files on disk as they are.'
+)
 _STAGED_ONLY = (
     'These files have a staged version that is neither in the last commit nor on disk. '
     'A commit from here would lose it, so nothing was committed.\n\n{files}\n\n'
-    'Commit the staged version in Git, or drop it with "git reset -- <file>", then commit again.'
+    f'To drop the staged versions, {_UNSTAGE} Then commit again.\n\n'
+    'To keep one, look at it with "git diff --cached" first. '
+    'It is older than the last commit if the app was stopped during that commit, and committing it would undo that one.'
 )
 _NOT_PUBLISHED = (
-    "The commit was made, but Git's index could not be updated: {error}\n\n"
-    'Run "git reset -- ." in the profile folder to update it.'
+    "Git's index could not be updated, so committed files can still look changed: {error}\n\n"
+    f'To update it, {_UNSTAGE}'
 )
 _STATUS_FLAGS = (
     '--porcelain=v2',
@@ -177,6 +184,15 @@ def _locked(index: Path) -> Iterator[None]:
         lock.unlink(missing_ok=True)
 
 
+def _staged_only(folder: str, status: GitStatus) -> tuple[str, ...]:
+    """The files of ``status.staged_only`` whose text differs: ``git diff`` leaves out those with other line endings."""
+    if not status.staged_only:
+        return ()
+    options = ('-c', 'diff.relative=false', '-c', 'diff.autoRefreshIndex=true', '--no-optional-locks')
+    differing = _run(folder, *options, 'diff', '--name-only', '--no-renames', '-z', '--', '.').split('\0')
+    return tuple(path for path in status.staged_only if path in differing)
+
+
 def _publish(folder: str, private: Path, index: Path) -> None:
     """Put ``private`` in place of ``index`` after a commit, with the committed version of every file in ``folder``.
 
@@ -189,7 +205,7 @@ def _publish(folder: str, private: Path, index: Path) -> None:
             private.replace(index)
         except OSError as e:
             if not left:
-                raise GitError(_NOT_PUBLISHED.format(error=e)) from e
+                raise GitError(_NOT_PUBLISHED.format(error=e, folder=folder)) from e
             time.sleep(_REPLACE_WAIT_S)
         else:
             return
@@ -246,8 +262,9 @@ class SystemGit:
             tempfile.TemporaryDirectory(prefix='duckypad-', dir=index.parent, ignore_cleanup_errors=True) as own,
         ):
             before = _changes(folder, '')
-            if before.staged_only:
-                raise GitError(_STAGED_ONLY.format(files=listed(before.staged_only)))
+            staged_only = _staged_only(folder, before)
+            if staged_only:
+                raise GitError(_STAGED_ONLY.format(files=listed(staged_only), folder=folder))
             private = Path(own, 'index')
             if index.exists():
                 shutil.copy2(index, private)  # with its time: Git uses it to find files changed just after staging
@@ -256,6 +273,12 @@ class SystemGit:
                 _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S, index=private)
             except GitError:
                 if _head(folder) != before.head:  # Git was stopped after it had committed
+                    _publish(folder, private, index)
+                elif not before.staged and not _run(
+                    folder, 'diff', '--cached', '--name-only', '--', '.', index=private
+                ):
+                    # Nothing was staged and nothing is: only what Git noted of each file is new. Without it, a file
+                    # that Save wrote with other line endings stays listed as changed, and Git refuses to pull over it.
                     _publish(folder, private, index)
                 raise
             _publish(folder, private, index)

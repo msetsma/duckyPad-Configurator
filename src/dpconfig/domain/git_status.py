@@ -33,7 +33,8 @@ class GitStatus:
 
     ``upstream`` is the remote branch only while Git can compare with it; ``remote`` is where a push goes:
     a remote's name, or a URL when the config gives one; ``remote_urls`` holds every address of it.
-    ``staged_only`` holds the paths whose staged version is neither the last commit's nor the file's.
+    ``staged`` is whether the index differs from the last commit; ``staged_only`` holds the paths whose staged version
+    differs from the file too, also when only in line endings.
     ``head`` is the full id of the commit checked out, empty before the first one.
     """
 
@@ -43,6 +44,7 @@ class GitStatus:
     ahead: int = 0
     behind: int = 0
     changed: tuple[str, ...] = ()
+    staged: bool = False
     staged_only: tuple[str, ...] = ()
     conflicts: bool = False
     has_commits: bool = True
@@ -60,7 +62,7 @@ def parse_status(output: str, root: str) -> GitStatus:
     headers: dict[str, str] = {}
     changed: list[str] = []
     staged_only: list[str] = []
-    conflicts = False
+    conflicts = staged = False
     for record in output.split('\0'):
         tag, _, rest = record.partition(' ')
         if tag == '#':
@@ -71,6 +73,7 @@ def parse_status(output: str, root: str) -> GitStatus:
         elif tag in _PATH_FIELD:
             path = record.split(' ', _PATH_FIELD[tag])[-1]
             changed.append(path)
+            staged = staged or not rest.startswith('.')
             if tag == '1' and '.' not in rest[:2]:  # "XY": staged against the commit, the file against staged
                 staged_only.append(path)
             conflicts = conflicts or tag == 'u'
@@ -85,6 +88,7 @@ def parse_status(output: str, root: str) -> GitStatus:
         ahead=abs(int(ahead)),
         behind=abs(int(behind)),
         changed=tuple(sorted(changed)),
+        staged=staged,
         staged_only=tuple(sorted(staged_only)),
         conflicts=conflicts,
         has_commits=has_commits,

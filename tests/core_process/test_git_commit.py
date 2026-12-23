@@ -123,11 +123,11 @@ def test_the_commit_button_names_the_staged_file_and_keeps_it(rig: Rig, other: P
     assert rig.state()['git']['last_commit'].endswith('First')
 
 
-def test_nothing_to_commit_leaves_the_index_as_it_was(repo: Path) -> None:
-    before = _index(repo).read_bytes()
+def test_nothing_to_commit_leaves_the_staged_content_as_it_was(repo: Path) -> None:
+    before = _git(repo, 'ls-files', '--stage')
     with pytest.raises(GitError, match='nothing to commit'):
         SystemGit().commit(str(repo), 'Empty')
-    assert _index(repo).read_bytes() == before
+    assert _git(repo, 'ls-files', '--stage') == before
 
 
 def test_a_commit_takes_staged_changed_new_and_deleted_files(repo: Path) -> None:
@@ -224,3 +224,103 @@ def test_nobody_else_can_stage_while_a_hook_runs(repo: Path) -> None:
     _write(repo / 'a.txt', 'two\n')
     SystemGit().commit(str(repo), 'Second')
     assert 'index.lock' in (repo / 'seen').read_text(encoding='utf-8')
+
+
+def _rewrite_with_lf(repo: Path) -> None:
+    """``a.txt`` checked out with CRLF, then written with LF: the same text to Git, but listed as modified."""
+    _git(repo, 'config', 'core.autocrlf', 'true')
+    (repo / 'a.txt').unlink()
+    _git(repo, 'checkout', 'a.txt')
+    assert (repo / 'a.txt').read_bytes() == b'one\r\n'
+    _write(repo / 'a.txt', 'one\n')
+
+
+def test_files_that_differ_only_in_line_endings_do_not_block_commit_or_pull(repo: Path, tmp_path: Path) -> None:
+    _git(tmp_path, 'clone', '--bare', str(repo), 'remote.git')
+    _git(tmp_path, 'clone', 'remote.git', 'mine')
+    mine = tmp_path / 'mine'
+    _rewrite_with_lf(mine)
+    _write(repo / 'a.txt', 'from afar\n')
+    _git(repo, 'commit', '--all', '-m', 'Afar')
+    _git(repo, 'push', str(tmp_path / 'remote.git'), 'main')
+    git = SystemGit()
+    git.fetch(str(mine))
+    status = git.status(str(mine))
+    assert status is not None
+    assert status.changed == ('a.txt',)
+    with pytest.raises(GitError):
+        git.commit(str(mine), 'Nothing new')
+    status = git.status(str(mine))
+    assert status is not None
+    assert status.changed == ()
+    git.fast_forward(str(mine), 'origin/main')
+    assert _git(mine, 'log', '-1', '--format=%s') == 'Afar'
+
+
+def test_nothing_to_commit_keeps_what_is_staged_outside_the_folder(repo: Path) -> None:
+    pads = repo / 'pads'
+    _write(pads / 'key1.txt', 'mine\n')
+    SystemGit().commit(str(pads), 'Pads')
+    _write(repo / 'a.txt', 'staged\n')
+    _git(repo, 'add', 'a.txt')
+    _write(repo / 'a.txt', 'one\n')
+    with pytest.raises(GitError):
+        SystemGit().commit(str(pads), 'Nothing new')
+    assert _git(repo, 'show', ':a.txt') == 'staged'
+
+
+def test_nothing_to_commit_keeps_a_staged_delete(repo: Path) -> None:
+    _git(repo, 'rm', '--cached', 'a.txt')
+    before = _index(repo).read_bytes()
+    with pytest.raises(GitError):
+        SystemGit().commit(str(repo), 'Nothing new')
+    assert _index(repo).read_bytes() == before
+
+
+def test_a_staged_file_that_differs_only_in_line_endings_is_committed(repo: Path) -> None:
+    _git(repo, 'config', 'core.autocrlf', 'true')
+    _write(repo / 'a.txt', 'two\n')
+    _git(repo, 'add', 'a.txt')
+    _write(repo / 'a.txt', 'two\r\n')
+    assert _git(repo, 'status', '--porcelain') == 'MM a.txt'
+    SystemGit().commit(str(repo), 'Second')
+    assert _git(repo, 'show', 'HEAD:a.txt') == 'two'
+    assert _git(repo, 'status', '--porcelain') == ''
+
+
+def _advice(folder: Path) -> str:
+    """The Git command the refusal gives, after checking that it says where to run it."""
+    with pytest.raises(GitError) as refused:
+        SystemGit().commit(str(folder), 'Refused')
+    text = str(refused.value)
+    assert str(folder) in text
+    commands = [part for part in text.split('"')[1::2] if part.startswith('git reset')]
+    assert len(commands) == 1
+    return commands[0]
+
+
+def test_the_command_in_the_refusal_works_as_written(repo: Path) -> None:
+    pads = repo / 'my pads'
+    for number in range(12):
+        _write(pads / f'key {number}.txt', 'staged\n')
+    _git(repo, 'add', '.')
+    for number in range(12):
+        _write(pads / f'key {number}.txt', 'on disk\n')
+    _git(pads, *_advice(pads).split()[1:])
+    SystemGit().commit(str(pads), 'Pads')
+    assert _git(repo, 'show', 'HEAD:my pads/key 11.txt') == 'on disk'
+
+
+def test_the_advice_never_undoes_a_commit_the_app_did_not_finish(repo: Path) -> None:
+    """The app was killed during a hook: Git committed, but the index still holds the version before."""
+    old = _index(repo).read_bytes()
+    _write(repo / 'a.txt', 'two\n')
+    _git(repo, 'commit', '--all', '-m', 'Second')
+    _index(repo).write_bytes(old)
+    with pytest.raises(GitError) as refused:
+        SystemGit().commit(str(repo), 'Refused')
+    assert 'Commit the staged version' not in str(refused.value)
+    assert 'older than the last commit' in str(refused.value)
+    _git(repo, *_advice(repo).split()[1:])
+    assert _git(repo, 'status', '--porcelain') == ''
+    assert _git(repo, 'show', 'HEAD:a.txt') == 'two'
