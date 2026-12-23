@@ -23,9 +23,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from dpconfig.adapters.console_log import console
+from dpconfig.domain import model_fit
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.domain.model_fit import FolderSign
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import KnownFiles, SavedModel, Session
@@ -69,12 +71,37 @@ def _use_model(state: Session, ports: ConnectPorts, *, is_pro: bool) -> None:
         ports.grid.hide_relf()
 
 
-def _folder_is_pro(ports: ConnectPorts, root_path: str) -> bool:
-    """The model a local folder is for: the one its backup name tells, else the user's answer (F18 R7)."""
-    is_pro = ports.deps.backup_is_pro(root_path)
-    if is_pro is None:
-        is_pro = ports.dialogs.askyesno(message=_MADE_FROM_TEXT, buttons=_MADE_FROM_BUTTONS)
-    return is_pro
+def _target_for(state: Session, ports: ConnectPorts, root_path: str) -> FolderSign | None:
+    """Make the target the model ``root_path`` is for; ``ProfileLoadError`` when it cannot be (dpc-7yv).
+
+    With no device known, the folder's sign (``folder_model``), else the user's answer (F18 R7), becomes the
+    target's model. A known target refuses a folder whose sign names the other model. The sign is returned.
+    """
+    sign = ports.deps.folder_model(root_path)
+    target = state.device.device_type
+    if target == state.device.unknown:
+        is_pro = sign.model == state.device.dp24 if sign is not None else None
+        if is_pro is None:
+            is_pro = ports.dialogs.askyesno(message=_MADE_FROM_TEXT, buttons=_MADE_FROM_BUTTONS)
+        _use_model(state, ports, is_pro=is_pro)
+    elif sign is not None and sign.model != target:
+        instead = f'Use it with a {model_fit.model_name(sign.model)}.'
+        raise ProfileLoadError(model_fit.wrong_model_text(f'{root_path} is', sign.model, target, instead))
+    return sign
+
+
+def _load_error_text(error: ProfileLoadError, root_path: str, ports: ConnectPorts, sign: FolderSign | None) -> str:
+    """The text of a failed load: a 2020's own card says what to remove there; a pad copy names its pad.json."""
+    on_card = root_path == ports.deps.hid_dump_path
+    if isinstance(error, model_fit.ProKeysError):
+        if on_card:
+            return model_fit.card_refusal(error.found)
+        if sign is not None and sign.record is not None:
+            return (
+                f'{error}\n\n{sign.record} says these files are for a duckyPad 2020. '
+                'If they are a Pro\'s, put "model": "pro" in it.'
+            )
+    return f'{error}{_MIRROR_HINT if on_card else ""}'
 
 
 def _show_first_profile(ports: ConnectPorts) -> None:
@@ -97,14 +124,12 @@ def select_root_folder(state: Session, ports: ConnectPorts, root_path: str | Non
     if len(root_path) <= 0:
         return False
 
-    if state.device.device_type == state.device.unknown:
-        _use_model(state, ports, is_pro=_folder_is_pro(ports, root_path))
-
+    sign = None
     try:
+        sign = _target_for(state, ports, root_path)
         loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=state.device.device_type == state.device.dp24)
     except ProfileLoadError as e:
-        hint = _MIRROR_HINT if root_path == ports.deps.hid_dump_path else ''
-        ports.dialogs.showerror(_LOAD_FAILED_TITLE, f'{e}{hint}')
+        ports.dialogs.showerror(_LOAD_FAILED_TITLE, _load_error_text(e, root_path, ports, sign))
         return False
     state.root_path = root_path
     state.loads += 1

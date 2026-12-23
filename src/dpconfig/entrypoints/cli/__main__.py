@@ -40,7 +40,12 @@ def _parser() -> argparse.ArgumentParser:
     push_cmd.add_argument(
         '--model', choices=MODELS, help='the duckyPad of this model; the target model with --to-folder'
     )
-    push_cmd.add_argument('--folder-model', choices=MODELS, help="the folder's layout (default: the target's model)")
+    push_cmd.add_argument(
+        '--folder-model',
+        choices=MODELS,
+        help="the model the folder is for (default: what its name or pad.json says, else the target's model); "
+        'a folder for the other model than the target, or one that says another model, is refused',
+    )
     push_cmd.add_argument('--to-folder', help='push to this local folder (such as an SD card) instead of a duckyPad')
     push_cmd.add_argument(
         '--allow-skipped',

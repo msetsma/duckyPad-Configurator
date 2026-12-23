@@ -26,6 +26,7 @@ from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
+from dpconfig.domain.model_fit import FolderSign
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
@@ -199,7 +200,7 @@ class ConnectDeps:
     backup_path: str
     open_mac_linux_instruction: Callable[[], object]
     load_tree: LoadTree
-    backup_is_pro: Callable[[str], bool | None]  # the model a folder's name tells (F18 R7), or None
+    folder_model: Callable[[str], FolderSign | None]  # the model a folder says it is for (F18 R7, dpc-7yv), or None
     has_unsaved_changes: Callable[[], bool]
     open_failed_hint: str | None = None  # a UI that has it shows it when the scan cannot open a duckyPad (F6)
 

@@ -107,7 +107,8 @@ class PushRequest:
 
     ``model`` picks the duckyPad ('pro' or '2020'; with ``to_folder`` it is the target's model and
     required), ``serial`` picks it by serial number. ``folder_model`` is the model the folder is for
-    (a target of the other model is refused); None means the target's model. ``profile`` is the
+    (a target of the other model is refused); None means what the folder's name or ``pad.json`` says, else
+    the target's model, and one that contradicts the folder is refused (dpc-7yv). ``profile`` is the
     profile the duckyPad shows after the reboot. ``yes`` answers Yes to every question that guards
     data. ``allow_skipped`` pushes a folder whose load left something out (see the module docstring).
     """
@@ -237,6 +238,15 @@ def _matching(found: Sequence[DeviceInfo] | None, request: PushRequest) -> Seque
     ]
 
 
+def _refuse_scanned(found: Sequence[DeviceInfo] | None, request: PushRequest) -> Sequence[DeviceInfo] | None:
+    """The one pad a push can use is known at the scan: refuse it there when the folder is for the other model,
+    before a Pro switches to USB storage or a 2020's card is read (dpc-7yv). Several pads are refused by ``_pick``.
+    """
+    if found is not None and len(found) == 1:
+        _refuse_other_model(request, found[0]['dp_model'])
+    return found
+
+
 def _pick(ui: PushUi, infos: Sequence[DeviceInfo]) -> int:
     """Several duckyPads match: refuse rather than guess."""
     listed = ', '.join(f'{info["serial"]} (model {info["dp_model"]})' for info in infos)
@@ -266,7 +276,7 @@ def _connect_ports(session: Session, ui: PushUi, adapters: PushAdapters, request
     )
     deps = adapters.connect_deps(connect_ui)
     scan = deps.scan
-    deps = replace(deps, scan=lambda: _matching(scan(), request))
+    deps = replace(deps, scan=lambda: _refuse_scanned(_matching(scan(), request), request))
     return ConnectPorts(dialogs=ui.dialogs, status=ui.status, grid=ui.grid, deps=deps)
 
 
@@ -302,6 +312,42 @@ def _refuse_other_model(request: PushRequest, target: int | None) -> None:
     raise PushError(
         model_fit.wrong_model_text(what, made_for, target, f'Push it to a {model_fit.model_name(made_for)}.')
     )
+
+
+def _token(model: int) -> str:
+    return next(token for token, value in MODELS.items() if value == model)
+
+
+def _signed(ports: ConnectPorts, folder: str) -> model_fit.FolderSign | None:
+    try:
+        return ports.deps.folder_model(folder)
+    except ProfileLoadError as e:
+        raise PushError(str(e)) from e
+
+
+def _with_folder_model(request: PushRequest, ports: ConnectPorts) -> PushRequest:
+    """``folder_model`` from what the folder says (its name, its ``pad.json``), which ``--folder-model`` must match.
+
+    dpc-7yv: a folder that says its model is pushed only to that model; one that says nothing keeps None.
+    """
+    sign = _signed(ports, request.folder)
+    named = _model_of(request.folder_model)
+    if sign is None:
+        return request
+    if named is not None and named != sign.model:
+        said = 'its pad.json' if sign.record is not None else 'its name'
+        option = f'--folder-model {request.folder_model}'
+        raise PushError(model_fit.sign_conflict_text(request.folder, (sign.model, said), (named, option)))
+    return replace(request, folder_model=_token(sign.model))
+
+
+def _check_to_folder(request: PushRequest, ports: ConnectPorts) -> None:
+    """A ``to_folder`` that says it is for the other model than ``--model`` is refused before any device step."""
+    target = _target_folder_model(request)
+    sign = _signed(ports, str(request.to_folder))
+    if sign is not None and sign.model != target:
+        instead = f'Push to it with --model {_token(sign.model)}.'
+        raise PushError(model_fit.wrong_model_text(f'{request.to_folder} is', sign.model, target, instead))
 
 
 def _check_request(request: PushRequest, loaded: LoadedTree) -> None:
@@ -430,6 +476,10 @@ def prepare(request: PushRequest, adapters: PushAdapters, ui: PushUi) -> Iterato
     """
     session = _new_session()
     ports = _connect_ports(session, ui, adapters, request)
+    request = _with_folder_model(request, ports)
+    ports = _connect_ports(session, ui, adapters, request)  # its scan refuses a pad of the other model
+    if request.to_folder is not None:
+        _check_to_folder(request, ports)
     folder_is_pro = request.folder_model != '2020'
     first = _load_folder(ports, request.folder, is_dir_for_dp24=folder_is_pro)
     _check_request(request, first)

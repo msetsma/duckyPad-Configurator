@@ -117,10 +117,9 @@ def test_a_save_backup_tells_its_model_so_nothing_is_asked(tmp_path: Path, name:
     assert key.index == slot + 1
 
 
-@pytest.mark.parametrize('name', ['duckyPad_Pro_backup_2026-12-10T08-00-00_device_before_save', 'target'])
-def test_any_other_folder_asks_which_model_made_it(tmp_path: Path, name: str) -> None:
-    """The copy of the target next to a backup keeps the target's own layout, so it is asked too."""
-    folder = tmp_path / name
+def test_any_other_folder_asks_which_model_made_it(tmp_path: Path) -> None:
+    """A folder whose name and files tell no model; the copy next to a backup tells it (``test_folder_model``)."""
+    folder = tmp_path / 'target'
     shutil.copytree(TREES / 'pro_typical', folder)
     state = _connected(edited=False)
     gui = FakeGui(yes_no=[True])

@@ -22,8 +22,8 @@ class ExportDeps:
     """What Export calls besides the save ports.
 
     ``zip_profiles(profiles, selection, output_dir, zip_folder)`` zips each selected profile folder of the temp save;
-    ``zip_directory(source, zip_path, model)`` zips one and marks it with the model it is for (dpc-7yv); ``ask_yesno(title, text)`` is the last question;
-    ``open_folder`` shows a folder in the file browser.
+    ``zip_directory(source, zip_path, model)`` zips one and marks it with the model it is for (dpc-7yv);
+    ``ask_yesno(title, text)`` is the last question; ``open_folder`` shows a folder in the file browser.
     """
 
     zip_profiles: Callable[[Sequence[dp_profile], Sequence[int], str, Callable[[str, str], object]], object]

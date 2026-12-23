@@ -428,7 +428,8 @@ def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
     pad.asked.clear()
     pad.ok({'name': 'git_pull'})
     assert 'the model its pad.json names' in str(pad.asked[0][2])
-    assert 'for a duckyPad Pro, not a duckyPad 2020' in str(pad.asked[1][2])  # dpc-7yv: the Pro's files stay a Pro's
+    refusal = str(pad.asked[1][2])  # dpc-7yv: the Pro's files stay a Pro's, and pad.json is what to fix
+    assert ('duckyPad Pro' in refusal, 'pad.json' in refusal) == (True, True)
     assert pad.asked[2][:2] == ('showwarning', git_flow.RELOAD_TITLE)
     assert pad.state()['device_model'] == 'pro'
     assert pad.state()['pad_copies'][0]['model'] == '2020'

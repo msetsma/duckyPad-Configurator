@@ -11,14 +11,28 @@ past 15 is not a 2020's.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain.domain_errors import ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.key_layout import DP20_TO_DP24_LOOKUP_0IDX, get_appropriate_key_index
 
 
-__all__ = ['MODEL_TOKENS', 'import_refusal', 'model_name', 'pro_tree_refusal', 'wrong_model_text']
+__all__ = [
+    'MODEL_TOKENS',
+    'FolderSign',
+    'ProKey',
+    'ProKeysError',
+    'card_refusal',
+    'import_refusal',
+    'model_name',
+    'pro_key',
+    'sign_conflict_text',
+    'wrong_model_text',
+]
 
 MODEL_TOKENS: Mapping[str, int] = MappingProxyType({'pro': DP_MODEL_DUCKYPAD_PRO, '2020': DP_MODEL_OG_DUCKYPAD})
 _DP20_KEY_COUNT = len(DP20_TO_DP24_LOOKUP_0IDX)
@@ -40,20 +54,64 @@ def wrong_model_text(what: str, made_for: int, target: int, instead: str) -> str
     )
 
 
-def pro_tree_refusal(profiles: Sequence[dp_profile]) -> str | None:
-    """Why a tree read in a 2020's key numbers is a Pro's: its first key past 15; None when it has none.
+@dataclass(frozen=True)
+class ProKey:
+    """The first key of a tree read in a 2020's key numbers that a 2020 lacks: key ``key`` of ``profile``."""
+
+    profile: str
+    folder: str
+    key: int
+
+
+@dataclass(frozen=True)
+class FolderSign:
+    """The model a folder says it is for. ``record`` is its ``pad.json`` when only that file says it."""
+
+    model: int
+    record: str | None = None
+
+
+class ProKeysError(ProfileLoadError):
+    """A tree read for a 2020 holds a Pro's key (``found``); the text is for a folder (``card_refusal``: a card)."""
+
+    def __init__(self, found: ProKey) -> None:
+        super().__init__(
+            f'These profiles are for a duckyPad Pro, not a duckyPad 2020: profile {found.profile} has key '
+            f'{found.key}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
+            'Open them as a duckyPad Pro, or use them on a duckyPad Pro.'
+        )
+        self.found = found
+
+
+def pro_key(profiles: Sequence[dp_profile]) -> ProKey | None:
+    """The first key past 15 of a tree read in a 2020's key numbers; None when it has none.
 
     ``profiles`` are as read from disk, before ``key_layout`` places them: slot ``n`` is key ``n + 1``.
     """
     for profile in profiles:
         for slot, key in enumerate(profile.keylist):
             if key is not None and slot >= _DP20_KEY_COUNT:
-                return (
-                    f'These profiles are for a duckyPad Pro, not a duckyPad 2020: profile {profile.name} has key '
-                    f'{slot + 1}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
-                    'Open them as a duckyPad Pro, or use them on a duckyPad Pro.'
-                )
+                return ProKey(str(profile.name), Path(str(profile.path)).name, slot + 1)
     return None
+
+
+def card_refusal(found: ProKey) -> str:
+    """Why Connect stops at a 2020 whose own SD card holds a Pro's key, and what to change on that card."""
+    return (
+        f"This duckyPad 2020's SD card holds a duckyPad Pro's key: {found.folder}/config.txt has the line "
+        f'z{found.key}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
+        f'With a card reader, remove every line from z{_DP20_KEY_COUNT + 1} up from config.txt in each profile '
+        'folder on the SD card, then Connect again.'
+    )
+
+
+def sign_conflict_text(folder: str, first: tuple[int, str], second: tuple[int, str]) -> str:
+    """Two things that each name a model for ``folder`` disagree: (model, what said it) twice. No guess is made."""
+    return (
+        f'{folder} says two models: {first[1]} says a {model_name(first[0])}, and {second[1]} says a '
+        f'{model_name(second[0])}.\n\n{_NOT_COMPATIBLE}\n\nThe app does not guess which. Fix the one that is '
+        'wrong, then try again.'
+    )
 
 
 def import_refusal(profile: dp_profile, made_for: int | None, target: int) -> str | None:
