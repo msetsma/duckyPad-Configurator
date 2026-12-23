@@ -5,7 +5,8 @@ runs once, in ``save_flow``, as it does today: the refusals, the "Delete profile
 file question, the preview, the device backup, the sync, the eject and reboot. This module decides what
 runs around it:
 
-1. A copy that is not linked to a pad, or whose ``pad.json`` is unreadable, is refused with a message.
+1. A copy that is not linked to a pad, whose ``pad.json`` is unreadable, or whose files did not load after a
+   pull (``Session.saved`` None), is refused with a message.
 2. Unsaved edits are saved into the copy first (``save_copy``); a Save that fails or is cancelled stops Deploy.
 3. ``push`` hears ``pad_changed``: given the pad as loaded (P), the profiles that changed on the pad since L
    (empty when P is L), for the first section of the preview.
@@ -46,6 +47,10 @@ __all__ = [
 DEPLOY_TITLE = 'Deploy'
 NO_COPY_TEXT = 'Deploy writes a pad copy to its duckyPad. Open a pad copy, or Connect a duckyPad, first.'
 NOT_LINKED_TEXT = 'This copy is not linked to a duckyPad yet. Connect its duckyPad once to link it, then Deploy.'
+_NOT_LOADED_TEXT = (
+    'The files of this copy changed on disk and did not load, so nothing was deployed. '
+    'Fix the files, then Connect to load them.'
+)
 _UNREADABLE_TEXT = '{path} is missing or unreadable, so this copy cannot be deployed.'
 
 
@@ -132,6 +137,8 @@ def _order(session: Session, profile: str | None) -> DeployOrder | str:
     copy = session.pad_copy
     if copy is None:
         return NO_COPY_TEXT
+    if session.saved is None:
+        return _NOT_LOADED_TEXT
     record = copy.record
     if record is None:
         return _UNREADABLE_TEXT.format(path=copy.folder / 'pad.json')

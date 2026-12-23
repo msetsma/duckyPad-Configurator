@@ -135,7 +135,7 @@ def state_fields(app: AppState, view: EditorView) -> EditorFields:
         else app.selected_key,  # ``AppState`` keeps a stale slot with no profile shown
         tab=view.tab,
         key_editor=None if profile is None else _key_editor(app, view, profile),
-        history=view.history.view(),
+        history=view.history.view(app.session.profiles),
         clipboard=clipboard_view(app.session.clipboard),
         user_header='\n'.join(app.session.settings.user_header_line_list),
         header_check=view.header_check,

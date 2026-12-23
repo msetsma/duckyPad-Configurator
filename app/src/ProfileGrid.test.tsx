@@ -209,6 +209,41 @@ describe('drag to swap (G8, G19)', () => {
     expect(copy.closest('li')).not.toHaveClass('dragged');
   });
 
+  it('a press before the reply never drags the key that the reply puts under it (dpc-3ws)', () => {
+    const { send, rerender } = setup({}, true);
+    fireEvent.pointerDown(slot('Key 1, Copy'), { button: 0, clientX: 10, clientY: 10 });
+    // The awaited swap lands: Paste is now where Copy was pressed.
+    const after = swapped(0, 1);
+    rerender(<ProfileGrid state={{ ...STATE, profile: after }} profile={after} disabled={false} send={send} />);
+    const target = slot('Key 6, empty');
+    fireEvent.pointerMove(target, { buttons: 1, clientX: 60, clientY: 60 });
+    expect(slot('Key 1, Paste').closest('li')).not.toHaveClass('dragged');
+    fireEvent.pointerUp(target, { clientX: 60, clientY: 60 });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a second touch on an empty slot leaves the running drag alone (dpc-3ws)', () => {
+    const { send } = setup();
+    const target = slot('Key 6, empty');
+    drag(slot('Key 1, Copy'), target);
+    fireEvent.pointerDown(slot('Key 3, empty'), { button: 0, clientX: 30, clientY: 30 });
+    fireEvent.pointerUp(target, { clientX: 60, clientY: 60 });
+    expect(send.mock.calls).toEqual([[{ name: 'move_key', source: 0, destination: 5 }]]);
+  });
+
+  it('a press before a command still drags when its moves come before the reply (dpc-3ws)', () => {
+    const { send, rerender } = setup();
+    const source = slot('Key 1, Copy');
+    const target = slot('Key 6, empty');
+    fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10 });
+    rerender(<ProfileGrid state={STATE} profile={PROFILE} disabled send={send} />);
+    fireEvent.pointerMove(target, { buttons: 1, clientX: 60, clientY: 60 });
+    expect(source.closest('li')).toHaveClass('dragged');
+    rerender(<ProfileGrid state={STATE} profile={PROFILE} disabled={false} send={send} />);
+    fireEvent.pointerUp(target, { clientX: 60, clientY: 60 });
+    expect(send.mock.calls).toEqual([[{ name: 'move_key', source: 0, destination: 5 }]]);
+  });
+
   it('Escape cancels a drag, and the click of its release is not sent', async () => {
     const { send } = setup();
     const source = slot('Key 1, Copy');

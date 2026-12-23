@@ -4,6 +4,8 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $Project = Split-Path -Parent $PSScriptRoot
 $bd = (mise which bd).Trim()
+# Several checks reproduce Beads 1.4.0 behaviour. Recheck them before trusting a new version.
+if ((& $bd --version) -notmatch '^bd version 1\.4\.0(\s|$)') { throw "Expected bd 1.4.0, found: $(& $bd --version)" }
 # git.exe is in Git\cmd from PowerShell but in Git\mingw64\bin from Git Bash.
 $gitRoot = Split-Path (Get-Command git.exe).Source
 while ($gitRoot -and !(Test-Path -LiteralPath "$gitRoot/bin/bash.exe")) { $gitRoot = Split-Path $gitRoot }
@@ -12,6 +14,14 @@ $bash = Join-Path $gitRoot 'bin/bash.exe'
 $hook = (Get-Content -Raw -LiteralPath "$Project/.claude/settings.json" | ConvertFrom-Json).hooks.SessionStart[0].hooks[0].command
 if ($hook -cne 'if command -v bd >/dev/null 2>&1; then bd prime --hook-json --no-memories; fi') {
     throw 'Review the changed startup hook before running it.'
+}
+$codexEvents = (Get-Content -Raw -LiteralPath "$Project/.codex/hooks.json" | ConvertFrom-Json).hooks
+$codexHook = $codexEvents.SessionStart[0].hooks[0]
+if (($codexEvents.PSObject.Properties.Name -join ',') -cne 'SessionStart' -or
+    $codexEvents.SessionStart.Count -ne 1 -or $codexEvents.SessionStart[0].hooks.Count -ne 1 -or
+    $codexHook.command -cne $hook -or
+    $codexHook.commandWindows -cne 'cmd /d /c "where bd >nul 2>nul || exit 0 & bd prime --hook-json --no-memories"') {
+    throw 'Review the changed Codex startup hook before running it.'
 }
 function Confirm-Result([bool]$Passed, [string]$Name) {
     if (!$Passed) { throw "Failed - $Name" }
@@ -84,9 +94,12 @@ try {
     & $bd dolt push | Out-Null
     git clone -q . ../secondary
     Set-Location ../secondary
-    $prime = (& $bash -c $hook | ConvertFrom-Json).hookSpecificOutput.additionalContext
     $expected = (Get-Content -Raw .beads/PRIME.md).Replace([string][char]13,'').Trim()
-    Confirm-Result ($prime.Trim() -ceq $expected -and !(Test-Path .beads/embeddeddolt)) 'Claude receives the full rules before bootstrap without creating a database'
+    $startup = [ordered]@{ Claude = { & $bash -c $hook }; Codex = { Invoke-Expression $codexHook.commandWindows } }
+    foreach ($agent in $startup.Keys) {
+        $prime = (& $startup[$agent] | ConvertFrom-Json).hookSpecificOutput.additionalContext
+        Confirm-Result ($prime.Trim() -ceq $expected -and !(Test-Path .beads/embeddeddolt)) "$agent receives the full rules before bootstrap without creating a database"
+    }
     Confirm-Result (!(& $bd where --json | ConvertFrom-Json).database_path) 'A fresh checkout can detect a missing database'
     & $bd bootstrap --yes | Out-Null
     Confirm-Result ((& $bd --readonly list --json | ConvertFrom-Json).Count -eq 2) 'Second checkout bootstraps both issues'
@@ -118,10 +131,12 @@ try {
     & $bd --actor replacement update $id --claim | Out-Null
     Confirm-Rejection @('--actor',$winner,'unclaim',$id,'--if-assignee',$winner) 'Unclaim rejects the previous assignee as a guard'
     Confirm-Rejection @('--actor',$winner,'close',$id) 'Previous worker cannot close a new claim under its own identity'
-    $observed = (& $bd show $id --json | ConvertFrom-Json)[0].assignee
+    $held = (& $bd show $id --json | ConvertFrom-Json)[0]
+    $observed = $held.assignee
     & $bd --actor $observed unclaim $id | Out-Null
     $released = (& $bd show $id --json | ConvertFrom-Json)[0]
     Confirm-Result ($released.status -eq 'open' -and !$released.assignee) 'Copying the current holder reproduces an incorrect release'
+    Confirm-Rejection @('--actor',$winner,'close',$id,'--if-revision',"$($held.revision)") 'A revision read before a release cannot close the released issue' 13
     & $bd --actor replacement update $id --claim | Out-Null
     $before = (& $bd show $id --json | ConvertFrom-Json)[0].revision
     Confirm-Rejection @('--actor',$winner,'update',$id,'--if-assignee',$winner,'--append-notes','Stale note') 'Handoff rejects the previous assignee' 13

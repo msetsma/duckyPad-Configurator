@@ -5,6 +5,9 @@ export work on (step L4b). The GUI keeps one ``Session`` in ``AppState.session``
 beside its UI state; another entrypoint can use a ``Session`` on its own.
 ``connect_flow`` and ``save_flow`` change its fields in place.
 
+``profiles`` is a new list after every load and the same list through edits, Undo and Save, so its identity tells
+one loaded model from the next (the core's undo history follows it).
+
 ``saved`` is the model as last loaded or saved (B40): None until a load, set by ``mark_saved``,
 ``TargetUnknown`` from the start of a Save's sync until a Save ends well (B144).
 

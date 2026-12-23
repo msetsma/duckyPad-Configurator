@@ -23,9 +23,9 @@ Sync with `bd sync --remote origin`. Sync is authorized here. If it fails or rep
 
 ## Finish or release
 
-Use your original claim name from the task branch or handoff. Check `bd show <id> --json` and stop if the assignee changed. Never copy another worker's identity. Only recover an abandoned claim with the owner's approval.
+Use your original claim name: your task branch, or the branch named in your handoff note when you resume. Never take a name from the `assignee` field or copy another worker's identity. Only recover an abandoned claim with the owner's approval.
 
-- After confirming the PR merged, run `bd --actor "<actor>" close <id> --reason "PR #n" --if-revision <revision>` with the exact revision from that check.
+- After confirming the PR merged, run `bd show <id> --json`. Stop unless `assignee` is exactly `<actor>` and `status` is `in_progress`. Then run `bd --actor "<actor>" close <id> --reason "PR #n" --if-revision <revision>` with the `revision` from that output.
 - To give up work, leave a note and run `bd --actor "<actor>" unclaim <id> --if-assignee "<actor>"`.
 
 **Before leaving any session**, run `bd sync --remote origin` after the last issue change, including notes, new bugs and open PR handoffs. Report any unsynced changes.

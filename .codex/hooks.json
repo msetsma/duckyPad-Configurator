@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v bd >/dev/null 2>&1; then bd prime --hook-json --no-memories; fi",
+            "commandWindows": "cmd /d /c \"where bd >nul 2>nul || exit 0 & bd prime --hook-json --no-memories\"",
+            "statusMessage": "Loading Beads rules"
+          }
+        ]
+      }
+    ]
+  }
+}
