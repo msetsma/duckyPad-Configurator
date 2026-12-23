@@ -37,8 +37,10 @@ function slotAt(grid: HTMLElement | null, event: PointerEvent): number | null {
 }
 
 /**
- * Drag state for the grid in `grid`. `canDrag(slot)` says whether a press may start a drag (the caller
- * allows only a slot with a key). `onDrop(source, destination)` gets null as destination for a drop off every slot.
+ * Drag state for the grid in `grid`. `canDrag(slot)` says whether a press on the slot may become a drag now (the
+ * caller allows only a slot with a key, while commands may go out). It is asked as the pointer moves, not at the
+ * press: a press made before the last command's reply drags once the reply is in (dpc-3ws).
+ * `onDrop(source, destination)` gets null as destination for a drop off every slot.
  * A drag belongs to one `scope` (the shown profile and module page): a new scope ends it without a drop (B192).
  */
 export function useKeyDrag(
@@ -83,8 +85,11 @@ export function useKeyDrag(
       if (!press) return;
       // No button held: the release went missing (focus or capture lost), so the press ends without a drop.
       if ((event.buttons & 1) === 0) return end(event, false);
-      if (!press.active && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START_PX) return;
-      press.active = true;
+      if (!press.active) {
+        if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START_PX) return;
+        if (!latest.current.canDrag(press.source)) return;
+        press.active = true;
+      }
       const under = slotAt(grid.current, event);
       setDrag({ source: press.source, destination: under === press.source ? null : under });
     };
@@ -123,7 +128,7 @@ export function useKeyDrag(
   return {
     drag,
     start(slot, event) {
-      if (event.button !== 0 || !latest.current.canDrag(slot)) return;
+      if (event.button !== 0) return;
       pending.current = { source: slot, x: event.clientX, y: event.clientY, active: false };
       setListening(true);
     },
