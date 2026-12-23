@@ -174,11 +174,11 @@ try {
     $code = & $bd ready --unassigned --exclude-type epic --exclude-label owner,owner-only --exclude-label device,compiler-fork,firmware-fork --json | ConvertFrom-Json
     Confirm-Result (!(Compare-Object ($ids + $child) $code.id)) 'Code queue contains only the five eligible tasks'
 
-    # The takeover in PRIME.md. Each refusal leaves every other guard satisfied.
+    # Runs the takeover command written in PRIME.md. Each refusal leaves every other guard satisfied.
     function Get-Takeover([string]$Id) {
         $revision = (& $bd show $Id --json | ConvertFrom-Json)[0].revision
-        @('update',$Id,'--if-assignee','stopped','--if-status','in_progress','--if-revision',"$revision",'-a','<actor>',
-            '--append-notes','Owner approved recovery from stopped to <actor>')
+        $command = [regex]::Match((Get-Content -Raw .beads/PRIME.md), '`bd --actor "<actor>" (update [^`]*-a "<actor>"[^`]*)`').Groups[1].Value
+        [regex]::Matches($command, '"[^"]*"|\S+').Value.Trim('"').Replace('<id>',$Id).Replace('<old>','stopped').Replace('<revision>',"$revision")
     }
     $lost = & $bd create 'Abandoned work' -t task -d 'Synthetic issue' --silent
     & $bd --actor stopped update $lost --claim | Out-Null
