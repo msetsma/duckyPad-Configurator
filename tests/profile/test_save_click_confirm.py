@@ -110,6 +110,18 @@ def test_yes_syncs_as_before(tmp_path: Path, connection: str) -> None:
     assert gui.questions[0][1].startswith('Save will delete these 2 profiles from the')
 
 
+@pytest.mark.parametrize('connection', CONNECTIONS)
+def test_a_folder_in_the_place_of_a_key_file_stops_save_before_any_write(tmp_path: Path, connection: str) -> None:
+    """dpc-vnk: the sync left such a key out and Save still said "Done!"."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {**DEVICE_TREE, 'profile_A/key2.txt': KEY})
+    (tmp_path / 'device' / 'profile_A' / 'key2.txt').mkdir()
+    glue.save_click()
+    assert gui.calls[0] == 'status:Save failed'
+    assert 'profile_A/key2.txt is a folder' in gui.calls[1]
+    assert len(gui.calls) == 2
+
+
 def test_no_profile_deleted_asks_nothing(tmp_path: Path) -> None:
     gui = ConfirmGui(answer=False)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})

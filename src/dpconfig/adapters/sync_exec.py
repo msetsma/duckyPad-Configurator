@@ -41,6 +41,7 @@ from dpconfig.domain.domain_errors import (
     DeviceUnreachableError,
     FolderTakenError,
     MirrorUpdateError,
+    NameTakenError,
     SyncDeleteError,
 )
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
@@ -164,16 +165,31 @@ def _rename_dir(old: Path, new: Path) -> None:
         logger.warning('%s keeps its name, %s: %s', old, new.name, e)
 
 
+def _copy_file(source: Path, target: Path) -> None:
+    """Copy ``source`` over ``target``; ``shutil.copy`` would write into a folder of that name (dpc-vnk).
+
+    The plan had no folder there: it came after the plan, for example while a question of Save was open.
+    """
+    if target.is_dir():
+        raise NameTakenError(
+            f'{target} is a folder now, so its file was not written. The Save stopped part way.\n\n'
+            'Move or rename that folder.'
+        )
+    shutil.copy(source, target)
+
+
 def _apply_op_msc(item: DpFileOp) -> None:
     source = Path(item.source_parent) / item.source_path
     if item.action == FileAction.MKDIR:
         source.mkdir(parents=True, exist_ok=True)
+    elif item.action == FileAction.DELETE_FILE and source.is_dir() and not is_link(source):
+        logger.warning('%s is a folder now, so there is no file to delete', source)  # dpc-vnk: not the app's folder
     elif item.action in {FileAction.RMDIR, FileAction.DELETE_FILE}:
         _delete_planned(Path(item.source_parent), source)
     elif item.action == FileAction.RENAME_DIR:
         _rename_dir(source, Path(item.device_parent) / item.device_path)
     elif item.action == FileAction.COPY_FILE:
-        shutil.copy(source, Path(item.device_parent) / item.device_path)
+        _copy_file(source, Path(item.device_parent) / item.device_path)
 
 
 def apply_ops_msc(op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:

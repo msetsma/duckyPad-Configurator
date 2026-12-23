@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from dpconfig.adapters import sync_exec, sync_scan
+from dpconfig.domain.domain_errors import NameTakenError
 from sync.sync_helpers import (
     BLOCK_RANK,
     CASES,
@@ -164,7 +165,7 @@ def test_plan_does_not_touch_trees(case: str, tmp_path: Path) -> None:
 
 def test_plan_file_vs_dir_clash_raises(tmp_path: Path) -> None:
     paths = copy_case('file_vs_dir_clash', tmp_path)
-    with pytest.raises(NotADirectoryError):
+    with pytest.raises(NameTakenError, match='is a file'):
         sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup))
 
 
