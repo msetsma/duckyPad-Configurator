@@ -25,6 +25,9 @@ PASSWORDS_TEXT = (
     'These changed scripts type text. Once pushed, anyone who can see the repository can read them, '
     'and deleting them later does not remove them from its history.'
 )
+CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
+NO_UPSTREAM_TEXT = 'This branch is not on the remote yet, so there is nothing to pull.'
+PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
 NO_CHANGES_TEXT = 'Nothing to commit'
 PULL_TITLE = 'Pull these changes?'
 DIVERGED_TITLE = 'Both sides have new commits'
@@ -79,6 +82,9 @@ def _saved(session: Session, ports: GitPorts) -> bool:
 
 def commit(session: Session, ports: GitPorts, message: str) -> None:
     """Commit every change in the folder, after the password warning."""
+    if _look(session, ports).conflicts:
+        # "git add" would mark the conflicts as solved, with their markers in the scripts.
+        raise GitError(CONFLICTS_TEXT)
     if not _saved(session, ports):
         ports.status.set('Commit cancelled')
         return
@@ -115,7 +121,11 @@ def push(session: Session, ports: GitPorts) -> None:
 
 
 def _pull_text(session: Session, status: GitStatus, incoming: tuple[str, ...]) -> str:
-    warnings = [f'The folder opens again as {layout_name(session)}. Cancel if these files are for the other model.']
+    warnings = [
+        'The pad copy opens again as the model its pad.json names after the pull.'
+        if session.pad_copy
+        else f'The folder opens again as {layout_name(session)}. Cancel if these files are for the other model.'
+    ]
     if session.has_unsaved_changes():
         warnings.append('Your unsaved edits in the app will be lost.')
     if status.changed:
@@ -130,6 +140,8 @@ def pull(session: Session, ports: GitPorts) -> None:
     ports.status.set('Checking for changes...')
     ports.file_job(lambda: ports.git.fetch(session.root_path))
     status = _look(session, ports)
+    if not status.upstream:
+        raise GitError(NO_UPSTREAM_TEXT)
     if not status.behind:
         ports.status.set('Already up to date')
         return
@@ -138,21 +150,29 @@ def pull(session: Session, ports: GitPorts) -> None:
         ports.dialogs.showwarning(DIVERGED_TITLE, text)
         ports.status.set('Nothing pulled')
         return
-    incoming = ports.file_job(lambda: ports.git.incoming(session.root_path))
+    commit_id = ports.file_job(lambda: ports.git.upstream_commit(session.root_path))
+    incoming = ports.file_job(lambda: ports.git.incoming(session.root_path, commit_id))
     buttons = Buttons(yes='Pull', no='Cancel', danger=session.has_unsaved_changes())
     if not ports.dialogs.askyesno_warning(PULL_TITLE, _pull_text(session, status, incoming), buttons=buttons):
         ports.status.set('Nothing pulled')
         return
     ports.status.set('Pulling...')
     try:
-        ports.file_job(lambda: ports.git.fast_forward(session.root_path))
-    except GitError:
+        ports.file_job(lambda: ports.git.fast_forward(session.root_path, commit_id))
+    except GitError as e:
         # A file another program holds open can stop Git half way, with some files replaced already.
-        if replace(_look(session, ports), last_commit=None) != replace(status, last_commit=None):
-            _reload(ports)
+        if not _unchanged(session, ports, status):
+            raise GitError(f'{e}\n\n{PARTLY_TEXT}' if _reload(ports) else str(e)) from e
         raise
     if _reload(ports):
         ports.status.set(f'Pulled {len(incoming)} changed file(s)')
+
+
+def _unchanged(session: Session, ports: GitPorts, before: GitStatus) -> bool:
+    try:
+        return replace(_look(session, ports), last_commit=None) == replace(before, last_commit=None)
+    except GitError:
+        return False  # Git cannot tell, so the files on disk may differ
 
 
 def _reload(ports: GitPorts) -> bool:

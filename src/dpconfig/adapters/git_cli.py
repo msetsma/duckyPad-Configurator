@@ -5,6 +5,7 @@ Every call is one plain Git command: Git decides what is allowed, and what it pr
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -15,13 +16,20 @@ from typing import Protocol
 
 from dpconfig.adapters import text_io
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores
+from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores, without_secrets
 
 
 __all__ = ['GitCli', 'SystemGit']
 
 NOT_INSTALLED = 'Git is not installed. Install it from git-scm.com, then press Refresh.'
+_IGNORED = 'The repository at {root} ignores every file in this folder, so nothing here is in Git.'
+_STOPPED = (
+    'Git took longer than {timeout} seconds, so the app stopped it. '
+    'If Git now says that index.lock exists, delete that file in the .git folder.'
+)
 _LOCAL_TIMEOUT_S = 60
+_HOOK_TIMEOUT_S = 600  # a commit or merge can run hooks, or wait for the passphrase of a signing key
+_KILL_WAIT_S = 5
 _NETWORK_TIMEOUT_S = 180  # long enough to sign in to GitHub in the window Git opens
 _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started from Finder does not have these on PATH
 _REPO_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX')
@@ -36,8 +44,9 @@ class GitCli(Protocol):
     def commit(self, folder: str, message: str) -> None: ...
     def push(self, folder: str, publish_to: str | None) -> None: ...
     def fetch(self, folder: str) -> None: ...
-    def incoming(self, folder: str) -> tuple[str, ...]: ...
-    def fast_forward(self, folder: str) -> None: ...
+    def upstream_commit(self, folder: str) -> str: ...
+    def incoming(self, folder: str, commit: str) -> tuple[str, ...]: ...
+    def fast_forward(self, folder: str, commit: str) -> None: ...
 
 
 def _environment() -> dict[str, str]:
@@ -62,30 +71,47 @@ def _program() -> str:
     return program
 
 
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    """End Git and what it started: ``git.exe`` on Windows is often a launcher, with the real Git as its child."""
+    if sys.platform == 'win32':
+        taskkill = ['taskkill', '/T', '/F', '/PID', str(process.pid)]
+        subprocess.run(taskkill, capture_output=True, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        os.killpg(process.pid, signal.SIGTERM)  # Git removes its lock files on this one
+    try:
+        process.wait(_KILL_WAIT_S)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
 def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
     """Git's output. It goes to files, not pipes: a helper Git leaves behind would keep a pipe open past the timeout."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
-            done = subprocess.run(
-                [_program(), *args],
+            process = subprocess.Popen(
+                # A repository's own config can name a program to run at every status: opening a folder must not run it.
+                [_program(), '-c', 'core.fsmonitor=false', *args],
                 cwd=folder,
                 env=_environment(),
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=err,
-                timeout=timeout,
-                check=False,
+                start_new_session=True,
                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
             )
-        except subprocess.TimeoutExpired as e:
-            raise GitError(f'Git took longer than {timeout} seconds and was stopped.') from e
         except OSError as e:
             raise GitError(f'Git could not start: {e}') from e
+        try:
+            code = process.wait(timeout)
+        except subprocess.TimeoutExpired as e:
+            _stop(process)
+            raise GitError(_STOPPED.format(timeout=timeout)) from e
         out.seek(0)
         err.seek(0)
         output, errors = (stream.read().decode('utf-8', 'replace') for stream in (out, err))
-    if done.returncode != 0:
-        raise GitError(errors.strip() or output.strip() or f'git {args[0]} failed ({done.returncode}).')
+    if code != 0:
+        raise GitError(without_secrets(errors.strip() or output.strip()) or f'git {args[0]} failed ({code}).')
     return output
 
 
@@ -99,14 +125,25 @@ class SystemGit:
             return None
         root = _run(folder, 'rev-parse', '--show-toplevel').strip()
         # Without the optional locks a status never stands in the way of the user's own git.
-        flags = ('--porcelain=v2', '--branch', '--no-renames', '--untracked-files=all', '-z')
+        flags = (
+            '--porcelain=v2',
+            '--branch',
+            '--no-renames',
+            '--untracked-files=all',
+            '--ignore-submodules=dirty',
+            '-z',
+        )
         state = parse_status(_run(folder, '--no-optional-locks', 'status', *flags, '--', '.'), root)
+        if not state.changed and not _run(folder, 'ls-files', '--', '.'):
+            raise GitError(_IGNORED.format(root=root))
         remotes = _run(folder, 'remote').split()
         named = (state.upstream or '').split('/', 1)[0]
         remote = next((name for name in (named, 'origin', *remotes) if name in remotes), None)
         return replace(
             state,
-            last_commit=_run(folder, 'log', '-1', '--format=%h %s').strip() if state.has_commits else None,
+            last_commit=_run(folder, 'log', '-1', '--no-show-signature', '--format=%h %s').strip()
+            if state.has_commits
+            else None,
             remote=remote,
             remote_url=_run(folder, 'remote', 'get-url', remote).strip() if remote else None,
         )
@@ -124,7 +161,7 @@ class SystemGit:
     def commit(self, folder: str, message: str) -> None:
         """Commit everything in ``folder``, and nothing else of a larger repository."""
         _run(folder, 'add', '--all', '--', '.')
-        _run(folder, 'commit', '--quiet', '-m', message, '--', '.')
+        _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
 
     def push(self, folder: str, publish_to: str | None) -> None:
         """Push; ``publish_to`` names the remote of a branch that has no upstream yet."""
@@ -134,12 +171,16 @@ class SystemGit:
     def fetch(self, folder: str) -> None:
         _run(folder, 'fetch', timeout=_NETWORK_TIMEOUT_S)
 
-    def incoming(self, folder: str) -> tuple[str, ...]:
-        """``path`` or ``path (deleted)`` for each file the upstream branch changes."""
-        fields = _run(folder, 'diff', '--name-status', '--no-renames', '-z', 'HEAD', '@{upstream}').split('\0')
+    def upstream_commit(self, folder: str) -> str:
+        """The upstream branch's commit now: a fetch elsewhere can move the branch while the user reads a question."""
+        return _run(folder, 'rev-parse', '@{upstream}').strip()
+
+    def incoming(self, folder: str, commit: str) -> tuple[str, ...]:
+        """``path`` or ``path (deleted)`` for each file ``commit`` changes."""
+        fields = _run(folder, 'diff', '--name-status', '--no-renames', '-z', 'HEAD', commit).split('\0')
         return tuple(
             f'{path} (deleted)' if code == 'D' else path for code, path in zip(fields[::2], fields[1::2], strict=False)
         )
 
-    def fast_forward(self, folder: str) -> None:
-        _run(folder, 'merge', '--ff-only', '@{upstream}')
+    def fast_forward(self, folder: str, commit: str) -> None:
+        _run(folder, 'merge', '--ff-only', commit, timeout=_HOOK_TIMEOUT_S)

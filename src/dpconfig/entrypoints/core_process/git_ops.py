@@ -17,6 +17,7 @@ from dpconfig.entrypoints.core_process.editor import Editor
 from dpconfig.entrypoints.core_process.operations import CoreGrid, Operations
 from dpconfig.entrypoints.core_process.protocol import (
     Connect,
+    Deploy,
     GitCommit,
     GitInit,
     GitPull,
@@ -27,6 +28,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     OpenFolder,
     OpenPadCopy,
     Record,
+    RenamePadCopy,
     Save,
     SetLibraryRoot,
 )
@@ -39,7 +41,7 @@ __all__ = ['GitOps', 'git_view']
 type Handler = Callable[[Any], object]
 type Handlers = Mapping[type[Record], Handler]
 
-_CHANGES_FOLDER = (OpenFolder, Connect, OpenPadCopy, NewPadCopy, SetLibraryRoot, Save)
+_CHANGES_FOLDER = (OpenFolder, Connect, OpenPadCopy, NewPadCopy, RenamePadCopy, SetLibraryRoot, Save, Deploy)
 
 
 def git_view(status: GitStatus | None, error: str | None = None) -> GitView:

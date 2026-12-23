@@ -1,6 +1,7 @@
 """F5 through the core with real Git: the Git buttons on a folder that has a local bare repository as its remote."""
 
 import subprocess
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -10,7 +11,11 @@ import pytest
 from core_process.core_support import Peer
 from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_operations import Scenario, _side, _tree, _write
-from dpconfig.domain.git_status import parse_status, parse_url, typed_text_lines, with_ignores
+from core_process.test_pad_copies import _copy, _rig as _pad_rig
+from dpconfig.adapters import git_cli
+from dpconfig.adapters.git_cli import SystemGit
+from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.git_status import parse_status, parse_url, typed_text_lines, with_ignores, without_secrets
 from dpconfig.service_layer import git_flow
 
 
@@ -209,6 +214,8 @@ def test_a_pulled_folder_that_does_not_load_turns_editing_off(rig: Rig, other: P
         ('git@github.com:me/pads.git', ('me/pads', True)),
         ('ssh://git@github.com/me/pads.git', ('me/pads', True)),
         ('https://user:secret@example.com/x/pads.git', ('pads', False)),
+        ('https://ghp_SECRET@example.com', ('example.com', False)),
+        ('https://github.com/me/pads?t=SECRET', ('me/pads', True)),
         ('https://notgithub.com/me/pads.git', ('pads', False)),
         ('C:\\repos\\pads.git', ('pads', False)),
     ],
@@ -232,3 +239,193 @@ def test_typed_text_and_ignores() -> None:
     assert typed_text_lines({'key1.txt': script}) == ('key1.txt, line 2', 'key1.txt, line 4')
     assert with_ignores('*.dsb') == '*.dsb\nstate_dpp.sps\n'
     assert with_ignores(with_ignores('')) == with_ignores('')
+
+
+def _stash_conflict(rig: Rig) -> None:
+    folder = rig.side.target
+    (folder / KEY).write_text('STRING stashed\n', encoding='utf-8')
+    _git(folder, 'stash')
+    (folder / KEY).write_text('STRING committed\n', encoding='utf-8')
+    _git(folder, 'commit', '--all', '-m', 'Mine')
+    subprocess.run(['git', 'stash', 'pop'], cwd=folder, check=False, capture_output=True)
+
+
+def test_commit_refuses_merge_conflicts_and_leaves_them(rig: Rig, other: Path) -> None:
+    del other
+    _stash_conflict(rig)
+    rig.asked.clear()
+    rig.ok({'name': 'git_commit', 'message': 'Markers'})
+    assert rig.asked == [('showerror', 'Git says', git_flow.CONFLICTS_TEXT)]
+    view = rig.state()['git']
+    assert view['conflicts'] is True
+    assert view['last_commit'].endswith('Mine')
+
+
+def test_a_clone_of_an_empty_remote_is_not_published_yet(rig: Rig, tmp_path: Path) -> None:
+    folder = rig.side.target
+    _git(tmp_path, 'init', '--bare', 'empty.git')
+    _git(tmp_path, 'clone', 'empty.git', 'clone')
+    (tmp_path / 'clone' / '.git').rename(folder / '.git')
+    rig.ok({'name': 'git_commit', 'message': 'First'})
+    view = rig.state()['git']
+    assert (view['upstream'], view['remote_name']) == (None, 'empty')
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    assert rig.asked == [('showerror', 'Git says', git_flow.NO_UPSTREAM_TEXT)]
+    rig.ok({'name': 'git_push'})
+    assert rig.state()['git']['upstream'] == 'origin/main'
+
+
+def test_a_folder_its_repository_ignores_is_not_shown_as_committed(rig: Rig) -> None:
+    parent = rig.side.target.parent
+    _git(parent, 'init')
+    (parent / '.gitignore').write_text('*\n', encoding='utf-8')
+    rig.ok({'name': 'git_refresh'})
+    view = rig.state()['git']
+    assert view['repo'] is False
+    assert 'ignores every file' in view['error']
+
+
+def test_opening_a_folder_never_runs_a_program_its_repository_names(rig: Rig, other: Path, tmp_path: Path) -> None:
+    del other
+    ran = tmp_path / 'ran'
+    _git(rig.side.target, 'config', 'core.fsmonitor', f'touch "{ran.as_posix()}"; false')
+    _git(rig.side.target, 'config', 'log.showSignature', 'true')
+    rig.ok({'name': 'git_refresh'})
+    assert rig.state()['git']['repo'] is True
+    assert not ran.exists()
+
+
+def test_a_git_that_takes_too_long_is_stopped_with_all_it_started(
+    rig: Rig, other: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del other
+    late = tmp_path / 'late'
+    hook = rig.side.target / '.git' / 'hooks' / 'pre-commit'
+    hook.write_text(f'#!/bin/sh\nsleep 4\ntouch "{late.as_posix()}"\n', encoding='utf-8', newline='')
+    hook.chmod(0o755)
+    (rig.side.target / KEY).write_text('DELAY 1\n', encoding='utf-8')
+    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 2)
+    rig.asked.clear()
+    rig.ok({'name': 'git_commit', 'message': 'Slow'})
+    assert 'longer than 2 seconds' in str(rig.asked[-1][2])
+    time.sleep(3)
+    assert not late.exists()
+    assert _git(rig.side.target, 'log', '-1', '--format=%s') == 'First'
+
+
+def test_pull_merges_only_what_it_listed(rig: Rig, other: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _publish(other)
+    incoming = SystemGit.incoming
+
+    def then_more_arrives(git: SystemGit, folder: str, commit: str) -> tuple[str, ...]:
+        files = incoming(git, folder, commit)
+        _publish(other, 'STRING later\n')
+        git.fetch(folder)
+        return files
+
+    monkeypatch.setattr(SystemGit, 'incoming', then_more_arrives)
+    rig.ok({'name': 'git_pull'})
+    assert _script(rig) == 'STRING from afar\n'
+    assert rig.state()['git']['behind'] == 1
+
+
+def test_a_pull_that_stops_half_way_loads_the_files_it_replaced(
+    rig: Rig, other: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _publish(other)
+
+    def half(_git: SystemGit, folder: str, _commit: str) -> None:
+        (Path(folder) / KEY).write_text('STRING half\n', encoding='utf-8')
+        raise GitError('unable to unlink')
+
+    monkeypatch.setattr(SystemGit, 'fast_forward', half)
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    assert git_flow.PARTLY_TEXT in str(rig.asked[-1][2])
+    rig.ok({'name': 'select_key', 'slot': 0})
+    assert 'half' in str(rig.state()['key_editor'])
+
+
+def test_pull_warns_about_unsaved_edits_and_forgets_the_undo_steps(rig: Rig, other: Path) -> None:
+    _publish(other)
+    rig.edit_first_key('STRING unsaved')
+    assert rig.state()['history']['undo']
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    assert 'unsaved edits in the app will be lost' in str(rig.asked[0][2])
+    assert not rig.state()['history']['undo']
+
+
+def test_a_2020_folder_saved_for_a_pro_opens_again_as_a_pro(rig: Rig, tmp_path: Path) -> None:
+    folder = tmp_path / 'mixed'
+    _write(folder, _tree('dp20_typical'))
+    _git(tmp_path, 'init', '--bare', 'mixed.git')
+    _open(rig, folder, False, True)
+    rig.edit_first_key('STRING as a pro')
+    rig.ok({'name': 'save'})
+    rig.ok({'name': 'git_init'})
+    _git(folder, 'remote', 'add', 'origin', str(tmp_path / 'mixed.git'))
+    rig.ok({'name': 'git_commit', 'message': 'First'})
+    rig.ok({'name': 'git_push'})
+    before = _key_names(rig)
+    _git(tmp_path, 'clone', 'mixed.git', 'mixed-other')
+    (tmp_path / 'mixed-other' / 'new.txt').write_text('x', encoding='utf-8')
+    _git(tmp_path / 'mixed-other', 'add', '--all')
+    _git(tmp_path / 'mixed-other', 'commit', '-m', 'Afar')
+    _git(tmp_path / 'mixed-other', 'push')
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    assert 'opens again as duckyPad Pro' in str(rig.asked[0][2])
+    assert _key_names(rig) == before
+
+
+def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
+    rig: Rig, tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    del rig  # only its Git settings
+    (tmp_path / 'pad').mkdir()
+    pad = _pad_rig(tmp_path / 'pad', make_peer)
+    pad.ok({'name': 'connect'})
+    folder = _copy(pad)
+    _git(tmp_path, 'init', '--bare', 'pads.git')
+    pad.ok({'name': 'git_init'})
+    _git(folder, 'remote', 'add', 'origin', str(tmp_path / 'pads.git'))
+    pad.ok({'name': 'git_commit', 'message': 'First'})
+    pad.ok({'name': 'git_push'})
+    pad.edit_first_key('DELAY 7')
+    pad.ok({'name': 'deploy'})
+    assert pad.state()['git']['changed'] == 2  # the script and pad.json
+    pad.ok({'name': 'git_commit', 'message': 'Deployed'})
+    pad.ok({'name': 'rename_pad_copy', 'pad_name': 'Desk'})
+    assert pad.state()['git']['changed'] == 1
+    pad.ok({'name': 'git_commit', 'message': 'Named'})
+    pad.ok({'name': 'git_push'})
+
+    _git(tmp_path, 'clone', 'pads.git', 'pads-other')
+    record = tmp_path / 'pads-other' / 'pad.json'
+    text = record.read_text(encoding='utf-8')
+    record.write_text(text.replace('"model": "pro"', '"model": "2020"'), encoding='utf-8')
+    assert record.read_text(encoding='utf-8') != text
+    _git(tmp_path / 'pads-other', 'commit', '--all', '-m', 'Other model')
+    _git(tmp_path / 'pads-other', 'push')
+    pad.asked.clear()
+    pad.ok({'name': 'git_pull'})
+    assert 'the model its pad.json names' in str(pad.asked[0][2])
+    assert pad.state()['device_model'] == 'dp20'
+
+
+def test_text_from_git_never_holds_a_url_login_or_query() -> None:
+    said = "fatal: could not read Password for 'https://ghp_SECRET@github.com': https://a:SECRET@x.y/p?t=SECRET ended"
+    assert without_secrets(said) == "fatal: could not read Password for 'https://github.com': https://x.y/p ended"
+
+
+def test_a_login_in_what_git_prints_never_reaches_the_page(rig: Rig, other: Path) -> None:
+    del other
+    hook = rig.side.target / '.git' / 'hooks' / 'pre-commit'
+    hook.write_text('#!/bin/sh\necho "no https://ghp_SECRET@x.y/p" >&2\nexit 1\n', encoding='utf-8', newline='')
+    hook.chmod(0o755)
+    (rig.side.target / KEY).write_text('DELAY 1\n', encoding='utf-8')
+    rig.asked.clear()
+    rig.ok({'name': 'git_commit', 'message': 'Refused'})
+    assert rig.asked[-1] == ('showerror', 'Git says', 'no https://x.y/p')

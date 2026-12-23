@@ -5,10 +5,21 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 
-__all__ = ['GitStatus', 'is_script', 'listed', 'parse_status', 'parse_url', 'typed_text_lines', 'with_ignores']
+__all__ = [
+    'GitStatus',
+    'is_script',
+    'listed',
+    'parse_status',
+    'parse_url',
+    'typed_text_lines',
+    'with_ignores',
+    'without_secrets',
+]
 
 IGNORES = ('*.dsb', 'state_dpp.sps')  # Save compiles these again, so a new repository leaves them out
 _GITHUB = re.compile(r'(?:^|[@/])github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/*$', re.IGNORECASE)
+_URL_LOGIN = re.compile(r"://[^/\s'\"]*@")
+_URL_QUERY = re.compile(r"(://[^\s'\"?#]*)[?#][^\s'\"]*")
 _SCRIPT = re.compile(r'(?:key\d+(?:-release)?|user_header)\.txt$', re.IGNORECASE)
 _TYPES_TEXT = re.compile(r'\s*(?:STRING|DEFINE)', re.IGNORECASE)
 _MAX_LISTED = 10
@@ -33,7 +44,10 @@ class GitStatus:
 
 
 def parse_status(output: str, root: str) -> GitStatus:
-    """``git status --porcelain=v2 --branch --no-renames -z`` as a ``GitStatus``; a detached HEAD has no branch."""
+    """``git status --porcelain=v2 --branch --no-renames -z`` as a ``GitStatus``; a detached HEAD has no branch.
+
+    An upstream branch that does not exist (a clone of an empty repository) has no counts: it is no upstream yet.
+    """
     headers: dict[str, str] = {}
     changed: list[str] = []
     conflicts = False
@@ -48,11 +62,12 @@ def parse_status(output: str, root: str) -> GitStatus:
             changed.append(record.split(' ', _PATH_FIELD[tag])[-1])
             conflicts = conflicts or tag == 'u'
     branch = headers.get('branch.head')
-    ahead, behind = headers.get('branch.ab', '+0 -0').split()
+    counts = headers.get('branch.ab')
+    ahead, behind = (counts or '+0 -0').split()
     return GitStatus(
         root=root,
         branch=None if branch == '(detached)' else branch,
-        upstream=headers.get('branch.upstream'),
+        upstream=headers.get('branch.upstream') if counts else None,
         ahead=abs(int(ahead)),
         behind=abs(int(behind)),
         changed=tuple(sorted(changed)),
@@ -61,11 +76,17 @@ def parse_status(output: str, root: str) -> GitStatus:
     )
 
 
+def without_secrets(text: str) -> str:
+    """``text`` with the login and the query of every URL in it removed: either can hold a token."""
+    return _URL_QUERY.sub(r'\1', _URL_LOGIN.sub('://', text))
+
+
 def parse_url(url: str) -> tuple[str, bool]:
     """A remote's short name and whether it is on GitHub: ``owner/repo``, else its last part.
 
     Never the whole URL, which can hold a token.
     """
+    url = without_secrets(url)
     github = _GITHUB.search(url)
     if github:
         return github.group(1), True

@@ -147,7 +147,7 @@ function gitCommands({ state, locked, send, openDialog }: CommandContext): PageC
   return [
     { id: 'git_init', section: 'git', label: 'Git: Create repository', disabled: locked || !git || git.repo || !!git.error,
       run: () => void send({ name: 'git_init' }) },
-    { id: 'git_commit', section: 'git', label: 'Git: Commit...', disabled: off || (!git.changed && !state.unsaved),
+    { id: 'git_commit', section: 'git', label: 'Git: Commit...', disabled: off || git.conflicts || (!git.changed && !state.unsaved),
       run: () => openDialog('git_commit') },
     { id: 'git_pull', section: 'git', label: 'Git: Pull', disabled: off || !git.upstream, run: () => void send({ name: 'git_pull' }) },
     { id: 'git_push', section: 'git', label: 'Git: Push', disabled: off || !git.remote_name || !git.last_commit,
