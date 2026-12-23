@@ -421,6 +421,7 @@ def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
         ("Password for 'https://ghp_SECRET@github.com': no", "Password for 'https://github.com': no"),
         ("'https://user:pa/SECRET@x.y/p': rejected", "'https://x.y/p': rejected"),
         ('https://x.y/p?private_token=SECRET&a=1 ended', 'https://x.y/p?private_token=...&a=1 ended'),
+        ('https://x.y/p?sig=SECRET#access_token=SECRET', 'https://x.y/p?sig=...'),
         ('visit https://github.com/orgs/me/sso?authorization_request=A1', None),
     ],
 )
@@ -472,3 +473,23 @@ def test_a_clone_made_before_the_first_push_elsewhere_can_still_pull(rig: Rig, o
     rig.ok({'name': 'git_pull'})
     assert rig.state()['git']['behind'] == 1
     assert rig.asked[-1][0] == 'showwarning'
+
+
+@pytest.mark.parametrize('setting', ['branch.secret.remote', 'branch.secret.pushRemote', 'remote.pushDefault'])
+def test_publish_asks_git_which_remote_a_branch_pushes_to(rig: Rig, other: Path, tmp_path: Path, setting: str) -> None:
+    del other
+    folder = rig.side.target
+    _git(tmp_path, 'init', '--bare', 'private.git')
+    # "team" is the start of "team/x", and only its push URL names the private repository.
+    _git(folder, 'remote', 'add', 'team', str(tmp_path / 'remote.git'))
+    _git(folder, 'remote', 'add', 'team/x', str(tmp_path / 'remote.git'))
+    _git(folder, 'remote', 'set-url', '--push', 'team/x', str(tmp_path / 'private.git'))
+    _git(folder, 'switch', '--create', 'secret')
+    _git(folder, 'config', setting, 'team/x')
+    rig.ok({'name': 'git_refresh'})
+    assert rig.state()['git']['remote_name'] == 'private'
+    rig.asked.clear()
+    rig.ok({'name': 'git_push'})
+    assert 'secret is not on team/x (private) yet' in str(rig.asked[0][2])
+    assert _git(tmp_path / 'private.git', 'log', '-1', '--format=%s', 'secret') == 'First'
+    assert 'secret' not in _git(tmp_path / 'remote.git', 'branch', '--list')

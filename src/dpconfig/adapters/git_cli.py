@@ -141,15 +141,17 @@ class SystemGit:
         if not state.changed and not _run(folder, 'ls-files', '--', '.'):
             raise GitError(_NO_FILES.format(root=root))
         remotes = _run(folder, 'remote').split()
-        tracked = [name for name in remotes if (state.tracking or '').startswith(f'{name}/')]
-        remote = next((name for name in (*tracked, 'origin', *remotes) if name in remotes), None)
+        # Git's own answer from the config: guessing here could publish a private branch to a public remote.
+        ref = f'refs/heads/{state.branch}'
+        own = _run(folder, 'for-each-ref', '--format=%(push:remotename)', ref).strip() if state.branch else ''
+        remote = next((name for name in (own, 'origin', *remotes) if name in remotes), None)
         return replace(
             state,
             last_commit=_run(folder, 'log', '-1', '--no-show-signature', '--format=%h %s').strip()
             if state.has_commits
             else None,
             remote=remote,
-            remote_url=_run(folder, 'remote', 'get-url', remote).strip() if remote else None,
+            remote_url=_run(folder, 'remote', 'get-url', '--push', remote).strip() if remote else None,
         )
 
     def init(self, folder: str) -> None:

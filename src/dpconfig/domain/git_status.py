@@ -20,7 +20,7 @@ IGNORES = ('*.dsb', 'state_dpp.sps')  # Save compiles these again, so a new repo
 _GITHUB = re.compile(r'(?:^|[@/])github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/*$', re.IGNORECASE)
 _URL_LOGIN = re.compile(r"://[^\s'\"]*@")  # a password can hold a bare "/"
 _URL_QUERY = re.compile(r"(://[^\s'\"?#]*)[?#][^\s'\"]*")
-_URL_TOKEN = re.compile(r"([?&][\w-]*token=)[^&\s'\"]*", re.IGNORECASE)
+_URL_TOKEN = re.compile(r"([?&#][\w-]*(?:token|secret|password|key|sig|signature)=)[^&\s'\"]*", re.IGNORECASE)
 _SCRIPT = re.compile(r'(?:key\d+(?:-release)?|user_header)\.txt$', re.IGNORECASE)
 _TYPES_TEXT = re.compile(r'\s*(?:STRING|DEFINE)', re.IGNORECASE)
 _MAX_LISTED = 10
@@ -31,13 +31,12 @@ _PATH_FIELD = {'1': 8, 'u': 10}  # the field of a "git status --porcelain=v2" re
 class GitStatus:
     """One look at the repository; ``changed`` holds paths from ``root``, only those in the profile folder.
 
-    ``tracking`` is the remote branch the config names; ``upstream`` is it only while Git can compare with it.
+    ``upstream`` is the remote branch only while Git can compare with it; ``remote`` is where a push goes.
     """
 
     root: str
     branch: str | None = None
     upstream: str | None = None
-    tracking: str | None = None
     ahead: int = 0
     behind: int = 0
     changed: tuple[str, ...] = ()
@@ -73,7 +72,6 @@ def parse_status(output: str, root: str) -> GitStatus:
         root=root,
         branch=None if branch == '(detached)' else branch,
         upstream=headers.get('branch.upstream') if counts else None,
-        tracking=headers.get('branch.upstream'),
         ahead=abs(int(ahead)),
         behind=abs(int(behind)),
         changed=tuple(sorted(changed)),
