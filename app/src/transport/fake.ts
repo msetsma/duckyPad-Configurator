@@ -11,6 +11,7 @@ import {
   type KeyNameLimitKind,
   type ErrorCode,
   type FlushEdit,
+  type GitView,
   type Question,
   type ProfileView,
   type SaveResult,
@@ -29,6 +30,7 @@ import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import FAKE_KEYWORDS from './fake-keywords.json';
 import { contractTree, fakeTree, type FakeTree } from './fake-tree';
+import { fakeGit, NO_REPO } from './fake-git';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
@@ -52,6 +54,7 @@ const IDLE: Omit<State, 'version'> = {
   unsaved: false,
   target_unknown: false,
   root_path: '',
+  loads: 0,
   device_model: 'unknown',
   connection: 'none',
   profile_names: [],
@@ -78,6 +81,7 @@ const IDLE: Omit<State, 'version'> = {
   connect_hint: null,
   backups_dir: '/appdata/profile_backups',
   settings: { backup_keep: 20, ui_scale: 1, save_preview: true, deploy_preview: true, library_root: FAKE_LIBRARY },
+  git: null,
   pad_copy: null,
   pad_connected: false,
   deploy_line: null,
@@ -112,6 +116,8 @@ export class FakeCore implements Transport {
   /** The profiles that use the user header (`FakeTree.headerUsers`). */
   private headerUsers: readonly string[] = [];
   /** What the fake target holds besides the model, for Save (tests change it). */
+  /** The repository of the folder the next Open folder loads (F5). */
+  git: GitView = NO_REPO;
   saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   /** What the fake scan finds for Connect (tests change it). */
   connectSetup: FakeConnectSetup = DEFAULT_CONNECT;
@@ -371,6 +377,22 @@ export class FakeCore implements Transport {
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
           return this.padCopies.run(command);
+        });
+      case 'git_init':
+      case 'git_refresh':
+      case 'git_commit':
+      case 'git_push':
+      case 'git_pull':
+        return void this.operation(msg.id, command.name, async () => {
+          if ((await this.requestFlush()) === undefined) return 'cancelled';
+          const { behind } = this.git;
+          this.git = await fakeGit(command, this.git, this.saveHost());
+          // A pull loads the folder again (`reload_folder`), here with another user header.
+          if (this.git.behind < behind) {
+            this.loadTree(this.state.root_path, this.state.device_model === 'pro' ? 'pro' : 'dp20', 'local_dir', FW_UNKNOWN);
+            this.publish({ user_header: 'REM pulled' });
+          }
+          this.publish({ git: this.git });
         });
       case 'save':
         return void this.operation(msg.id, command.name, async () => {
@@ -644,8 +666,8 @@ export class FakeCore implements Transport {
     this.scripts.reset(tree.scripts);
     this.history.clear();
     this.publish({
-      target_unknown: false, fw_update: fw,
-      root_path: root, device_model: model, connection,
+      target_unknown: false, fw_update: fw, git: connection === 'local_dir' ? this.git : null,
+      root_path: root, loads: this.state.loads + 1, device_model: model, connection,
       profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
       selected_profile: tree.profiles.length ? 0 : null, profile: tree.profiles[0] ?? null, expansion_page: 0,
       selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,

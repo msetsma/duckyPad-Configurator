@@ -7,6 +7,7 @@ TypeScript types are generated from ``protocol``. Kept apart only to keep ``prot
 from enum import StrEnum
 from typing import Literal
 
+from dpconfig.entrypoints.core_process.git_records import GitView
 from dpconfig.entrypoints.core_process.pad_copy_records import (
     DeployLineView,
     LibraryCopyView,
@@ -240,6 +241,7 @@ class State(Record):
     until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
     files, so the UI says to Save again. ``editable`` is False until a load and after a failed
     Connect (the UI disables its edit controls and Save then); every edit is refused meanwhile.
+    ``loads`` counts the loads: when it grows, the UI drops the text it kept, also for the same ``root_path``.
     ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
     ``profile_summaries`` has a row per row of ``profile_names``.
     ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
@@ -266,6 +268,7 @@ class State(Record):
     unsaved: bool
     target_unknown: bool
     root_path: str
+    loads: int
     device_model: DeviceModel
     connection: ConnectionKind
     profile_names: tuple[str, ...]
@@ -291,6 +294,7 @@ class State(Record):
     connect_hint: ConnectHint | None
     backups_dir: str
     settings: AppSettings
+    git: GitView | None
     pad_copy: PadCopyView | None
     pad_connected: bool
     deploy_line: DeployLineView | None

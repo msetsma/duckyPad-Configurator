@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppUpdateDialog } from './AppUpdateDialog';
 import type { MenuDialog } from './commands';
 import type { Command, Reply, State } from './generated/core-protocol';
+import { GitCommitDialog } from './GitCard';
 import { Button } from './Button';
 import { NewPadCopyDialog, PadListDialog, RenamePadCopyDialog } from './PadCopies';
 import { EXPORT_LOCATION } from './profileTransfer';
@@ -48,6 +49,9 @@ export function PageDialogs({ state, disabled, blocked, menu, send, chooseFolder
   useSheetKey(!disabled, () => setDialog('shortcuts'));
   return (
     <>
+      {dialog === 'git_commit' && state.git && (
+        <GitCommitDialog git={state.git} locked={disabled} send={send} onClose={close} />
+      )}
       {dialog === 'export' && (
         <ExportDialog names={state.profile_names} chooseFolder={chooseFolder} onClose={close}
           onExport={(profiles, folder) => void send({ name: 'export_profiles', profiles, folder })} />

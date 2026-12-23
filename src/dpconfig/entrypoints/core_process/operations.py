@@ -26,13 +26,14 @@ keeps the label before it.
 import sys
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
+from dpconfig.adapters.git_cli import GitCli, SystemGit
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path, snippet_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
 from dpconfig.entrypoints.core_process import firmware, fw_label, save_feedback
@@ -162,7 +163,8 @@ class Adapters:
     ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
     OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait;
     ``snippets`` is the snippet library's folder (F22d, ``<app data>/snippets``); ``library_root`` the pad copies'
-    folder at start (F8, ``AppConfig.library_root``), which ``set_library_root`` with null goes back to.
+    folder at start (F8, ``AppConfig.library_root``), which ``set_library_root`` with null goes back to; ``git`` runs
+    the user's Git (F5).
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -177,6 +179,7 @@ class Adapters:
     flash: Callable[[Callable[[str], object]], FlashAdapters]
     snippets: SnippetStore
     library_root: Path
+    git: GitCli = field(default_factory=SystemGit)
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':

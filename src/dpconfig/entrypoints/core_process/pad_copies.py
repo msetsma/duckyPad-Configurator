@@ -63,6 +63,7 @@ __all__ = [
     'PICK_COPY_TITLE',
     'PadCopies',
     'PadNotConnectedError',
+    'refresh_list',
 ]
 
 DIFF_TITLE = 'The duckyPad was changed since your last Deploy'
@@ -103,6 +104,12 @@ def _only_pad(scan: Callable[[], Sequence[DeviceInfo] | None], order: DeployOrde
     return found
 
 
+def refresh_list(editor: Editor) -> None:
+    """Read the pad list (``State.pad_copies``) from the library folder again."""
+    store = PadCopyStore(Path(editor.view.settings.library_root))
+    editor.view.pad_copies = tuple(library_row(copy) for copy in store.list())
+
+
 class PadCopies:
     """The F8 handlers over the core's ``Operations``, ``AppState``, dialogs, status, adapters and editor."""
 
@@ -136,13 +143,9 @@ class PadCopies:
             try:
                 return handler(command)
             finally:
-                self.refresh_list()
+                refresh_list(self._editor)
 
         return run
-
-    def refresh_list(self) -> None:
-        """Read the pad list (``State.pad_copies``) from the library folder again."""
-        self._editor.view.pad_copies = tuple(library_row(copy) for copy in self.store.list())
 
     @property
     def store(self) -> PadCopyStore:

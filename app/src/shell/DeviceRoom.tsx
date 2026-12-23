@@ -3,6 +3,7 @@
 import type { PageCommand } from '../commands';
 import { ConnectButton, FirmwareUpdateButtons } from '../DeviceControls';
 import type { Command, Reply, State } from '../generated/core-protocol';
+import { GitCard } from '../GitCard';
 import { PadList } from '../PadCopies';
 import { Button } from '../Button';
 import { CommandButton } from './CommandButton';
@@ -55,6 +56,8 @@ export function DeviceRoom({ state, busy, pending, commands, send, chooseFolder,
           <CommandButton commands={commands} id="open_folder" icon="folder" />
         </div>
       </section>
+
+      <GitCard git={state?.git ?? null} commands={commands} />
 
       <section aria-labelledby="device-firmware">
         <h2 id="device-firmware">Firmware</h2>

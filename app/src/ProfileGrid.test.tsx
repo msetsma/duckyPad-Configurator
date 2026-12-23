@@ -20,14 +20,14 @@ const PROFILE: ProfileView = {
 };
 
 const STATE = {
-  type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', device_model: 'pro', connection: 'local_dir',
+  type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', loads: 1, device_model: 'pro', connection: 'local_dir',
   profile_names: ['Work'], profile_summaries: [{ bg_color: '#355486', keys: 3, problems: 0 }], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
   visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null, history: { undo: null, redo: null }, clipboard: null, snippets: [],
   fw_update: { text: 'Firmware: Unknown', update_available: false },
   connect_hint: null,
   backups_dir: '',
   user_header: '', header_check: null, app_update: null, stdlib_fetch: null, settings: { backup_keep: 20, ui_scale: 1, save_preview: true, deploy_preview: true, library_root: '' },
-    pad_copy: null, pad_connected: false, deploy_line: null, marks: { profiles: [], removed: 0, header: false, count: 0 }, pad_copies: [],
+    git: null, pad_copy: null, pad_connected: false, deploy_line: null, marks: { profiles: [], removed: 0, header: false, count: 0 }, pad_copies: [],
 } satisfies State;
 
 function setup(change: Partial<State> = {}, disabled = false) {

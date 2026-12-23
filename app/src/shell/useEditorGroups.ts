@@ -1,6 +1,6 @@
 // F24 B2: the editor's tabs and groups as page state, kept in step with the core's selection. A key the core selects
 // (from the pad, the palette, Problems, a paste) opens as a preview tab in the focused group; a renamed profile keeps
-// its tabs; a removed one closes them; another folder or pad starts over.
+// its tabs; a removed one closes them; a load (another folder or pad, a Git pull) starts over.
 import { useEffect, useRef, useState } from 'react';
 import type { Command, ScriptTab, State } from '../generated/core-protocol';
 import { showKey } from '../CommandPalette';
@@ -54,7 +54,7 @@ export interface EditorGroups {
 
 export function useEditorGroups(state: State | null, send: (commands: readonly Command[]) => void): EditorGroups {
   const [groups, setGroups] = useState<Groups>(EMPTY_GROUPS);
-  const root = `${state?.root_path ?? ''}\u0000${state?.pad_copy?.folder ?? ''}`;
+  const root = `${state?.loads ?? 0}\u0000${state?.root_path ?? ''}\u0000${state?.pad_copy?.folder ?? ''}`;
   const [shownRoot, setShownRoot] = useState(root);
   if (shownRoot !== root) {
     setShownRoot(root);

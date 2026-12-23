@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | DuplicateKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | GitCommit | GitInit | GitPull | GitPush | GitRefresh | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | DuplicateKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -56,6 +56,28 @@ export interface Flushed {
 /** Send the current ``State`` again, operation included. A UI sends it on every page load. */
 export interface GetState {
   readonly name: 'get_state';
+}
+
+/** Commit every change in the open folder. */
+export interface GitCommit {
+  readonly name: 'git_commit';
+  readonly message: string;
+}
+
+export interface GitInit {
+  readonly name: 'git_init';
+}
+
+export interface GitPull {
+  readonly name: 'git_pull';
+}
+
+export interface GitPush {
+  readonly name: 'git_push';
+}
+
+export interface GitRefresh {
+  readonly name: 'git_refresh';
 }
 
 /**
@@ -579,6 +601,7 @@ export interface HelloReply {
  * until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
  * files, so the UI says to Save again. ``editable`` is False until a load and after a failed
  * Connect (the UI disables its edit controls and Save then); every edit is refused meanwhile.
+ * ``loads`` counts the loads: when it grows, the UI drops the text it kept, also for the same ``root_path``.
  * ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
  * ``profile_summaries`` has a row per row of ``profile_names``.
  * ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
@@ -605,6 +628,7 @@ export interface State {
   readonly unsaved: boolean;
   readonly target_unknown: boolean;
   readonly root_path: string;
+  readonly loads: number;
   readonly device_model: DeviceModel;
   readonly connection: ConnectionKind;
   readonly profile_names: readonly string[];
@@ -630,6 +654,7 @@ export interface State {
   readonly connect_hint: ConnectHint | null;
   readonly backups_dir: string;
   readonly settings: AppSettings;
+  readonly git: GitView | null;
   readonly pad_copy: PadCopyView | null;
   readonly pad_connected: boolean;
   readonly deploy_line: DeployLineView | null;
@@ -839,6 +864,25 @@ export interface ErrorInfo {
 export interface FirmwareUpdate {
   readonly text: string;
   readonly update_available: boolean;
+}
+
+/**
+ * The open folder's repository; ``repo`` False: it has none. ``error`` is why Git could not tell.
+ *
+ * ``remote_name`` is ``owner/repo`` on GitHub (``on_github``). A detached HEAD has no ``branch``.
+ */
+export interface GitView {
+  readonly repo: boolean;
+  readonly error: string | null;
+  readonly branch: string | null;
+  readonly upstream: string | null;
+  readonly ahead: number;
+  readonly behind: number;
+  readonly changed: number;
+  readonly conflicts: boolean;
+  readonly last_commit: string | null;
+  readonly remote_name: string | null;
+  readonly on_github: boolean;
 }
 
 /**

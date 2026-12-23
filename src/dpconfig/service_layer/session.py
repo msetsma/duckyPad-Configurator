@@ -15,6 +15,9 @@ F8: ``pad_copy`` is the open pad copy (``pad_copy_store.PadCopy``), None for an 
 load; Save then writes the copy, not a pad. ``pad`` is the info of the copy's pad as the last Connect or
 Deploy found it (None: not seen since the copy opened), and ``pad_changed`` is True after a Connect found the
 pad changed since the last Deploy and the owner kept the copy, until the next Deploy ends well.
+
+F5: ``folder_is_pro`` tells which model's key numbers the files at ``root_path`` use: the answer given at the load,
+then the target model once a Save wrote them.
 """
 
 from collections.abc import Mapping
@@ -46,6 +49,8 @@ class Session:
     __slots__ = (
         'clipboard',
         'device',
+        'folder_is_pro',
+        'loads',
         'pad',
         'pad_changed',
         'pad_copy',
@@ -75,6 +80,8 @@ class Session:
         self.pad_copy: PadCopy | None = None
         self.pad: Mapping[str, Any] | None = None
         self.pad_changed = False
+        self.folder_is_pro = False
+        self.loads = 0
 
     def mark_saved(self) -> None:
         """The model now equals what was loaded or saved."""

@@ -34,6 +34,7 @@ __all__ = [
     'may_replace_model',
     'open_copy_folder',
     'open_folder',
+    'reload_folder',
     'select_root_folder',
 ]
 
@@ -99,10 +100,12 @@ def select_root_folder(
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, f'{e}{hint}')
         return False
     state.root_path = root_path
+    state.loads += 1
     ports.status.set('Selected: ' + root_path)
     state.profiles = loaded.profiles
     state.skipped_on_load.loaded(loaded.report)
     state.settings.user_header_line_list = loaded.user_header
+    state.folder_is_pro = is_dir_for_dp24
     state.mark_saved()
 
     ports.grid.ui_reset()
@@ -121,6 +124,7 @@ class _ModelBefore:
     user_header: list[str]
     skipped: SkippedOnLoad
     saved: SavedModel
+    folder_is_pro: bool
 
 
 def _capture_model(state: Session) -> _ModelBefore:
@@ -130,6 +134,7 @@ def _capture_model(state: Session) -> _ModelBefore:
         user_header=state.settings.user_header_line_list,
         skipped=copy.copy(state.skipped_on_load),
         saved=state.saved,
+        folder_is_pro=state.folder_is_pro,
     )
 
 
@@ -144,10 +149,12 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     if state.profiles is before.profiles:
         return
     state.root_path = before.root_path
+    state.loads += 1
     state.profiles = before.profiles
     state.settings.user_header_line_list = before.user_header
     state.skipped_on_load = before.skipped
     state.saved = before.saved
+    state.folder_is_pro = before.folder_is_pro
     ports.grid.ui_reset()
 
 
@@ -200,16 +207,28 @@ def open_copy_folder(state: Session, ports: ConnectPorts, root_path: str, *, is_
     ``ask`` False: the caller asked about unsaved changes already. The caller sets ``Session.pad_copy``.
     """
 
+    return _replace_model(state, ports, _load_as(root_path, folder_is_pro=is_pro, target_is_pro=is_pro), ask=ask)
+
+
+def reload_folder(state: Session, ports: ConnectPorts, *, folder_is_pro: bool, target_is_pro: bool) -> bool:
+    """F5: load the open folder again after a pull changed its files, with no question; True when loaded."""
+    load = _load_as(state.root_path, folder_is_pro=folder_is_pro, target_is_pro=target_is_pro)
+    return _replace_model(state, ports, load, ask=False)
+
+
+def _load_as(root_path: str, *, folder_is_pro: bool, target_is_pro: bool) -> Callable[[Session, ConnectPorts], bool]:
+    """A load of ``root_path`` with both models known: the one its files are for and the one it is used on."""
+
     def load(state: Session, ports: ConnectPorts) -> bool:
         _forget_device(state)
-        state.device.device_type = state.device.dp24 if is_pro else state.device.dp20
-        if is_pro:
+        state.device.device_type = state.device.dp24 if target_is_pro else state.device.dp20
+        if target_is_pro:
             ports.grid.show_relf()
         else:
             ports.grid.hide_relf()
-        return select_root_folder(state, ports, root_path, is_dir_for_dp24=is_pro)
+        return select_root_folder(state, ports, root_path, is_dir_for_dp24=folder_is_pro)
 
-    return _replace_model(state, ports, load, ask=ask)
+    return load
 
 
 def _replace_model(

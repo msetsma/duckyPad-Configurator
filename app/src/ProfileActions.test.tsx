@@ -14,7 +14,7 @@ const PROFILE: ProfileView = {
 function stateWith(count: number, max_profiles: number): State {
   const names = Array.from({ length: count }, (_, i) => `P${i + 1}`);
   return {
-    type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p',
+    type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', loads: 1,
     device_model: max_profiles === 31 ? 'dp20' : 'pro', connection: 'local_dir',
     profile_names: names, profile_summaries: names.map(() => ({ bg_color: '#355486', keys: 0, problems: 0 })),
     editable: true, max_profiles,
@@ -24,7 +24,7 @@ function stateWith(count: number, max_profiles: number): State {
     connect_hint: null,
     backups_dir: '',
     user_header: '', header_check: null, app_update: null, stdlib_fetch: null, settings: { backup_keep: 20, ui_scale: 1, save_preview: true, deploy_preview: true, library_root: '' },
-    pad_copy: null, pad_connected: false, deploy_line: null, marks: { profiles: [], removed: 0, header: false, count: 0 }, pad_copies: [],
+    git: null, pad_copy: null, pad_connected: false, deploy_line: null, marks: { profiles: [], removed: 0, header: false, count: 0 }, pad_copies: [],
   };
 }
 
