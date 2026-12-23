@@ -441,6 +441,29 @@ def test_deploy_writes_a_2020_over_its_hid_mirror(tmp_path: Path, make_peer: Cal
     assert DIFF_TITLE not in _titles(rig)
 
 
+def test_deploy_to_a_2020_whose_card_holds_a_pros_key_says_what_to_remove(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    """dpc-7yv: Connect and Deploy refuse that card, and the text names the line to remove with a card reader."""
+    scenario = Scenario(tree=_tree('dp20_typical'), steps=(), answers=(), order=(), scan=[DP20])
+    side = _Dp20Side(_side(tmp_path, 'core', scenario).root, scenario)
+    peer = make_peer(build=_build(side, []))
+    peer.hello()
+    rig = Rig(side, peer)
+    rig.ok({'name': 'set_library_root', 'path': str(side.library)})
+    rig.ok({'name': 'connect'})
+    config = side.target / 'profile_Default' / 'config.txt'
+    config.write_text(config.read_text(encoding='utf-8') + 'z16 Extra\n', encoding='utf-8')
+    (side.target / 'profile_Default' / 'key16.txt').write_text('STRING extra\n', encoding='utf-8')
+
+    for command in ('deploy', 'connect'):
+        rig.asked.clear()
+        rig.ok({'name': command})
+        texts = [str(text) for _, _, text in rig.asked]
+        assert any('z16' in text and 'card reader' in text for text in texts), (command, texts)
+        assert not any('Open them as a duckyPad Pro' in text for text in texts)
+
+
 def test_the_pad_list_follows_the_library(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
     """F8 S4: ``State.pad_copies`` lists every copy after each F8 command, an unreadable one by its folder only."""
     rig = _rig(tmp_path, make_peer)

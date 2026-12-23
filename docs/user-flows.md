@@ -122,7 +122,7 @@ Opening another copy asks "Connect without saving?" first when there are unsaved
 
 1. `askdirectory()`; cancel (empty string) returns.
 2. "Which duckyPad model was this backup made from?" (Yes = Pro) -> layout used to read.
-3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`connect_flow._ask_target_model`, through `ports.grid.show_relf` / `hide_relf`).
+3. If `device_type` is unknown, the folder's model (its backup name or the "made from" answer) becomes the target's (`connect_flow._use_model`); a duckyPad 2020 and a duckyPad Pro never use each other's profiles (dpc-7yv).
 4. `connection_type` stays `local_dir`. Save writes a backup and then syncs into this folder in place.
 
 An opened folder is not a pad copy (F8): the core's `operations.Operations.open_folder` closes the open copy (`Session.open_copy(None)`) once a new tree loaded, so Save keeps today's questions there and Deploy is not offered. `open_pad_copy` opens a copy of the library (`pad_copy_flow.open_copy`): the same load as a folder, with the copy's model as both layouts and no question, then `last_open.json` names it.

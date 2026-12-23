@@ -21,13 +21,11 @@ async function start() {
   return { core, user };
 }
 
-/** Ctrl+O, then the fake's two model questions; `pro` answers the second. */
+/** Ctrl+O, then the fake's model question, answered as a Pro or (`pro` false) a 2020. */
 async function openByKey(user: User, pro = true) {
   await user.keyboard('{Control>}o{/Control}');
   await screen.findByText(/made from/);
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open as Pro' }));
-  await screen.findByText(/use this backup on/);
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: pro ? 'Use on Pro' : 'Use on 2020' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: pro ? 'Open as Pro' : 'Open as 2020' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
 }

@@ -557,7 +557,6 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     state.disk = disk_after
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops), deps.file_job)
     _reboot_device(state, ports, this_backup_path, protected)
-    state.folder_is_pro = state.device.device_type == state.device.dp24
     state.mark_saved()
     show_profile(state, ports, profile_name)
     ports.status.set('Done!')
@@ -655,7 +654,7 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     if file_path == '':
         return
     try:
-        this_profile = ports.deps.import_zip(file_path, ports.deps.temp_dir_path)
+        this_profile = ports.deps.import_zip(file_path, ports.deps.temp_dir_path, state.device.device_type)
     except ProfileImportError as e:
         ports.dialogs.showerror('Error', str(e))
         return

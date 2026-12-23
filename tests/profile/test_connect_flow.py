@@ -41,9 +41,7 @@ def test_grid_errors_are_the_step_7_6_decision() -> None:
 def test_grid_error_on_first_profile_goes_to_the_console(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     gui = SelectFails()
     run = make_connect_run(tmp_path, gui, _state())
-    assert (
-        connect_flow.select_root_folder(run.state, run.ports, str(TREES / 'pro_typical'), is_dir_for_dp24=True) is True
-    )
+    assert connect_flow.select_root_folder(run.state, run.ports, str(TREES / 'pro_typical')) is True
     assert capsys.readouterr().out == 'select_root_folder: no row\n'
     assert gui.calls[-3:] == ['ui_reset', 'display', 'enable_buttons']
 
@@ -51,7 +49,7 @@ def test_grid_error_on_first_profile_goes_to_the_console(tmp_path: Path, capsys:
 def test_other_error_on_first_profile_propagates(tmp_path: Path) -> None:
     run = make_connect_run(tmp_path, SelectFails(error=AttributeError), _state())
     with pytest.raises(AttributeError, match='no row'):
-        connect_flow.select_root_folder(run.state, run.ports, str(TREES / 'pro_typical'), is_dir_for_dp24=True)
+        connect_flow.select_root_folder(run.state, run.ports, str(TREES / 'pro_typical'))
 
 
 def test_other_error_on_first_profile_during_connect_restores_the_whole_previous_target(tmp_path: Path) -> None:
@@ -112,7 +110,7 @@ def test_profile_info_folder_fails_the_folder_load_with_a_dialog(tmp_path: Path)
     )
     gui = FakeGui()
     run = make_connect_run(tmp_path, gui, state)
-    assert connect_flow.select_root_folder(run.state, run.ports, str(root), is_dir_for_dp24=True) is False
+    assert connect_flow.select_root_folder(run.state, run.ports, str(root)) is False
     assert state.profiles is old_profiles
     assert state.root_path == 'E:/'
     assert gui.display == OLD_DISPLAY

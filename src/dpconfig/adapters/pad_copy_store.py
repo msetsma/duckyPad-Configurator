@@ -52,6 +52,7 @@ __all__ = [
     'PadRecord',
     'deployed',
     'interrupted',
+    'read_record',
 ]
 
 SCHEMA = 1  # the format of pad.json and last_open.json; a file of another format is unreadable
@@ -187,6 +188,11 @@ def _read_json[T: BaseModel](path: Path, model: type[T]) -> T | None:
         return None
 
 
+def read_record(folder: Path) -> PadRecord | None:
+    """The ``pad.json`` in ``folder``; None, with a WARNING when it is there, when it is missing or refused."""
+    return _read_json(folder / PAD_FILE, PadRecord)
+
+
 def _new_record(model: PadModel, name: str | None, serial: str | None) -> PadRecord:
     try:
         return PadRecord(
@@ -296,7 +302,7 @@ class PadCopyStore:
         _write_atomic(self.root / LAST_OPEN_FILE, _encoded(LastOpen(schema_=SCHEMA, folder=copy.folder.name)))
 
     def _copy(self, folder: Path) -> PadCopy:
-        return PadCopy(folder, _read_json(folder / PAD_FILE, PadRecord))
+        return PadCopy(folder, read_record(folder))
 
     def _readable(self, copy: PadCopy) -> PadRecord:
         record = _read_json(copy.folder / PAD_FILE, PadRecord)

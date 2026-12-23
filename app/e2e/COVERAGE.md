@@ -10,7 +10,7 @@ A package that adds or changes a flow adds its row here with its spec.
 |---|---|---|
 | Get a device in: Connect a Pro | `connect.spec.ts`, `core-loop.spec.ts` (Pro test) | The picker for two pads, the drive load, the firmware label and its update link |
 | Get a device in: Connect a 2020 | `core-loop.spec.ts` (2020 test) | The HID load, 15 keys, its firmware label |
-| Get a device in: open a folder, its model asked | `frame.spec.ts`, `core-loop.spec.ts` (Ctrl+O) | Both model questions, Pro and 2020 layouts |
+| Get a device in: open a folder, its model asked | `frame.spec.ts`, `core-loop.spec.ts` (Ctrl+O) | The "made from" question, Pro and 2020 layouts |
 | Get a device in: from the empty state | `empty-state.spec.ts` | Connect with nothing plugged in keeps its tips; Open a backup |
 | Get a device in: Connect fails | `core-loop.spec.ts` (Connect stops) | Old firmware opens the guide; no drive; empty HID reply; a pad it cannot open; nothing loads |
 | Pick a profile: list, arrows | `frame.spec.ts`, `command-palette.spec.ts`, `editor-shell.spec.ts` | Click and arrow keys on the list; Ctrl+K right after a tab switch opens the palette every time (20 tries) |
@@ -71,4 +71,4 @@ A package that adds or changes a flow adds its row here with its spec.
 | Try it: press the key on the pad | It needs a real pad; the fake core reaches no device. F7's OLED preview, once built, gets its own test. |
 | Put it on the pad: an unsaved count | Not built yet: the status bar shows "Unsaved", not a count. |
 | Restore a backup onto the pad | No such flow in the app: the backups message says to copy the folder back to the SD card. |
-| Get a device in: the model from the folder's layout | Not built yet: Open folder always asks both model questions. |
+| Get a device in: the model from the folder's layout | Not built yet: Open folder asks "made from" unless the folder's name or `pad.json` tells the model. |

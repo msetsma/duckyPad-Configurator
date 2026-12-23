@@ -16,10 +16,8 @@ async function openFolder(fake = new FakeCore()) {
   await waitFor(() => expect(open).toBeEnabled());
   expect(card()).toBeNull(); // H1: no header until a load
   await user.click(open);
-  for (const [text, name] of [[/made from/, 'Open as Pro'], [/use this backup on/, 'Use on Pro']] as const) {
-    await screen.findByText(text);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
-  }
+  await screen.findByText(/made from/);
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open as Pro' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await waitFor(() => expect(open).toBeEnabled());
   return { fake, user };

@@ -270,7 +270,7 @@ def test_gui_save_scenario_matches_golden(name: str, tmp_path: Path) -> None:
 
 def _gui_import(archive: Path | None, temp: Path) -> dict[str, object]:
     gui = GuiStub(open_path='' if archive is None else str(archive))
-    state: Session = make_session(profiles=[])
+    state: Session = make_session(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), profiles=[])  # the zips are a Pro's
     run = make_save_run(temp.parent, gui, state, temp_dir_path=str(temp))
     save_flow.import_profile(run.state, run.ports)
     assert gui.infos == ['Select a duckyPad_Profile.zip file']

@@ -638,18 +638,13 @@ export class FakeCore implements Transport {
     return this.profilesChanged() || this.scripts.changed || this.state.target_unknown;
   }
 
-  /** Open folder after its unsaved question: the folder, the source and target models, then the load. */
+  /** Open folder after its unsaved question: the folder, the model it was made for, then the load as that model (dpc-7yv). */
   private async openFolder(given: string | null): Promise<ErrorCode | void> {
     const path = given ?? await this.ask({ kind: 'askdirectory', title: null, message: null });
     if (typeof path !== 'string' || !path) return;
-    const source = await this.ask({
+    const pro = await this.ask({
       kind: 'askyesno', title: null, message: 'Which duckyPad model was this backup made from?',
       buttons: { yes: 'Open as Pro', no: 'Open as 2020', danger: false },
-    });
-    if (typeof source !== 'boolean') return 'cancelled';
-    const pro = await this.ask({
-      kind: 'askyesno', title: null, message: 'Which duckyPad are you planning to use this backup on?',
-      buttons: { yes: 'Use on Pro', no: 'Use on 2020', danger: false },
     });
     if (typeof pro !== 'boolean') return 'cancelled';
     this.loadTree(path, pro ? 'pro' : 'dp20', 'local_dir', FW_UNKNOWN);

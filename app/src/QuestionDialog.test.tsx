@@ -25,10 +25,10 @@ describe('QuestionDialog', () => {
   it('makes the action of a choice primary, and its other button answers false', async () => {
     const onAnswer = vi.fn();
     render(<QuestionDialog onAnswer={onAnswer} question={question({
-      kind: 'askyesno', title: null, buttons: { yes: 'Use on Pro', no: 'Use on 2020', danger: false },
+      kind: 'askyesno', title: null, buttons: { yes: 'Open as Pro', no: 'Open as 2020', danger: false },
     })} />);
-    expect(shown()).toEqual([['Use on Pro', 'btn primary'], ['Use on 2020', 'btn secondary']]);
-    await userEvent.click(screen.getByRole('button', { name: 'Use on 2020' }));
+    expect(shown()).toEqual([['Open as Pro', 'btn primary'], ['Open as 2020', 'btn secondary']]);
+    await userEvent.click(screen.getByRole('button', { name: 'Open as 2020' }));
     expect(onAnswer).toHaveBeenCalledWith(false);
   });
 

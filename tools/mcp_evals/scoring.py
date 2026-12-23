@@ -17,7 +17,7 @@ from pathlib import Path
 from dpconfig.adapters import ds_stdlib, profile_store
 from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.shared import ext_lib_path
-from dpconfig.domain.domain_errors import CompileError, SaveError, ScriptTooLargeError
+from dpconfig.domain.domain_errors import CompileError, ProfileLoadError, SaveError, ScriptTooLargeError
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.entrypoints.mcp_server.tree_tools import MODELS, Model, Workspace
@@ -225,7 +225,7 @@ def score(task: Task, run: RunDir, final_text: str = '') -> list[str]:
     for tree, model in task.trees.items():
         try:
             loaded[tree] = _load(run, tree, model)
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, ProfileLoadError) as e:
             return [*failures, f'tree {tree!r} does not load: {e}']
         new = sorted(set(_report(loaded[tree])) - set(run.reports_before.get(tree, [])))
         failures += [f'{tree}: {line}' for line in new]

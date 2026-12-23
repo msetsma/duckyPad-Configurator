@@ -82,10 +82,8 @@ def test_the_instructions_carry_the_rules_the_evals_showed_missing(tmp_path: Pat
     assert 'A "pro" tree: zip its profile_<name> folder, Connect the pad, Import the zip, Save.' in text  # P1
     assert 'A "2020" tree: do not zip it; Import reads the Pro layout' in text
     assert 'With no pad plugged in, press Connect, click OK to select a local folder' in text
-    assert (
-        'Export the profile (Export writes the Pro layout), then plug the pad in, Connect, Import that exported zip'
-        in text
-    )
+    assert 'Export the profile, then plug the 2020 in, Connect, Import that exported zip, Save.' in text
+    assert "never puts a Pro's profiles on a 2020 or a 2020's on a Pro" in text  # dpc-7yv
     assert 'Import refuses a profile whose name the pad already has' in text
     assert 'list_keywords' in text  # P2
     assert 'two lines of at most 7 characters each: name and name_line2' in text  # P4

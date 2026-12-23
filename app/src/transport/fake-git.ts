@@ -45,7 +45,8 @@ export async function fakeGit(command: GitCommand, git: GitView, host: SaveHost)
       const pull = await host.ask({
         kind: 'askyesno_warning', title: 'Pull these changes?',
         message: 'profile0_Shortcuts/key1.txt\n\n'
-          + 'The folder opens again as duckyPad Pro. Cancel if these files are for the other model.',
+          + 'The folder opens again as duckyPad Pro. Cancel if these files are for another model: '
+          + "the app does not use one model's profiles on the other.",
         buttons: { yes: 'Pull', no: 'Cancel', danger: false },
       });
       if (pull !== true) return stop('Nothing pulled');

@@ -256,7 +256,11 @@ def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Calla
             _write('user_header', 6, KeyEdit('STRINGLN Kind regards,\nSTRING Alex Example', name='Sign')),
             'copies the text',
         ),
-        ('dp2020_tree', _write('dp2020_tree', 20, KeyEdit('GUI r', name='Run')), 'no key 15'),
+        (
+            'dp2020_tree',
+            _write('dp2020_tree', 20, KeyEdit('GUI r', name='Run')),
+            'for a duckyPad Pro, not a duckyPad 2020',
+        ),
         ('dp2020_tree', _write('dp2020_tree', 15, KeyEdit('CTRL r', name='Run'), Target('.', '2020')), 'not GUI r'),
         ('delete_key', _write('delete_key', 3, KeyEdit('', name='-')), 'still has key 3'),
         ('delete_key', lambda ws: tree_tools.clear_key(ws, 'Work', 2, PRO), 'still has key 3'),
@@ -521,7 +525,11 @@ OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
             _write('dp2020_tree', 15, KeyEdit('MK_MUTE', name='Mute'), Target('.', '2020')),
             'changed',
         ),
-        ('dp2020_expansion', _write('dp2020_tree', 37, KeyEdit('MK_MUTE', name='Mute')), 'key37.txt changed'),
+        (
+            'dp2020_expansion',
+            _write('dp2020_tree', 37, KeyEdit('MK_MUTE', name='Mute')),
+            'for a duckyPad Pro, not a duckyPad 2020',
+        ),
     ],
 )
 def test_a_wrong_result_of_a_harder_task_fails(

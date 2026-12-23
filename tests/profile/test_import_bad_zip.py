@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from dpconfig.adapters import profile_transfer, shared
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.domain_errors import ProfileImportError
 
 
@@ -89,7 +90,7 @@ def test_bad_zip_is_an_import_error(name: str, tmp_path: Path) -> None:
     archive = tmp_path / 'bad.zip'
     archive.write_bytes(build())
     with pytest.raises(ProfileImportError) as caught:
-        profile_transfer.import_profile_zip(str(archive), str(tmp_path / 'temp'))
+        profile_transfer.import_profile_zip(str(archive), str(tmp_path / 'temp'), DP_MODEL_DUCKYPAD_PRO)
     assert isinstance(caught.value.__cause__, cause)
     assert str(caught.value) == f'Import Failed:\n\n{caught.value.__cause__}'
     assert not (tmp_path / 'evil.txt').exists()
@@ -100,12 +101,12 @@ def test_zip_over_a_limit_is_an_import_error(name: str, tmp_path: Path, monkeypa
     monkeypatch.setattr(shared, name, 0)
     (tmp_path / 'big.zip').write_bytes(_zip())
     with pytest.raises(ProfileImportError, match=r'^Import Failed:\n\n(Too many|File .* too large|Uncompressed)'):
-        profile_transfer.import_profile_zip(str(tmp_path / 'big.zip'), str(tmp_path / 'temp'))
+        profile_transfer.import_profile_zip(str(tmp_path / 'big.zip'), str(tmp_path / 'temp'), DP_MODEL_DUCKYPAD_PRO)
 
 
 def test_missing_zip_is_an_import_error(tmp_path: Path) -> None:
     with pytest.raises(ProfileImportError) as caught:
-        profile_transfer.import_profile_zip(str(tmp_path / 'gone.zip'), str(tmp_path / 'temp'))
+        profile_transfer.import_profile_zip(str(tmp_path / 'gone.zip'), str(tmp_path / 'temp'), DP_MODEL_DUCKYPAD_PRO)
     assert isinstance(caught.value.__cause__, FileNotFoundError)
 
 
@@ -124,7 +125,7 @@ def test_errors_that_depend_on_the_machine_are_import_errors(
     """Real zips raise these only with some Python 3.13 patch releases (EOFError) or little memory (MemoryError)."""
     monkeypatch.setattr(profile_transfer, 'unzip_to_own_directory', _unzip_raising(error))
     with pytest.raises(ProfileImportError) as caught:
-        profile_transfer.import_profile_zip('x.zip', str(tmp_path))
+        profile_transfer.import_profile_zip('x.zip', str(tmp_path), DP_MODEL_DUCKYPAD_PRO)
     assert caught.value.__cause__ is error
 
 
@@ -132,5 +133,5 @@ def test_errors_that_depend_on_the_machine_are_import_errors(
 def test_a_programming_error_propagates(error: Exception, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(profile_transfer, 'unzip_to_own_directory', _unzip_raising(error))
     with pytest.raises(type(error)) as caught:
-        profile_transfer.import_profile_zip('x.zip', str(tmp_path))
+        profile_transfer.import_profile_zip('x.zip', str(tmp_path), DP_MODEL_DUCKYPAD_PRO)
     assert caught.value is error

@@ -261,8 +261,10 @@ def test_b16_missing_user_header_clears_previous_lines(tmp_path: Path) -> None:
 
 
 def _gui_select_root_folder(glue: ConnectRun, root: Path, *, pro: bool) -> None:
-    """Run the GUI's own ``select_root_folder`` on ``root`` (no dialogs: model and device are known)."""
-    assert connect_flow.select_root_folder(glue.state, glue.ports, str(root), is_dir_for_dp24=pro) is True
+    """Run the GUI's own ``select_root_folder`` on ``root`` for a Pro or a 2020 (no dialogs: the model is known)."""
+    device = glue.state.device
+    device.device_type = device.dp24 if pro else device.dp20
+    assert connect_flow.select_root_folder(glue.state, glue.ports, str(root)) is True
 
 
 def test_b16_header_does_not_leak_into_next_folder(tmp_path: Path) -> None:

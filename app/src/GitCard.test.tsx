@@ -19,7 +19,6 @@ async function start(view: GitView) {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
   await user.click(screen.getByRole('button', { name: 'Open folder' }));
   await user.click(await screen.findByRole('button', { name: 'Open as Pro' }));
-  await user.click(await screen.findByRole('button', { name: 'Use on Pro' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: /^Device/ }));
   const card = within(await screen.findByRole('region', { name: 'GitHub' }));

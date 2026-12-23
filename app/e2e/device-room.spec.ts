@@ -25,7 +25,7 @@ test('import, export, backups, the stdlib fetch and a link from the rooms and th
 
   // The room's own Open folder.
   await device.getByRole('button', { name: 'Open folder', exact: true }).click();
-  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
   await expect(page.getByTestId('status')).toContainText('Local folder (duckyPad Pro)');
   await device.getByRole('button', { name: 'Import profile...' }).click();
   await expect(question).toContainText('Select a duckyPad_Profile.zip file');

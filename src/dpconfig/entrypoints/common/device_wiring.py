@@ -33,7 +33,6 @@ from dpconfig.adapters.shared import (
     hid_dump_path,
     open_directory_in_file_browser,
     temp_dir_path,
-    zip_directory,
 )
 from dpconfig.service_layer import drive_wait, export_flow, file_sync
 from dpconfig.service_layer.app_config import AppConfig
@@ -81,7 +80,7 @@ def connect_deps(ui: ConnectUi) -> ConnectDeps:
         backup_path=backup_path,
         open_mac_linux_instruction=ui.open_mac_linux_instruction,
         load_tree=profile_store.load_tree,
-        backup_is_pro=profile_store.backup_is_pro,
+        folder_model=profile_store.folder_model,
         has_unsaved_changes=ui.has_unsaved_changes,
     )
 
@@ -121,7 +120,7 @@ def export_deps(ask_yesno: Callable[[str, str], bool]) -> export_flow.ExportDeps
     """What Export calls after the temp save: the zips, the UI's Yes/No question and the file browser."""
     return export_flow.ExportDeps(
         zip_profiles=profile_transfer.zip_profiles,
-        zip_directory=zip_directory,
+        zip_directory=profile_transfer.zip_profile_folder,
         ask_yesno=ask_yesno,
         open_folder=open_directory_in_file_browser,
     )

@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from dpconfig.adapters.git_cli import GitCli
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines, without_secrets
+from dpconfig.domain.model_fit import model_name
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
@@ -55,8 +56,8 @@ class GitPorts:
 
 
 def layout_name(session: Session) -> str:
-    """The pad model whose key numbers the open folder uses."""
-    return 'duckyPad Pro' if session.folder_is_pro else 'duckyPad 2020'
+    """The pad model the open folder is for: the target's (dpc-7yv)."""
+    return model_name(session.device.device_type)
 
 
 def _look(session: Session, ports: GitPorts) -> GitStatus:
@@ -128,7 +129,8 @@ def _pull_text(session: Session, status: GitStatus, incoming: tuple[str, ...]) -
     warnings = [
         'The pad copy opens again as the model its pad.json names after the pull.'
         if session.pad_copy
-        else f'The folder opens again as {layout_name(session)}. Cancel if these files are for the other model.'
+        else f'The folder opens again as {layout_name(session)}. Cancel if these files are for another model: '
+        "the app does not use one model's profiles on the other."
     ]
     if session.has_unsaved_changes():
         warnings.append('Your unsaved edits in the app will be lost.')

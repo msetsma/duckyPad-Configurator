@@ -1,6 +1,6 @@
 {
   "scenario": "key_clipboard_2020",
-  "tree": "pro_typical",
+  "tree": "dp20_typical",
   "state": true,
   "steps": [
     {
@@ -9,7 +9,6 @@
         "path": "<folder>"
       },
       "answers": [
-        false,
         false
       ]
     },
@@ -44,18 +43,6 @@
       "buttons": {
         "yes": "Open as Pro",
         "no": "Open as 2020",
-        "danger": false
-      },
-      "preview": null
-    },
-    {
-      "type": "question",
-      "kind": "askyesno",
-      "title": null,
-      "message": "Which duckyPad are you planning to use this backup on?",
-      "buttons": {
-        "yes": "Use on Pro",
-        "no": "Use on 2020",
         "danger": false
       },
       "preview": null

@@ -19,6 +19,9 @@ Save would delete or drop the duckyPad's copy of it without a question. ``allow_
 pushes anyway; the left-out key files and folders then stay on the duckyPad untouched.
 Files the app never reads (``UNRECOGNIZED``) are only logged as not pushed.
 
+dpc-7yv: the folder is pushed only to the model it is for. ``folder_model`` names that model; a target of
+the other model is refused (``model_fit``), and so is a folder read for a 2020 that has a Pro's keys.
+
 With ``to_folder`` the target is a local folder (an SD card in a card reader, a copy of
 one) instead of a duckyPad; Save then syncs to it as in the app's local-folder mode.
 
@@ -45,6 +48,7 @@ from dpconfig.adapters.console_log import console
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.profile_store import LoadedTree
 from dpconfig.adapters.shared import ext_lib_path
+from dpconfig.domain import model_fit
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import DuckypadError, ProfileLoadError
 from dpconfig.domain.dp_constants import user_header_dot_txt
@@ -102,10 +106,11 @@ class PushRequest:
     """What to push where.
 
     ``model`` picks the duckyPad ('pro' or '2020'; with ``to_folder`` it is the target's model and
-    required), ``serial`` picks it by serial number. ``folder_model`` is the layout the folder was
-    saved in; None means the target's model. ``profile`` is the profile the duckyPad shows after the
-    reboot. ``yes`` answers Yes to every question that guards data. ``allow_skipped`` pushes a folder
-    whose load left something out (see the module docstring).
+    required), ``serial`` picks it by serial number. ``folder_model`` is the model the folder is for
+    (a target of the other model is refused); None means what the folder's name or ``pad.json`` says, else
+    the target's model, and one that contradicts the folder is refused (dpc-7yv). ``profile`` is the
+    profile the duckyPad shows after the reboot. ``yes`` answers Yes to every question that guards
+    data. ``allow_skipped`` pushes a folder whose load left something out (see the module docstring).
     """
 
     folder: str
@@ -116,6 +121,7 @@ class PushRequest:
     folder_model: str | None = None
     to_folder: str | None = None
     allow_skipped: bool = False
+    folder_sign: model_fit.FolderSign | None = None  # what the folder says about its model; ``prepare`` reads it
 
 
 @dataclass(frozen=True)
@@ -233,6 +239,15 @@ def _matching(found: Sequence[DeviceInfo] | None, request: PushRequest) -> Seque
     ]
 
 
+def _refuse_scanned(found: Sequence[DeviceInfo] | None, request: PushRequest) -> Sequence[DeviceInfo] | None:
+    """The one pad a push can use is known at the scan: refuse it there when the folder is for the other model,
+    before a Pro switches to USB storage or a 2020's card is read (dpc-7yv). Several pads are refused by ``_pick``.
+    """
+    if found is not None and len(found) == 1:
+        _refuse_other_model(request, found[0]['dp_model'])
+    return found
+
+
 def _pick(ui: PushUi, infos: Sequence[DeviceInfo]) -> int:
     """Several duckyPads match: refuse rather than guess."""
     listed = ', '.join(f'{info["serial"]} (model {info["dp_model"]})' for info in infos)
@@ -262,7 +277,7 @@ def _connect_ports(session: Session, ui: PushUi, adapters: PushAdapters, request
     )
     deps = adapters.connect_deps(connect_ui)
     scan = deps.scan
-    deps = replace(deps, scan=lambda: _matching(scan(), request))
+    deps = replace(deps, scan=lambda: _refuse_scanned(_matching(scan(), request), request))
     return ConnectPorts(dialogs=ui.dialogs, status=ui.status, grid=ui.grid, deps=deps)
 
 
@@ -289,10 +304,57 @@ def _target_folder_model(request: PushRequest) -> int:
     return model
 
 
+def _refuse_other_model(request: PushRequest, target: int | None) -> None:
+    """dpc-7yv: refuse a ``folder_model`` that is not the ``target``'s model (None: not known yet)."""
+    made_for = _model_of(request.folder_model)
+    if made_for is None or target is None or made_for == target:
+        return
+    instead = f'Push it to a {model_fit.model_name(made_for)}.'
+    sign = request.folder_sign
+    if sign is not None:
+        raise PushError(sign.refusal(request.folder, target, instead))
+    raise PushError(model_fit.wrong_model_text(f'{request.folder} is', made_for, target, instead))
+
+
+def _token(model: int) -> str:
+    return next(token for token, value in MODELS.items() if value == model)
+
+
+def _signed(ports: ConnectPorts, folder: str) -> model_fit.FolderSign | None:
+    try:
+        return ports.deps.folder_model(folder)
+    except ProfileLoadError as e:
+        raise PushError(str(e)) from e
+
+
+def _with_folder_model(request: PushRequest, ports: ConnectPorts) -> PushRequest:
+    """``folder_model`` from what the folder says (its name, its ``pad.json``), which ``--folder-model`` must match.
+
+    dpc-7yv: a folder that says its model is pushed only to that model; one that says nothing keeps None.
+    """
+    sign = _signed(ports, request.folder)
+    named = _model_of(request.folder_model)
+    if sign is None:
+        return request
+    if named is not None and named != sign.model:
+        said = sign.said_by()
+        option = f'--folder-model {request.folder_model}'
+        raise PushError(model_fit.sign_conflict_text(request.folder, (sign.model, said), (named, option)))
+    return replace(request, folder_model=_token(sign.model), folder_sign=sign)
+
+
+def _check_to_folder(request: PushRequest, ports: ConnectPorts) -> None:
+    """A ``to_folder`` that says it is for the other model than ``--model`` is refused before any device step."""
+    target = _target_folder_model(request)
+    sign = _signed(ports, str(request.to_folder))
+    if sign is not None and sign.model != target:
+        instead = f'Push to it with --model {_token(sign.model)}.'
+        raise PushError(sign.refusal(str(request.to_folder), target, instead))
+
+
 def _check_request(request: PushRequest, loaded: LoadedTree) -> None:
-    """Refuse options that name nothing, before any device step."""
-    _model_of(request.model)
-    _model_of(request.folder_model)
+    """Before any device step, refuse options that name nothing and a folder for a model ``--model`` does not name."""
+    _refuse_other_model(request, _model_of(request.model))
     if request.to_folder is not None:
         _target_folder_model(request)
         if not Path(request.to_folder).is_dir():
@@ -365,13 +427,10 @@ def _connect(session: Session, ports: ConnectPorts, request: PushRequest) -> Non
     if request.to_folder is None:
         connect_flow.connect_button_click(session, ports)
         return
-    device_type = _target_folder_model(request)
-    session.device.device_type = device_type
+    session.device.device_type = _target_folder_model(request)
     session.device.connection_type = session.device.local_dir
     session.device.info_dict = None
-    connect_flow.select_root_folder(
-        session, ports, request.to_folder, is_dir_for_dp24=device_type == DP_MODEL_DUCKYPAD_PRO
-    )
+    connect_flow.select_root_folder(session, ports, request.to_folder)
 
 
 def _use_folder(session: Session, folder: str, loaded: LoadedTree) -> None:
@@ -396,7 +455,7 @@ def _load_target(session: Session, ports: ConnectPorts, request: PushRequest, ui
         console.error('push: nothing was loaded from the target, so nothing was written')
         return None
     target = take_snapshot(session.profiles, session.settings)
-
+    _refuse_other_model(request, session.device.device_type)
     folder_model = request.folder_model
     if folder_model is None:
         folder_model = '2020' if session.device.device_type == DP_MODEL_OG_DUCKYPAD else 'pro'
@@ -419,6 +478,10 @@ def prepare(request: PushRequest, adapters: PushAdapters, ui: PushUi) -> Iterato
     """
     session = _new_session()
     ports = _connect_ports(session, ui, adapters, request)
+    request = _with_folder_model(request, ports)
+    ports = _connect_ports(session, ui, adapters, request)  # its scan refuses a pad of the other model
+    if request.to_folder is not None:
+        _check_to_folder(request, ports)
     folder_is_pro = request.folder_model != '2020'
     first = _load_folder(ports, request.folder, is_dir_for_dp24=folder_is_pro)
     _check_request(request, first)

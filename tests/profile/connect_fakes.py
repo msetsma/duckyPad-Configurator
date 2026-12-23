@@ -149,7 +149,7 @@ def make_connect_run(tmp_path: Path, gui: FakeGui, state: Session, **deps: objec
         backup_path=str(tmp_path / 'backups'),
         open_mac_linux_instruction=gui.record('instructions'),
         load_tree=profile_store.load_tree,
-        backup_is_pro=profile_store.backup_is_pro,
+        folder_model=profile_store.folder_model,
         has_unsaved_changes=state.has_unsaved_changes,
     )
     ports = ConnectPorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))

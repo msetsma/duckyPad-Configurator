@@ -128,7 +128,7 @@ def test_a_pro_tree_cleared_as_a_2020_is_refused(ws: Workspace) -> None:
     """The model check of every config.txt rewrite: as a 2020, keys 16 to 20 of a Pro tree would be lost."""
     _work(ws)
     tree_tools.write_key(ws, 'Work', 20, KeyEdit('ENTER', name='k'), PRO)
-    with pytest.raises(RefusedError, match='Check the model'):
+    with pytest.raises(RefusedError, match='for a duckyPad Pro, not a duckyPad 2020'):
         tree_tools.clear_key(ws, 'Work', 1, DP20)
 
 

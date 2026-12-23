@@ -136,12 +136,10 @@ def test_the_clipboard_outlasts_a_load_into_another_model(make_ui: Callable[...,
     ui.ok('copy_key', slot=0)
     other = make_ui(pro=False)
     assert other.state['clipboard'] is None  # each core has its own clipboard
-    target = ui.state['root_path']
-    state = ui.ok('open_folder', (True, False), path=target)  # the same folder again, for a 2020
+    state = ui.ok('open_folder', (False,), path=other.state['root_path'])  # a 2020's folder, as a 2020
     assert state['clipboard'] == COPY_CLIP
-    slot = _empty_slot(ui)
-    ui.ok('paste_key', slot=slot)
-    assert ui.slots()[slot]['name'] == 'Copy'
+    ui.ok('paste_key', slot=0)
+    assert ui.slots()[0]['name'] == 'Copy'
 
 
 def test_copy_and_paste_are_refused_before_a_load() -> None:

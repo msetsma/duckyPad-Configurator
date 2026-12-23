@@ -29,7 +29,7 @@ NO: dict[str, object] = {git_flow.PASSWORDS_TITLE: False, git_flow.PULL_TITLE: F
 
 
 def _open(rig: Rig, folder: Path, *answers: bool) -> None:
-    """Open ``folder`` with ``answers`` in turn: its two model questions have no title to tell them apart."""
+    """Open ``folder`` with ``answers`` in turn (the "made from" question)."""
     rig.peer.send({'type': 'cmd', 'id': 9000, 'command': {'name': 'open_folder', 'path': str(folder)}})
     left = iter(answers)
     while (message := rig.peer.recv())['type'] != 'reply':
@@ -149,7 +149,8 @@ def _key_names(rig: Rig) -> list[object]:
     return [key['name'] for key in rig.state()['profile']['keys'] if key]
 
 
-def test_a_2020_folder_open_for_a_pro_pulls_with_every_key_in_its_place(rig: Rig, tmp_path: Path) -> None:
+def _mixed_2020_folder(rig: Rig, tmp_path: Path) -> Path:
+    """A 2020's tree with a remote and a second clone (``mixed-other``), open as a 2020."""
     folder = tmp_path / 'mixed'
     _write(folder, _tree('dp20_typical'))
     (tmp_path / 'mixed-remote.git').mkdir()
@@ -160,7 +161,12 @@ def test_a_2020_folder_open_for_a_pro_pulls_with_every_key_in_its_place(rig: Rig
     _git(folder, 'remote', 'add', 'origin', str(tmp_path / 'mixed-remote.git'))
     _git(folder, 'push', '--set-upstream', 'origin', 'main')
     _git(tmp_path, 'clone', 'mixed-remote.git', 'mixed-other')
-    _open(rig, folder, False, True)  # made from a 2020, used on a Pro
+    _open(rig, folder, False)  # made from a 2020
+    return folder
+
+
+def test_a_2020_folder_pulls_as_a_2020_with_every_key_in_its_place(rig: Rig, tmp_path: Path) -> None:
+    _mixed_2020_folder(rig, tmp_path)
     before = _key_names(rig)
     assert len(before) == 15
     (tmp_path / 'mixed-other' / 'profile_Default/key4.txt').write_text('STRING afar\n', encoding='utf-8')
@@ -170,7 +176,26 @@ def test_a_2020_folder_open_for_a_pro_pulls_with_every_key_in_its_place(rig: Rig
     rig.ok({'name': 'git_pull'})
     assert 'opens again as duckyPad 2020' in str(rig.asked[0][2])
     assert _key_names(rig) == before
-    assert rig.state()['device_model'] == 'pro'
+    assert rig.state()['device_model'] == 'dp20'
+
+
+def test_a_pull_of_a_pros_files_into_a_2020_folder_is_refused_and_locks_the_editor(rig: Rig, tmp_path: Path) -> None:
+    """dpc-ig6, dpc-7yv: pulled files with key 20 are a Pro's; the 2020 folder does not load them, so no Save drops them."""
+    _mixed_2020_folder(rig, tmp_path)
+    other = tmp_path / 'mixed-other' / 'profile_Default'
+    with (other / 'config.txt').open('a', encoding='utf-8') as config:
+        config.write('z20 Corner\n')
+    (other / 'key20.txt').write_text('STRING pro\n', encoding='utf-8')
+    _git(tmp_path / 'mixed-other', 'add', '--all')
+    _git(tmp_path / 'mixed-other', 'commit', '-m', 'Pro files')
+    _git(tmp_path / 'mixed-other', 'push')
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    kinds = [(kind, title) for kind, title, _ in rig.asked]
+    assert ('showwarning', git_flow.RELOAD_TITLE) in kinds
+    refusal = next(str(text) for kind, _, text in rig.asked if kind == 'showerror')
+    assert 'for a duckyPad Pro, not a duckyPad 2020' in refusal
+    assert rig.state()['editable'] is False
 
 
 def test_cancel_pulls_nothing(rig: Rig, other: Path) -> None:
@@ -371,29 +396,6 @@ def test_pull_warns_about_unsaved_edits_and_forgets_the_undo_steps(rig: Rig, oth
     assert rig.state()['history'] == {'undo': None, 'redo': None}
 
 
-def test_a_2020_folder_saved_for_a_pro_opens_again_as_a_pro(rig: Rig, tmp_path: Path) -> None:
-    folder = tmp_path / 'mixed'
-    _write(folder, _tree('dp20_typical'))
-    _git(tmp_path, 'init', '--bare', 'mixed.git')
-    _open(rig, folder, False, True)
-    rig.edit_first_key('STRING as a pro')
-    rig.ok({'name': 'save'})
-    rig.ok({'name': 'git_init'})
-    _git(folder, 'remote', 'add', 'origin', str(tmp_path / 'mixed.git'))
-    rig.ok({'name': 'git_commit', 'message': 'First'})
-    rig.ok({'name': 'git_push'})
-    before = _key_names(rig)
-    _git(tmp_path, 'clone', 'mixed.git', 'mixed-other')
-    (tmp_path / 'mixed-other' / 'new.txt').write_text('x', encoding='utf-8')
-    _git(tmp_path / 'mixed-other', 'add', '--all')
-    _git(tmp_path / 'mixed-other', 'commit', '-m', 'Afar')
-    _git(tmp_path / 'mixed-other', 'push')
-    rig.asked.clear()
-    rig.ok({'name': 'git_pull'})
-    assert 'opens again as duckyPad Pro' in str(rig.asked[0][2])
-    assert _key_names(rig) == before
-
-
 def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
     rig: Rig, tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:
@@ -426,7 +428,10 @@ def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
     pad.asked.clear()
     pad.ok({'name': 'git_pull'})
     assert 'the model its pad.json names' in str(pad.asked[0][2])
-    assert pad.state()['device_model'] == 'dp20'
+    refusal = str(pad.asked[1][2])  # dpc-7yv: the Pro's files stay a Pro's, and pad.json is what to fix
+    assert ('duckyPad Pro' in refusal, 'pad.json' in refusal) == (True, True)
+    assert pad.asked[2][:2] == ('showwarning', git_flow.RELOAD_TITLE)
+    assert pad.state()['device_model'] == 'pro'
     assert pad.state()['pad_copies'][0]['model'] == '2020'
 
     record.write_text('not a record', encoding='utf-8')

@@ -18,7 +18,7 @@ from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DeviceError, EjectTimeoutError, EjectUnconfirmedError, SyncDeleteError
 from dpconfig.entrypoints.cli.push import DONE_STATUS, PushAdapters, PushError, PushRequest, push
 from dpconfig.entrypoints.common.device_wiring import SaveUi
-from dpconfig.service_layer import dropped_keys, profile_delete_confirm, stale_key_files
+from dpconfig.service_layer import profile_delete_confirm, stale_key_files
 from dpconfig.service_layer.ui_ports import DeviceInfo, SaveDeps
 
 
@@ -307,19 +307,43 @@ def test_a_firmware_outside_the_window_is_refused_even_with_yes(tmp_path: Path) 
     assert pad.calls == ['scan']
 
 
-def test_push_to_a_2020_refuses_to_drop_keys_it_has_no_slot_for(tmp_path: Path) -> None:
-    """B69: a Pro folder has keys a 2020 lacks; without --yes nothing reaches the pad."""
-    pad = FakePad(
+def _dp20_pad(tmp_path: Path) -> FakePad:
+    return FakePad(
         tmp_path=tmp_path,
         card=_copy('dp20_typical', tmp_path / 'card'),
         scan=[pad_info(DP_MODEL_OG_DUCKYPAD, fw='3.0.1')],
     )
 
-    outcome = push(PushRequest(folder=str(_folder(tmp_path)), folder_model='pro'), pad.adapters())
 
-    assert not outcome.ok
-    assert outcome.refused == (dropped_keys.DROPPED_TITLE,)
+def test_a_pro_folder_is_never_pushed_to_a_2020(tmp_path: Path) -> None:
+    """dpc-7yv: a Pro's folder is refused on a 2020 right after the scan, before any other device step."""
+    pad = _dp20_pad(tmp_path)
+
+    with pytest.raises(PushError, match='is for a duckyPad Pro, and the target is a duckyPad 2020'):
+        push(PushRequest(folder=str(_folder(tmp_path)), folder_model='pro'), pad.adapters())
+
     assert 'hid_sync' not in pad.calls
+
+
+def test_a_pro_folder_without_folder_model_is_refused_by_its_keys(tmp_path: Path) -> None:
+    """dpc-7yv: read for the 2020 target, the Pro folder's key 20 tells it is a Pro's."""
+    pad = _dp20_pad(tmp_path)
+
+    with pytest.raises(PushError, match='for a duckyPad Pro, not a duckyPad 2020'):
+        push(PushRequest(folder=str(_folder(tmp_path))), pad.adapters())
+
+    assert 'hid_sync' not in pad.calls
+
+
+def test_a_folder_model_other_than_model_stops_before_the_scan(tmp_path: Path) -> None:
+    pad = _pro(tmp_path)
+
+    with pytest.raises(PushError, match='is for a duckyPad 2020, and the target is a duckyPad Pro'):
+        push(
+            PushRequest(folder=str(_folder(tmp_path, 'dp20_typical')), model='pro', folder_model='2020'), pad.adapters()
+        )
+
+    assert pad.calls == []
 
 
 def test_push_of_a_2020_folder_to_a_2020_syncs_over_hid_and_reboots(tmp_path: Path) -> None:

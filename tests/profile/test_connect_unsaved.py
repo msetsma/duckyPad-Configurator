@@ -121,5 +121,5 @@ def test_a_2020s_edits_survive_connect_through_export_and_import(tmp_path: Path)
     assert save_flow.save_profile_to_temp_dir(state, run.ports, make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
     profile_transfer.zip_profiles(state.profiles, [0], str(tmp_path))
     [archive] = tmp_path.glob('duckyPad_Profile_*.zip')
-    imported = profile_transfer.import_profile_zip(str(archive), str(tmp_path / 'import'))
+    imported = profile_transfer.import_profile_zip(str(archive), str(tmp_path / 'import'), DP_MODEL_DUCKYPAD_PRO)
     assert take_snapshot([imported], state.settings) == edited
