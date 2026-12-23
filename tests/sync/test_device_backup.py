@@ -148,8 +148,12 @@ def test_free_path_gives_the_plain_path_when_every_name_is_taken(
     assert free == new_backup + '_device_before_save'
     device_root = tmp_path / 'device'
     _write(device_root, PROFILE_TREE)
-    with pytest.raises(DeviceBackupError):
-        device_backup.back_up_device_tree(str(device_root), free)
+    with pytest.raises(DeviceBackupError) as caught:
+        device_backup.back_up_device_tree(str(device_root), free, 'folder')
+    assert str(caught.value) == (
+        'Save stopped: the files in the folder kept changing while Save backed them up.\n\n'
+        'Nothing in the folder was changed; your edits stay in the app and in the new backup.'
+    )
     assert _snapshot(Path(free)) == {'older.txt': b'x'}
 
 

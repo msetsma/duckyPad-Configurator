@@ -15,7 +15,8 @@ from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_git import _git, _open, _publish
 from core_process.test_operations import Scenario, _side, _snapshot, _tree, set_key
 from core_process.test_pad_copies import _copy, _rig as _pad_rig
-from dpconfig.adapters import device_backup, sync_exec
+from dpconfig.adapters import device_backup, profile_reader, sync_exec
+from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.service_layer import disk_guard, git_flow, stale_key_files
 from dpconfig.service_layer.save_changes import PREVIEW_TITLE
@@ -276,6 +277,44 @@ def test_a_file_respelled_outside_keeps_no_record_of_its_old_text(opened: tuple[
     lower.write_bytes(old)
     rig.ok(SAVE, CANCEL)
     assert 'key2.txt (edited)' in _questions(rig)[0].lower()
+
+
+def test_two_files_that_compare_as_one_name_ask_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """``file_key`` folds 'ß' to 'ss', but the disk keeps the two folders apart: the app knows both texts."""
+    tree = _tree('pro_typical')
+    pair = ('Straße', 'Strasse')
+    count = len(tree['profile_info.txt'].splitlines())
+    for number, name in enumerate(pair, count + 1):
+        tree['profile_info.txt'] = tree['profile_info.txt'].rstrip() + f'\n{number} {name}\n'.encode()
+        tree[f'profile_{name}/config.txt'] = b'z1 A\n'
+        tree[f'profile_{name}/key1.txt'] = f'STRING {number}\n'.encode()
+    rig = _open_tree(tmp_path, make_peer, tree)
+    assert rig.state()['profile_names'][-2:] == list(pair)
+    for _name in pair:
+        rig.ok({'name': 'select_profile', 'index': count})
+        rig.ok({'name': 'remove_profile'})
+    rig.ok(SAVE, CANCEL)
+    assert _questions(rig) == []
+    assert not list(rig.side.target.glob('profile_Str*'))
+
+
+def test_an_edit_while_the_folder_loads_is_asked_about(
+    opened: tuple[Rig, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, folder = opened
+    build = profile_reader.build_profile
+
+    def then_edit(root: str) -> list[dp_profile]:
+        profiles = build(root)
+        _edit(folder)
+        return profiles
+
+    monkeypatch.setattr(profile_reader, 'build_profile', then_edit)
+    _reopen(rig, folder)
+    monkeypatch.undo()
+    rig.ok(SAVE, CANCEL)
+    assert f'{THEIRS} (edited)' in _questions(rig)[0]
+    assert (folder / THEIRS).read_bytes() == OUTSIDE
 
 
 def test_a_restored_folder_is_asked_about_when_the_case_of_its_name_changed(opened: tuple[Rig, Path]) -> None:
