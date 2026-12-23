@@ -256,6 +256,28 @@ def test_an_older_version_of_a_file_with_an_upper_case_name_is_asked_about(opene
     assert lower.read_bytes() == old
 
 
+def test_a_file_respelled_outside_keeps_no_record_of_its_old_text(opened: tuple[Rig, Path]) -> None:
+    """Both sides make the same file, so the plan leaves it alone; its text under the old spelling is still dropped."""
+    rig, folder = opened
+    lower, upper = (folder / 'profile_Coding' / name for name in ('key2.txt', 'KEY2.TXT'))
+    lower.rename(upper)
+    old = upper.read_bytes()
+    _reopen(rig, folder)
+    _edit_key(rig, 1, 'STRING same')
+    rig.ok(SAVE)
+    made = lower.read_bytes()
+    lower.write_bytes(old)
+    _reopen(rig, folder)
+    _edit_key(rig, 1, 'STRING same')
+    lower.write_bytes(made)
+    upper.rename(lower)
+    rig.ok(SAVE)
+    assert _questions(rig) == []
+    lower.write_bytes(old)
+    rig.ok(SAVE, CANCEL)
+    assert 'key2.txt (edited)' in _questions(rig)[0].lower()
+
+
 def test_a_restored_folder_is_asked_about_when_the_case_of_its_name_changed(opened: tuple[Rig, Path]) -> None:
     rig, folder = opened
     before = (folder / MINE).read_bytes()

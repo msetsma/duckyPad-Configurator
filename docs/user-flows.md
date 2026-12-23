@@ -188,7 +188,7 @@ Other editor details not covered above:
 
 The core's Save first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). Edits are refused meanwhile, and the status line shows "Fetching standard library...", then its old text again. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](archive/step8-concurrency-plan.md) §6).
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog; not yet for a Pro) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name with a character outside printable ASCII (B180) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> for a Pro, linked folders and files on the drive it found (B108, B110) -> plan the sync -> profile-delete question -> stale key files question -> a Pro's drive looked up by label again, another path or none stops Save (`_same_target`, B189) -> for a local folder or pad copy, the files changed on disk outside the app (§6.8) -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> switch the pad to a profile when the caller passed `profile_name` (F13, `save_flow.show_profile`; the core passes the selected profile, `push` its `--profile`; not for a local folder; status "Opening <name> on the duckyPad..."; a failure is only logged) -> "Done!" -> prune old backups (F10, §7).
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog; not yet for a Pro) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name with a character outside printable ASCII (B180) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> for a Pro, linked folders and files on the drive it found (B108, B110) -> plan the sync -> profile-delete question -> stale key files question -> a Pro's drive looked up by label again, another path or none stops Save (`_same_target`, B189) -> for a local folder or pad copy, the files changed on disk outside the app (§6.8) -> device backup -> for a local folder or pad copy, that check once more -> apply the sync -> eject/reboot or reboot/mirror refresh -> switch the pad to a profile when the caller passed `profile_name` (F13, `save_flow.show_profile`; the core passes the selected profile, `push` its `--profile`; not for a local folder; status "Opening <name> on the duckyPad..."; a failure is only logged) -> "Done!" -> prune old backups (F10, §7).
 
 ```mermaid
 sequenceDiagram
@@ -272,6 +272,9 @@ sequenceDiagram
     C->>FS: back_up_device: device_backup.back_up_device_tree(device root -> TS_device_before_save) (guardrail, §6.6)
     alt copy fails
         C->>U: showerror "Could not back up the duckyPad/folder before saving", "Save cancelled" (device untouched, stop)
+    end
+    opt local folder or pad copy: such a file changed again since the last check
+        Note over C,U: the same question for a change the app does not know, then another backup, until nothing changed (§6.8)
     end
     C->>MC: apply_sync(plan, AppState.session.device, show_device_progress)
     alt hidmsg (2020)
@@ -378,14 +381,16 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 ### 6.8 Files changed on disk outside the app (dpc-267)
 
-For a local folder and a pad copy, Save asks before it replaces, deletes or brings back a profile file that another program (an editor, Git in a terminal) edited, added or deleted since the app last read or wrote it. `Session.disk` holds the digest of each file as of the last load (`LoadedTree.files`) or Save. After every other question and before the device backup, `disk_guard.confirm_overwrite` reads the folder again and compares the files the plan touches.
+For a local folder and a pad copy, Save asks before it replaces, deletes or brings back a profile file that was edited, added or deleted on disk (by an editor, or Git in a terminal) since the app last read or wrote it. `Session.disk` holds the digest of each file as of the last load (`LoadedTree.files`) or Save. After every other question, `disk_guard.back_up_and_confirm` reads the folder again and compares the files the plan touches, then runs the device backup (§6.6) and reads the folder once more. A file has one record whatever the case of its name (`file_key`), so a profile renamed from `Coding` to `coding` keeps no old record.
 
-- **Overwrite**: the folder backup of §6.6 keeps the files as they were at the answer, then Save goes on. A file that changed while the question was open is asked about again.
-- **Cancel save** (the default button, also when the window is gone): status "Save cancelled", nothing in the folder changes. The next Save asks again.
-- **Asks nothing**: a file the plan leaves alone, a file that now equals the model, a change of line endings only (CRLF or LF), `.dsb` and `.sps` files, hidden files, and what the app wrote itself, also in a Save that stopped half way.
+- **Overwrite**: the folder backup of §6.6 keeps the files as they were at the answer, then Save goes on. A file that changed while the question was open or while the backup was made is asked about again, and the folder is backed up again (`<name>_2_device_before_save`), so the version Save overwrites is in a backup.
+- **Cancel save** (the default button, also when the window is gone): status "Save cancelled", nothing in the folder changes. A backup made before the answer stays. The next Save asks again.
+- **Asks nothing**: a file the plan leaves alone, a file that now equals the model, a change of line endings only (CRLF or LF), `.dsb` and `.sps` files, hidden files, and what the app wrote itself, also in a Save that stopped between two files.
 - A change that Save did not touch stays unknown to the app, so the Save that would touch it asks.
 
-An edit made after the last check, while the backup copies the folder or the sync writes, is not seen. A connected duckyPad is not checked.
+A file that a stopped Save left half written (a full disk) is as neither the app nor another program made it, so the next Save asks about it too.
+
+An edit made after the last check, in the moment before the sync writes that file, is not seen. A connected duckyPad is not checked.
 
 ## 7. Backups
 
