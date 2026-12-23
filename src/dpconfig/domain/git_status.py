@@ -33,9 +33,6 @@ class GitStatus:
 
     ``upstream`` is the remote branch only while Git can compare with it; ``remote`` is where a push goes:
     a remote's name, or a URL when the config gives one; ``remote_urls`` holds every address of it.
-    ``staged`` is whether the index differs from the last commit; ``staged_only`` holds the paths whose staged version
-    differs from the file too, also when only in line endings.
-    ``head`` is the full id of the commit checked out, empty before the first one.
     """
 
     root: str
@@ -44,11 +41,8 @@ class GitStatus:
     ahead: int = 0
     behind: int = 0
     changed: tuple[str, ...] = ()
-    staged: bool = False
-    staged_only: tuple[str, ...] = ()
     conflicts: bool = False
     has_commits: bool = True
-    head: str = ''
     last_commit: str | None = None
     remote: str | None = None
     remote_urls: tuple[str, ...] = ()
@@ -61,8 +55,7 @@ def parse_status(output: str, root: str) -> GitStatus:
     """
     headers: dict[str, str] = {}
     changed: list[str] = []
-    staged_only: list[str] = []
-    conflicts = staged = False
+    conflicts = False
     for record in output.split('\0'):
         tag, _, rest = record.partition(' ')
         if tag == '#':
@@ -71,14 +64,9 @@ def parse_status(output: str, root: str) -> GitStatus:
         elif tag == '?':
             changed.append(rest)
         elif tag in _PATH_FIELD:
-            path = record.split(' ', _PATH_FIELD[tag])[-1]
-            changed.append(path)
-            staged = staged or not rest.startswith('.')
-            if tag == '1' and '.' not in rest[:2]:  # "XY": staged against the commit, the file against staged
-                staged_only.append(path)
+            changed.append(record.split(' ', _PATH_FIELD[tag])[-1])
             conflicts = conflicts or tag == 'u'
     branch = headers.get('branch.head')
-    has_commits = headers.get('branch.oid') != '(initial)'
     counts = headers.get('branch.ab')
     ahead, behind = (counts or '+0 -0').split()
     return GitStatus(
@@ -88,11 +76,8 @@ def parse_status(output: str, root: str) -> GitStatus:
         ahead=abs(int(ahead)),
         behind=abs(int(behind)),
         changed=tuple(sorted(changed)),
-        staged=staged,
-        staged_only=tuple(sorted(staged_only)),
         conflicts=conflicts,
-        has_commits=has_commits,
-        head=headers.get('branch.oid', '') if has_commits else '',
+        has_commits=headers.get('branch.oid') != '(initial)',
     )
 
 

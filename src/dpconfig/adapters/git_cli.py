@@ -1,7 +1,6 @@
 """The user's own ``git`` program, run on a profile folder (F5, dpc-x91).
 
 Every call runs plain Git commands: Git decides what is allowed, and what it prints reaches the user as a ``GitError``.
-Only ``commit`` adds rules of its own, so that it never loses a version the user staged.
 """
 
 import os
@@ -19,7 +18,7 @@ from typing import Protocol
 
 from dpconfig.adapters import text_io
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.git_status import GitStatus, is_script, listed, parse_status, with_ignores, without_secrets
+from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores, without_secrets
 
 
 __all__ = ['GitCli', 'SystemGit']
@@ -34,32 +33,12 @@ _LOCKED = (
     'Another Git program is using this repository, so nothing was committed. Wait until it is done, then commit again. '
     'If none is running, delete this file: {lock}'
 )
-_UNSTAGE = (
-    'run "git reset -- ." in the folder {folder}. '
-    'It unstages everything in that folder and keeps the files on disk as they are.'
-)
-_STAGED_ONLY = (
-    'These files have a staged version that is neither in the last commit nor on disk. '
-    'A commit from here would lose it, so nothing was committed.\n\n{files}\n\n'
-    f'To drop the staged versions, {_UNSTAGE} Then commit again.\n\n'
-    'To keep one, look at it with "git diff --cached" first. '
-    'It is older than the last commit if the app was stopped during that commit, and committing it would undo that one.'
-)
-_NOT_PUBLISHED = (
+_NOT_REPLACED = (
     "Git's index could not be updated, so committed files can still look changed: {error}\n\n"
-    f'To update it, {_UNSTAGE}'
-)
-_STATUS_FLAGS = (
-    '--porcelain=v2',
-    '--branch',
-    '--no-renames',
-    '--untracked-files=all',
-    '--ignore-submodules=dirty',
-    '-z',
+    'To update it, run "git reset -- ." in the folder {folder}. It keeps the files on disk as they are.'
 )
 # Git's cleanup deletes old objects that no index uses, and it would look at the private index, not at the user's.
 _NO_CLEANUP = ('-c', 'gc.auto=0', '-c', 'maintenance.auto=false')
-_STAGE_ALL = ('add', '--all', '--', '.')
 _REPLACE_TRIES = 20
 _REPLACE_WAIT_S = 0.05
 _LOCAL_TIMEOUT_S = 60
@@ -130,7 +109,7 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S, index: Path |
 
     It goes to files, not pipes: a helper Git leaves behind would keep a pipe open past the timeout.
     """
-    cleanup = _NO_CLEANUP if index is not None else ()
+    cleanup = () if index is None else _NO_CLEANUP
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
             process = subprocess.Popen(
@@ -159,14 +138,14 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S, index: Path |
     return output
 
 
-def _changes(folder: str, root: str) -> GitStatus:
-    # Without the optional locks a status never stands in the way of the user's own git.
-    return parse_status(_run(folder, '--no-optional-locks', 'status', *_STATUS_FLAGS, '--', '.'), root)
-
-
 def _head(folder: str) -> str:
     """The commit checked out now; empty before the first one."""
-    return _run(folder, 'rev-parse', '--revs-only', 'HEAD').strip()
+    return _run(folder, 'rev-parse', '--revs-only', 'HEAD')
+
+
+def _staged(folder: str, index: Path | None = None) -> str:
+    """What the index holds for ``folder``: the mode, the content's id and the path of each file."""
+    return _run(folder, 'ls-files', '--stage', '-z', index=index)
 
 
 @contextmanager
@@ -185,30 +164,14 @@ def _locked(index: Path) -> Iterator[None]:
         lock.unlink(missing_ok=True)
 
 
-def _staged_only(folder: str, status: GitStatus) -> tuple[str, ...]:
-    """The files of ``status.staged_only`` whose text differs: ``git diff`` leaves out those with other line endings."""
-    if not status.staged_only:
-        return ()
-    options = ('-c', 'diff.relative=false', '-c', 'diff.autoRefreshIndex=true', '--no-optional-locks')
-    differing = _run(folder, *options, 'diff', '--name-only', '--no-renames', '-z', '--', '.').split('\0')
-    return tuple(path for path in status.staged_only if path in differing)
-
-
-def _publish(folder: str, private: Path, index: Path) -> None:
-    """Put ``private`` in place of ``index`` after a commit.
-
-    A hook can change and commit files after they were staged, so stage again: the old text would look like the user's.
-    A reset would do more: it drops what the commit left staged, such as a file mode or a skip-worktree file.
-    Windows refuses to replace a file while another program reads it, so try for a second.
-    """
-    private.with_name(f'{private.name}.lock').unlink(missing_ok=True)  # a Git that was stopped can leave it
-    _run(folder, *_STAGE_ALL, index=private)
+def _replace_index(folder: str, index: Path, private: Path) -> None:
+    """Put ``private`` in place of ``index``; Windows refuses while another program reads it, so try for a second."""
     for left in reversed(range(_REPLACE_TRIES)):
         try:
             private.replace(index)
         except OSError as e:
             if not left:
-                raise GitError(_NOT_PUBLISHED.format(error=e, folder=folder)) from e
+                raise GitError(_NOT_REPLACED.format(error=e, folder=folder)) from e
             time.sleep(_REPLACE_WAIT_S)
         else:
             return
@@ -223,7 +186,16 @@ class SystemGit:
         if not any((parent / '.git').exists() for parent in (here, *here.parents)):
             return None
         root = _run(folder, 'rev-parse', '--show-toplevel').strip()
-        state = _changes(folder, root)
+        # Without the optional locks a status never stands in the way of the user's own git.
+        flags = (
+            '--porcelain=v2',
+            '--branch',
+            '--no-renames',
+            '--untracked-files=all',
+            '--ignore-submodules=dirty',
+            '-z',
+        )
+        state = parse_status(_run(folder, '--no-optional-locks', 'status', *flags, '--', '.'), root)
         if not state.changed and not _run(folder, 'ls-files', '--', '.'):
             raise GitError(_NO_FILES.format(root=root))
         remotes = _run(folder, 'remote').split()
@@ -256,35 +228,28 @@ class SystemGit:
     def commit(self, folder: str, message: str) -> None:
         """Commit everything in ``folder``, and nothing else of a larger repository.
 
-        Git stages and commits on a private copy of the index, which replaces the real one only after a commit.
-        A version that is only staged would still be lost then, so such a file stops the commit.
+        Git works on a private copy of the index: ``git add`` replaces what the user staged, and must not when no
+        commit follows.
         """
         index = Path(folder, _run(folder, 'rev-parse', '--git-path', 'index').strip()).resolve()
         with (
             _locked(index),
             tempfile.TemporaryDirectory(prefix='duckypad-', dir=index.parent, ignore_cleanup_errors=True) as own,
         ):
-            before = _changes(folder, '')
-            staged_only = _staged_only(folder, before)
-            if staged_only:
-                raise GitError(_STAGED_ONLY.format(files=listed(staged_only), folder=folder))
             private = Path(own, 'index')
             if index.exists():
                 shutil.copy2(index, private)  # with its time: Git uses it to find files changed just after staging
+            before = _head(folder)
+            _run(folder, 'add', '--all', '--', '.', index=private)
             try:
-                _run(folder, *_STAGE_ALL, index=private)
                 _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S, index=private)
             except GitError:
-                if _head(folder) != before.head:  # Git was stopped after it had committed
-                    _publish(folder, private, index)
-                elif not before.staged and not _run(
-                    folder, 'diff', '--cached', '--name-only', '--', '.', index=private
-                ):
-                    # Nothing was staged and nothing is: only what Git noted of each file is new. Without it, a file
-                    # that Save wrote with other line endings stays listed as changed, and Git refuses to pull over it.
-                    _publish(folder, private, index)
+                # Git can be stopped after it committed. With the same content staged, only what Git noted of each file
+                # is new: it clears files that differ in line endings only, which would make Git refuse a pull.
+                if _head(folder) != before or _staged(folder, private) == _staged(folder):
+                    _replace_index(folder, index, private)
                 raise
-            _publish(folder, private, index)
+            _replace_index(folder, index, private)
 
     def push(self, folder: str, publish_to: str | None) -> None:
         """Push; ``publish_to`` names the remote of a branch that has no upstream yet."""
