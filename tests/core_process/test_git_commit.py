@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -202,12 +203,35 @@ def test_a_commit_ends_as_git_add_and_git_commit_do(
     assert _left(repo) == []
 
 
-def test_a_file_a_hook_changed_can_be_edited_and_committed_again(repo: Path) -> None:
-    _hook_changes_only_the_disk(repo)
+def test_a_hook_that_works_in_another_repository_does_not_replace_the_index(repo: Path, tmp_path: Path) -> None:
+    _git(tmp_path, 'init', 'another')
+    another = tmp_path / 'another'
+    _write(another / 'theirs.txt', 'one\n')
+    _git(another, 'add', '.')
+    _git(another, 'commit', '-m', 'Theirs')
+    _hook(repo, 'cd ../another; echo two > theirs.txt; git add -A && git commit -m Hook', 'post-commit')
+    _write(repo / 'a.txt', 'staged\n')
+    _git(repo, 'add', 'a.txt')
+    _write(repo / 'pads/key1.txt', 'mine\n')
+    SystemGit().commit(str(repo / 'pads'), 'Pads')
+    assert _git(repo, 'show', '--name-only', '--format=') == 'pads/key1.txt'
+    assert _git(repo, 'ls-files').split() == ['a.txt', 'b.txt', 'pads/key1.txt']
+    assert _git(repo, 'show', ':a.txt') == 'staged'
+    assert _git(another, 'ls-files') == 'theirs.txt'
+    assert (another / 'theirs.txt').read_text(encoding='utf-8') == 'two\n'
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows keeps the permissions of the folder a file was made in')
+def test_a_commit_keeps_the_permissions_of_the_index(repo: Path) -> None:
+    def icacls(*args: str) -> str:
+        done = subprocess.run(['icacls', *args], cwd=repo / '.git', check=True, capture_output=True)
+        return done.stdout.decode(errors='replace')
+
+    icacls('.', '/grant', '*S-1-1-0:(OI)(CI)R')  # everyone may read, as in a folder that several accounts share
+    before = icacls('index')
+    _write(repo / 'a.txt', 'two\n')
     SystemGit().commit(str(repo), 'Second')
-    _write(repo / 'a.txt', 'three\n')
-    SystemGit().commit(str(repo), 'Third')
-    assert _git(repo, 'show', 'HEAD:a.txt') == 'three'
+    assert icacls('index') == before
 
 
 def test_a_change_of_the_same_size_in_the_second_of_staging_is_committed(repo: Path) -> None:
