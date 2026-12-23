@@ -22,9 +22,11 @@ export interface FakePadCopySetup {
   copies: readonly LibraryCopyView[];
   /** Connect finds the pad changed since its last Deploy (F8 §3, case D) when its copy is there already. */
   padChanged: boolean;
+  /** The files of the duckyPad's copy do not load: Connect says so and changes nothing. */
+  broken: boolean;
 }
 
-export const DEFAULT_PAD_COPIES: FakePadCopySetup = { copies: [], padChanged: false };
+export const DEFAULT_PAD_COPIES: FakePadCopySetup = { copies: [], padChanged: false, broken: false };
 
 export interface PadCopyHost {
   state(): State;
@@ -100,7 +102,15 @@ export class FakePadCopies {
     const copyModel = model === 'pro' ? 'pro' : '2020';
     const folder = `${copyModel}-${serial}`;
     let row = this.list().find((r) => r.folder === folder);
-    let opened = this.host.state().pad_copy?.folder === folder;
+    if (row && this.host.setup().broken) {
+      await this.host.ask({ kind: 'showerror', title: 'Pad copy', message:
+        'The pad copy on this computer did not load, so Connect stopped. No profiles were changed.\n\n' +
+        `${this.root(folder)}/pad.json is missing or unreadable.\n\n` +
+        'Fix the files, then Connect again. Or, to start over from the duckyPad, move this folder somewhere else, ' +
+        `then Connect to make a new copy:\n\n${this.root(folder)}` });
+      return;
+    }
+    let opened = this.host.state().editable && this.host.state().pad_copy?.folder === folder;
     if (!row) {
       const unlinked = this.list().filter((r) => r.model === copyModel && r.serial === null && r.pad_name !== null);
       let picked = unlinked.length;

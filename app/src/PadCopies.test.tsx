@@ -101,6 +101,38 @@ describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
     expect(deployButton()).toHaveAttribute('title', expect.stringContaining('link it'));
   });
 
+  it('is off, with the reason, in the status bar and the palette while the copy did not load after a pull', async () => {
+    const { core, user } = await start();
+    await connect(user);
+    act(() => core.publish({ editable: false }));
+    await waitFor(() => expect(deployButton()).toHaveAttribute('aria-disabled', 'true'));
+    expect(deployButton()).toHaveAttribute('title', expect.stringContaining('did not load'));
+    await user.click(deployButton());
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Command palette' });
+    const deploy = within(palette).getByRole('option', { name: /^Deploy/ });
+    expect(deploy).toHaveAttribute('aria-disabled', 'true');
+    await user.click(deploy);
+    expect(named(core, 'deploy')).toEqual([]);
+  });
+
+  it('shows why when Connect finds that the copy does not load, and loads it once it is repaired', async () => {
+    const { core, user } = await start();
+    await connect(user);
+    act(() => core.publish({ editable: false }));
+    core.padCopySetup = { ...core.padCopySetup, broken: true };
+    await user.keyboard('{Control>}{Shift>}k{/Shift}{/Control}');
+    const why = await screen.findByRole('alertdialog', { name: 'Pad copy' });
+    expect(why).toHaveTextContent('did not load, so Connect stopped');
+    await user.click(within(why).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(deployButton()).toHaveAttribute('aria-disabled', 'true');
+
+    core.padCopySetup = { ...core.padCopySetup, broken: false };
+    await user.keyboard('{Control>}{Shift>}k{/Shift}{/Control}');
+    await waitFor(() => expect(deployButton()).toBeEnabled());
+  });
+
   it('skips its preview with "Show Deploy preview" off', async () => {
     const { core, user } = await start();
     const settings = (await room(user, 'Settings'))!;

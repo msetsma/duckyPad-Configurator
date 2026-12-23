@@ -10,14 +10,18 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from core_process.core_support import Peer
 from core_process.test_connect_device import DP20
 from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_operations import KEY, PRO, Scenario, Side, _side, _snapshot, _tree
+from dpconfig.adapters import profile_reader
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.entrypoints.core_process.pad_copies import DIFF_TITLE, PICK_COPY_TITLE
 from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.deploy_flow import DEPLOY_TITLE, NOT_LINKED_TEXT
+from dpconfig.service_layer.pad_copy_flow import COPY_ERROR_TITLE
 from dpconfig.service_layer.save_changes import DEPLOY_PREVIEW_TITLE
 from dpconfig.service_layer.session import Session
 
@@ -258,6 +262,75 @@ def test_a_copy_case_a_could_not_fill_is_removed(tmp_path: Path, make_peer: Call
     assert rig.asked[-1][0:2] == ('showerror', 'Pad copy')
     assert not _copy(rig).exists()
     assert rig.state()['pad_copy'] is None
+
+
+def _damage_listing(copy: Path) -> None:
+    (copy / 'profile_info.txt').write_bytes(b'\x00\xff\xfe\x81')
+
+
+def _damage_config(copy: Path) -> None:
+    (copy / 'profile_Coding' / 'config.txt').unlink()
+    (copy / 'profile_Coding' / 'config.txt').mkdir()
+
+
+def _damage_record(copy: Path) -> None:
+    (copy / 'pad.json').write_text('not a record', encoding='utf-8')
+
+
+def _remove_record(copy: Path) -> None:
+    (copy / 'pad.json').unlink()
+
+
+@pytest.mark.parametrize(
+    ('damage', 'named'),
+    [
+        (_damage_listing, 'profile_info.txt'),
+        (_damage_config, 'config.txt'),
+        (_damage_record, 'pad.json'),
+        (_remove_record, 'pad.json'),
+    ],
+)
+def test_connect_with_a_broken_closed_copy_says_why_and_moving_it_away_makes_a_new_one(
+    tmp_path: Path, make_peer: Callable[..., Peer], damage: Callable[[Path], None], named: str
+) -> None:
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    rig.open()
+    damage(_copy(rig))
+    before = (_snapshot(rig.side.target), _snapshot(_copy(rig)), rig.state()['root_path'])
+    rig.ok({'name': 'connect'})
+    ((kind, title, text),) = rig.asked
+    assert (kind, title) == ('showerror', COPY_ERROR_TITLE)
+    assert named in str(text)
+    assert str(_copy(rig)) in str(text)
+    assert (_snapshot(rig.side.target), _snapshot(_copy(rig)), rig.state()['root_path']) == before
+
+    kept = _copy(rig).rename(tmp_path / 'kept')  # as the message says
+    rig.asked.clear()
+    rig.ok({'name': 'connect'})
+    assert rig.asked == []
+    assert rig.state()['root_path'] == str(_copy(rig))
+    assert _snapshot(kept) == before[1]
+
+
+def test_connect_with_a_copy_it_may_not_read_says_why(
+    tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    rig.open()
+    build_profile = profile_reader.build_profile
+
+    def refused(root: str) -> object:
+        if root == str(_copy(rig)):
+            raise PermissionError('access denied')
+        return build_profile(root)
+
+    monkeypatch.setattr(profile_reader, 'build_profile', refused)
+    rig.ok({'name': 'connect'})
+    ((kind, title, text),) = rig.asked
+    assert (kind, title) == ('showerror', COPY_ERROR_TITLE)
+    assert 'access denied' in str(text)
 
 
 def test_a_save_into_a_copy_writes_its_header_so_deploy_writes_it_too(
