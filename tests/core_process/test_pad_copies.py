@@ -313,6 +313,50 @@ def test_connect_with_a_broken_closed_copy_says_why_and_moving_it_away_makes_a_n
     assert _snapshot(kept) == before[1]
 
 
+def test_moving_a_broken_unlinked_copy_away_lets_connect_make_a_new_one(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'new_pad_copy', 'model': 'pro', 'pad_name': 'Desk'})
+    _damage_record(_copy(rig, 'new-1'))
+    rig.ok({'name': 'connect'})
+    assert _titles(rig) == [COPY_ERROR_TITLE]
+    _copy(rig, 'new-1').rename(tmp_path / 'kept')
+    rig.ok({'name': 'connect'})
+    assert rig.state()['pad_copy']['folder'] == PAD
+
+
+@pytest.mark.parametrize(('model', 'has_own_copy'), [('pro', True), ('2020', False)])
+def test_a_broken_unlinked_open_copy_does_not_stop_a_pad_it_cannot_be_for(
+    tmp_path: Path, make_peer: Callable[..., Peer], model: str, *, has_own_copy: bool
+) -> None:
+    rig = _rig(tmp_path, make_peer)
+    if has_own_copy:
+        rig.ok({'name': 'connect'})
+    rig.ok({'name': 'new_pad_copy', 'model': model, 'pad_name': 'Desk'})
+    _damage_record(_copy(rig, 'new-1'))
+    before = _snapshot(_copy(rig, 'new-1'))
+    rig.ok({'name': 'connect'})
+    assert COPY_ERROR_TITLE not in _titles(rig)
+    assert rig.state()['pad_copy']['folder'] == PAD
+    assert _snapshot(_copy(rig, 'new-1')) == before
+
+
+def test_a_broken_open_copy_of_one_pad_does_not_stop_another_pad(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    scan: list[Mapping[str, object]] = [PRO]
+    rig = _rig(tmp_path, make_peer, scan)
+    rig.ok({'name': 'connect'})
+    _damage_record(_copy(rig))
+    before = _snapshot(_copy(rig))
+    scan[:] = [{**PRO, 'serial': '000000B2'}]
+    rig.ok({'name': 'connect'})
+    assert COPY_ERROR_TITLE not in _titles(rig)
+    assert rig.state()['pad_copy']['folder'] == 'pro-000000B2'
+    assert _snapshot(_copy(rig)) == before
+
+
 def test_connect_with_a_copy_it_may_not_read_says_why(
     tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch
 ) -> None:

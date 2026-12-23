@@ -13,6 +13,11 @@ type User = ReturnType<typeof userEvent.setup>;
 const status = () => screen.getByTestId('status');
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const deployButton = () => button(/^(Deploy|Deploying\.\.\.)$/);
+/** Deploy can run. Not `toBeEnabled`, which passes on a button that is off but keeps its focus (`aria-disabled`). */
+const deployIsOn = () => {
+  expect(deployButton()).toBeEnabled();
+  expect(deployButton()).not.toHaveAttribute('aria-disabled', 'true');
+};
 const saveButton = () => button(/^(Save|Saving\.\.\.)$/);
 const commands = (core: FakeCore): Command[] => core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
 const named = (core: FakeCore, name: Command['name']) => commands(core).filter((c) => c.name === name);
@@ -27,7 +32,7 @@ async function start(core = new FakeCore()) {
 
 async function connect(user: User) {
   await user.click(button('Connect'));
-  await waitFor(() => expect(deployButton()).toBeEnabled());
+  await waitFor(deployIsOn);
 }
 
 /** Goes to a room of the rail (F24 B3). */
@@ -130,7 +135,7 @@ describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
 
     core.padCopySetup = { ...core.padCopySetup, broken: false };
     await user.keyboard('{Control>}{Shift>}k{/Shift}{/Control}');
-    await waitFor(() => expect(deployButton()).toBeEnabled());
+    await waitFor(deployIsOn);
   });
 
   it('skips its preview with "Show Deploy preview" off', async () => {

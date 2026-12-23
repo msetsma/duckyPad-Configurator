@@ -204,7 +204,9 @@ describe('Connect', () => {
     const oops = await question('Oops');
     expect(oops).toHaveTextContent("duckyPad didn't show up in time!");
     await user.click(within(oops).getByRole('button', { name: 'OK' }));
-    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
+    await vi.waitFor(() => expect(connectButton()).not.toHaveTextContent('Connecting...'));
+    await vi.waitFor(() => expect(saveButton()).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(saveButton()).toBeEnabled();
   });
 
   it('shows the profiles read-only while the core has the edits off (DV-15)', async () => {
