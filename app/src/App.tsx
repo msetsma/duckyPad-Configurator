@@ -112,6 +112,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   // The editors' pending text goes first, so a command never acts on a selection the text was not typed for.
   // The reply is the last command's, or null when the page was locked (the dialogs read it).
   function send(command: Command | readonly Command[]): Promise<Reply | null> {
+    // dpc-6ub: a click before the last command's reply is lost, which a long script check can delay.
     if (locked) return Promise.resolve(null);
     return run(Array.isArray(command) ? command : [command]);
   }

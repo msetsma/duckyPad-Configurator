@@ -123,6 +123,7 @@ export function useKeyDrag(
   return {
     drag,
     start(slot, event) {
+      // dpc-ngs: a press before the last command's reply is dropped, and its drag does nothing.
       if (event.button !== 0 || !latest.current.canDrag(slot)) return;
       pending.current = { source: slot, x: event.clientX, y: event.clientY, active: false };
       setListening(true);
