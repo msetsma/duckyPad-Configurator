@@ -17,7 +17,9 @@ if ($hook -cne 'if command -v bd >/dev/null 2>&1; then bd prime --hook-json --no
 }
 $codexEvents = (Get-Content -Raw -LiteralPath "$Project/.codex/hooks.json" | ConvertFrom-Json).hooks
 $codexHook = $codexEvents.SessionStart[0].hooks[0]
-if (($codexEvents.PSObject.Properties.Name -join ',') -cne 'SessionStart' -or $codexHook.command -cne $hook -or
+if (($codexEvents.PSObject.Properties.Name -join ',') -cne 'SessionStart' -or
+    $codexEvents.SessionStart.Count -ne 1 -or $codexEvents.SessionStart[0].hooks.Count -ne 1 -or
+    $codexHook.command -cne $hook -or
     $codexHook.commandWindows -cne 'cmd /d /c "where bd >nul 2>nul || exit 0 & bd prime --hook-json --no-memories"') {
     throw 'Review the changed Codex startup hook before running it.'
 }
