@@ -5,13 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from core_process.test_git import _git, git_settings
+from core_process.test_flush_close_transfer import Rig
+from core_process.test_git import KEY, _git, git_settings, other, rig
 from dpconfig.adapters import git_cli
 from dpconfig.adapters.git_cli import SystemGit
 from dpconfig.domain.domain_errors import GitError
 
 
-__all__ = ['git_settings']  # a fixture, used by name
+__all__ = ['git_settings', 'other', 'rig']  # fixtures, used by name
 
 SHOW_STAGED = 'git diff --cached --name-only'
 
@@ -32,8 +33,9 @@ def _index(folder: Path) -> Path:
 
 
 def _left(folder: Path) -> list[str]:
-    """What a commit left behind next to the index."""
-    return [path.name for path in _index(folder).parent.iterdir() if 'lock' in path.name or 'duckypad' in path.name]
+    """What the app's commit left next to the index; a killed Git can leave a ``next-index-<pid>.lock`` of its own."""
+    names = [path.name for path in _index(folder).parent.iterdir()]
+    return [name for name in names if name == 'index.lock' or name.startswith('duckypad-')]
 
 
 @pytest.fixture
@@ -103,6 +105,22 @@ def test_a_version_that_is_only_staged_is_never_replaced(repo: Path, on_disk: st
     assert _index(repo).read_bytes() == before
     assert _git(repo, 'show', ':a.txt') == 'staged'
     assert _git(repo, 'log', '--format=%s') == 'First'
+
+
+def test_the_commit_button_names_the_staged_file_and_keeps_it(rig: Rig, other: Path) -> None:
+    del other
+    folder = rig.side.target
+    committed = (folder / KEY).read_bytes()
+    _write(folder / KEY, 'DELAY 7\n')
+    _git(folder, 'add', KEY)
+    (folder / KEY).write_bytes(committed)
+    rig.asked.clear()
+    rig.ok({'name': 'git_commit', 'message': 'Mine'})
+    kind, title, text = rig.asked[-1]
+    assert (kind, title) == ('showerror', 'Git says')
+    assert KEY in str(text)
+    assert _git(folder, 'show', f':{KEY}') == 'DELAY 7'
+    assert rig.state()['git']['last_commit'].endswith('First')
 
 
 def test_nothing_to_commit_leaves_the_index_as_it_was(repo: Path) -> None:
