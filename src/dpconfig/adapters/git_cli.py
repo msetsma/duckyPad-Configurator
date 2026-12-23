@@ -6,18 +6,18 @@ Every call runs plain Git commands: Git decides what is allowed, and what it pri
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
-import time
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager, suppress
-from dataclasses import replace
+from collections.abc import Mapping
+from contextlib import suppress
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
-from uuid import uuid4
 
 from dpconfig.adapters import text_io
+from dpconfig.adapters.console_log import console
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores, without_secrets
 
@@ -30,18 +30,6 @@ _STOPPED = (
     'Git took longer than {timeout} seconds, so the app stopped it. '
     'If Git now says that index.lock exists, delete that file in the .git folder.'
 )
-_LOCKED = (
-    'Another Git program is using this repository, so nothing was committed. Wait until it is done, then commit again. '
-    'If none is running, delete this file: {lock}'
-)
-_NOT_REPLACED = (
-    "Git's index could not be updated, so unchanged files can still look changed: {error}\n\n"
-    'To update it, run "git reset -- ." in the folder {folder}. It keeps the files on disk as they are.'
-)
-# Git's cleanup deletes old objects that no index uses, and it would look at the private index, not at the user's.
-_NO_CLEANUP = ('-c', 'gc.auto=0', '-c', 'maintenance.auto=false')
-_REPLACE_TRIES = 20
-_REPLACE_WAIT_S = 0.05
 _LOCAL_TIMEOUT_S = 60
 _HOOK_TIMEOUT_S = 180  # a commit or merge can run hooks, or wait for the passphrase of a signing key
 _KILL_WAIT_S = 5
@@ -64,10 +52,8 @@ class GitCli(Protocol):
     def fast_forward(self, folder: str, commit: str) -> None: ...
 
 
-def _environment(index: str | None) -> dict[str, str]:
+def _environment() -> dict[str, str]:
     env = {name: value for name, value in os.environ.items() if name not in _REPO_VARIABLES}
-    if index is not None:
-        env['GIT_INDEX_FILE'] = index
     # No console is attached, so a question asked there would wait for ever; sign-in windows still work.
     env['GIT_TERMINAL_PROMPT'] = '0'
     env.setdefault('SSH_ASKPASS_REQUIRE', 'force')
@@ -105,19 +91,15 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
     process.wait()
 
 
-def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S, index: str | None = None) -> str:
-    """Git's output, with ``index`` in place of the repository's own.
-
-    It goes to files, not pipes: a helper Git leaves behind would keep a pipe open past the timeout.
-    """
-    cleanup = () if index is None else _NO_CLEANUP
+def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
+    """Git's output. It goes to files, not pipes: a helper Git leaves behind would keep a pipe open past the timeout."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
             process = subprocess.Popen(
                 # A repository's own config can name a program to run at every status: opening a folder must not run it.
-                [_program(), '-c', 'core.fsmonitor=false', *cleanup, *args],
+                [_program(), '-c', 'core.fsmonitor=false', *args],
                 cwd=folder,
-                env=_environment(index),
+                env=_environment(),
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=err,
@@ -139,46 +121,67 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S, index: str | 
     return output
 
 
-def _head(folder: str) -> str:
-    """The commit checked out now; empty before the first one."""
-    return _run(folder, 'rev-parse', '--revs-only', 'HEAD')
+def _index_and_head(folder: str) -> tuple[Path, str]:
+    """The index file, and the commit checked out now: empty before the first one."""
+    path, *head = _run(folder, 'rev-parse', '--git-path', 'index', '--revs-only', 'HEAD').splitlines()
+    return Path(folder).resolve().joinpath(path).resolve(), ''.join(head)  # Git's path starts at the real folder
 
 
-def _staged(folder: str, index: str | None = None) -> str:
-    """What the index holds for ``folder``: the mode, the content's id and the path of each file."""
-    return _run(folder, 'ls-files', '--stage', '-z', index=index)
+def _staged(folder: str) -> tuple[str, ...]:
+    """What the whole index holds: the mode, the content's id and the path of each file."""
+    return tuple(_run(folder, 'ls-files', '--stage', '-v', '-z', '--', ':/').split('\0'))
 
 
-@contextmanager
-def _locked(index: Path) -> Iterator[Path]:
-    """Hold Git's own lock on ``index``, so no other Git can stage meanwhile; gives the path for a private copy."""
-    lock = index.with_name(f'{index.name}.lock')
-    own = index.with_name(f'duckypad-{uuid4().hex}')  # not from tempfile: on Windows its files are for one user only
-    try:
+@dataclass(frozen=True)
+class _SavedIndex:
+    """The index before the app's own ``git add``; ``data`` is None when there was no index yet."""
+
+    folder: str
+    path: Path
+    head: str
+    staged: tuple[str, ...]
+    data: bytes | None = None
+    times: tuple[int, int] = (0, 0)
+    mode: int = 0
+
+    @classmethod
+    def of(cls, folder: str) -> '_SavedIndex':
+        path, head = _index_and_head(folder)
+        saved = cls(folder, path, head, _staged(folder))
+        if not path.exists():
+            return saved
+        info = path.stat()
+        times = (info.st_atime_ns, info.st_mtime_ns)
+        return replace(saved, data=path.read_bytes(), times=times, mode=stat.S_IMODE(info.st_mode))
+
+    def put_back(self, added: tuple[str, ...]) -> None:
+        """Undo ``git add``, which left ``added``, unless a commit was made or another Git staged something.
+
+        Like Git: a new file under Git's own lock, then a rename.
+        """
+        if added == self.staged:
+            return  # it only cleared files that differ in line endings only, over which Git would refuse a pull
+        lock = self.path.with_name(f'{self.path.name}.lock')
         lock.touch(exist_ok=False)
-    except FileExistsError as e:
-        raise GitError(_LOCKED.format(lock=lock)) from e
-    except OSError as e:
-        raise GitError(f"Git's index cannot be locked: {e}") from e
-    try:
-        own.mkdir()
-        yield own / index.name
-    finally:
-        shutil.rmtree(own, ignore_errors=True)
-        lock.unlink(missing_ok=True)
-
-
-def _replace_index(folder: str, index: Path, private: Path) -> None:
-    """Put ``private`` in place of ``index``; Windows refuses while another program reads it, so try for a second."""
-    for left in reversed(range(_REPLACE_TRIES)):
+        replaced = False
         try:
-            private.replace(index)
-        except OSError as e:
-            if not left:
-                raise GitError(_NOT_REPLACED.format(error=e, folder=folder)) from e
-            time.sleep(_REPLACE_WAIT_S)
-        else:
-            return
+            if self._is_undoable(added):
+                if self.data is None:
+                    self.path.unlink()
+                    return
+                lock.write_bytes(self.data)
+                os.utime(lock, ns=self.times)  # Git uses it to find files changed just after staging
+                lock.replace(self.path)
+                replaced = True
+                self.path.chmod(self.mode)
+        finally:
+            if not replaced:  # once it is, a lock here is another Git's
+                lock.unlink()
+
+    def _is_undoable(self, added: tuple[str, ...]) -> bool:
+        # The app stages nothing outside the folder, where paths start with "../": a change there is another Git's.
+        before, after = (tuple(entry for entry in staged if '\t../' in entry) for staged in (self.staged, added))
+        return before == after and _staged(self.folder) == added and _index_and_head(self.folder)[1] == self.head
 
 
 class SystemGit:
@@ -232,29 +235,22 @@ class SystemGit:
     def commit(self, folder: str, message: str) -> None:
         """Commit everything in ``folder``, and nothing else of a larger repository.
 
-        Git works on a private copy of the index: ``git add`` replaces what the user staged, and must not when no
-        commit follows.
+        ``git add`` replaces what the user staged, so the index is put back when no commit follows.
         """
-        paths = _run(folder, 'rev-parse', '--show-toplevel', '--git-path', 'index').splitlines()
-        top, index = (Path(folder, path).resolve() for path in paths)
-        with _locked(index) as private:
-            # Git reads a relative path from the top folder. So a hook that works in another repository does not find
-            # this index there; with a full path it would put that repository's files in it.
-            used = (private.relative_to(top) if private.is_relative_to(top) else private).as_posix()
-            if index.exists():
-                shutil.copy2(index, private)  # with its time: Git uses it to find files changed just after staging
-            before = _head(folder)
-            _run(folder, 'add', '--all', '--', '.', index=used)
+        saved = _SavedIndex.of(folder)
+        added = saved.staged
+        try:
             try:
-                _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S, index=used)
-            except GitError:
-                # Git can be stopped after it committed. With the same content staged, only what Git noted of each file
-                # is new: it clears files that differ in line endings only, which would make Git refuse a pull.
-                # With other content staged those files stay listed.  # dpc-k5b
-                if _head(folder) != before or _staged(folder, used) == _staged(folder):
-                    _replace_index(folder, index, private)
-                raise
-            _replace_index(folder, index, private)
+                _run(folder, 'add', '--all', '--', '.')
+            finally:  # it can stage a part and then fail
+                added = _staged(folder)
+            _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
+        except GitError:
+            try:
+                saved.put_back(added)  # lists files that differ in line endings only as changed again  # dpc-k5b
+            except (OSError, GitError) as e:
+                console.warning('git: the index could not be put back: %s', e)
+            raise
 
     def push(self, folder: str, publish_to: str | None) -> None:
         """Push; ``publish_to`` names the remote of a branch that has no upstream yet."""

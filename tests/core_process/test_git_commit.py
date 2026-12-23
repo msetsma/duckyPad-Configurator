@@ -4,8 +4,6 @@ import os
 import shutil
 import subprocess
 import sys
-import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -36,12 +34,6 @@ def _index(folder: Path) -> Path:
     return folder / _git(folder, 'rev-parse', '--git-path', 'index')
 
 
-def _left(folder: Path) -> list[str]:
-    """What the app's commit left next to the index; a killed Git can leave a ``next-index-<pid>.lock`` of its own."""
-    names = [path.name for path in _index(folder).parent.iterdir()]
-    return [name for name in names if name == 'index.lock' or name.startswith('duckypad-')]
-
-
 @pytest.fixture
 def repo(git_settings: None, tmp_path: Path) -> Path:
     """One commit that holds ``a.txt``, ``b.txt`` and ``pads/key1.txt``."""
@@ -70,14 +62,8 @@ def _signing_fails(repo: Path) -> None:
     _git(repo, 'config', 'gpg.program', 'no-such-program')
 
 
-def _slow_hook(repo: Path) -> None:
-    _hook(repo, 'sleep 20')
-
-
-@pytest.mark.parametrize('break_commit', [_refusing_hook, _no_identity, _signing_fails, _slow_hook])
-def test_a_commit_that_fails_leaves_the_index_as_it_was(
-    repo: Path, break_commit: Callable[[Path], None], monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.mark.parametrize('break_commit', [_refusing_hook, _no_identity, _signing_fails])
+def test_a_commit_that_fails_leaves_the_index_as_it_was(repo: Path, break_commit: Callable[[Path], None]) -> None:
     _write(repo / 'a.txt', 'staged\n')
     _git(repo, 'add', 'a.txt')
     _write(repo / 'a.txt', 'later\n')
@@ -86,12 +72,11 @@ def test_a_commit_that_fails_leaves_the_index_as_it_was(
     _git(repo, 'add', '--intent-to-add', 'planned.txt')
     break_commit(repo)
     before = _index(repo).read_bytes()
-    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
     with pytest.raises(GitError):
         SystemGit().commit(str(repo), 'Refused')
     assert _index(repo).read_bytes() == before
+    assert not _index(repo).with_name('index.lock').exists()
     assert _git(repo, 'log', '--format=%s') == 'First'
-    assert _left(repo) == []
 
 
 def test_the_commit_button_keeps_a_staged_version_when_there_is_nothing_to_commit(rig: Rig, other: Path) -> None:
@@ -200,52 +185,104 @@ def test_a_commit_ends_as_git_add_and_git_commit_do(
     for command in (('ls-tree', '-r', 'HEAD'), ('ls-files', '--stage', '-v'), ('status', '--porcelain')):
         assert _git(repo, *command) == _git(plain, *command)
     assert _git(repo, 'log', '--format=%s') == 'Second\nFirst'
-    assert _left(repo) == []
 
 
-def test_a_hook_that_works_in_another_repository_does_not_replace_the_index(repo: Path, tmp_path: Path) -> None:
+@pytest.fixture
+def another(repo: Path, tmp_path: Path) -> Path:
+    """Another repository next to ``repo``, with an edit that is not committed and an untracked file."""
+    del repo
     _git(tmp_path, 'init', 'another')
-    another = tmp_path / 'another'
-    _write(another / 'theirs.txt', 'one\n')
-    _git(another, 'add', '.')
-    _git(another, 'commit', '-m', 'Theirs')
-    _hook(repo, 'cd ../another; echo two > theirs.txt; git add -A && git commit -m Hook', 'post-commit')
+    folder = tmp_path / 'another'
+    _write(folder / 'theirs.txt', 'one\n')
+    _git(folder, 'add', '.')
+    _git(folder, 'commit', '-m', 'Theirs')
+    _write(folder / 'theirs.txt', 'two\n')
+    _write(folder / 'untracked.txt', 'new\n')
+    return folder
+
+
+@pytest.mark.parametrize(
+    ('command', 'status', 'commits'),
+    [('git add -A && git commit -m Hook', '', 'Hook\nTheirs'), ('git clean -fdq', 'M theirs.txt', 'Theirs')],
+)
+def test_a_hook_can_work_in_another_repository(
+    repo: Path, another: Path, command: str, status: str, commits: str
+) -> None:
+    _hook(repo, f'cd ../another; {command}', 'post-commit')
     _write(repo / 'a.txt', 'staged\n')
     _git(repo, 'add', 'a.txt')
     _write(repo / 'pads/key1.txt', 'mine\n')
     SystemGit().commit(str(repo / 'pads'), 'Pads')
-    assert _git(repo, 'show', '--name-only', '--format=') == 'pads/key1.txt'
     assert _git(repo, 'ls-files').split() == ['a.txt', 'b.txt', 'pads/key1.txt']
     assert _git(repo, 'show', ':a.txt') == 'staged'
-    assert _git(another, 'ls-files') == 'theirs.txt'
     assert (another / 'theirs.txt').read_text(encoding='utf-8') == 'two\n'
+    assert (_git(another, 'status', '--porcelain'), _git(another, 'log', '--format=%s')) == (status, commits)
 
 
-@pytest.mark.skipif(sys.platform != 'win32', reason='Windows keeps the permissions of the folder a file was made in')
-def test_a_commit_keeps_the_permissions_of_the_index(repo: Path) -> None:
-    def icacls(*args: str) -> str:
-        done = subprocess.run(['icacls', *args], cwd=repo / '.git', check=True, capture_output=True)
-        return done.stdout.decode(errors='replace')
+def test_a_folder_opened_through_a_link_uses_its_own_repository(repo: Path, another: Path) -> None:
+    link = another / 'link'
+    if sys.platform == 'win32':
+        subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(repo / 'pads')], check=True, capture_output=True)
+    else:
+        link.symlink_to(repo / 'pads', target_is_directory=True)
+    _refusing_hook(repo)
+    _write(repo / 'pads/key1.txt', 'staged\n')
+    _git(repo, 'add', '.')
+    _write(repo / 'pads/key1.txt', 'later\n')
+    before = [_index(folder).read_bytes() for folder in (repo, another)]
+    with pytest.raises(GitError, match='refused'):
+        SystemGit().commit(str(link), 'Refused')
+    assert [_index(folder).read_bytes() for folder in (repo, another)] == before
 
-    icacls('.', '/grant', '*S-1-1-0:(OI)(CI)R')  # everyone may read, as in a folder that several accounts share
-    before = icacls('index')
-    _write(repo / 'a.txt', 'two\n')
-    SystemGit().commit(str(repo), 'Second')
-    assert icacls('index') == before
+
+@pytest.mark.parametrize('moment', ['add', 'commit'])
+def test_what_another_git_stages_meanwhile_stays(repo: Path, monkeypatch: pytest.MonkeyPatch, moment: str) -> None:
+    """Another Git stages ``a.txt`` just before the app's ``git add``, or just after its ``git commit`` failed."""
+    _refusing_hook(repo)
+    _write(repo / 'pads/key1.txt', 'mine\n')
+    _write(repo / 'a.txt', 'theirs\n')
+    run = git_cli._run
+
+    def meanwhile(folder: str, *args: str, timeout: int = 60) -> str:
+        if args[0] == moment == 'add':
+            _git(repo, 'add', 'a.txt')
+        try:
+            return run(folder, *args, timeout=timeout)
+        finally:
+            if args[0] == moment == 'commit':
+                _git(repo, 'add', 'a.txt')
+
+    monkeypatch.setattr(git_cli, '_run', meanwhile)
+    with pytest.raises(GitError, match='refused'):
+        SystemGit().commit(str(repo / 'pads'), 'Refused')
+    assert _git(repo, 'show', ':a.txt') == 'theirs'
 
 
-def test_a_change_of_the_same_size_in_the_second_of_staging_is_committed(repo: Path) -> None:
+def test_an_add_that_fails_half_way_leaves_the_index_as_it_was(repo: Path) -> None:
+    _git(repo, 'config', 'add.ignoreErrors', 'true')
+    _git(repo, 'init', 'broken')  # Git cannot add a repository that has no commit
+    _write(repo / 'a.txt', 'staged\n')
+    _git(repo, 'add', 'a.txt')
+    _write(repo / 'a.txt', 'later\n')
+    before = _index(repo).read_bytes()
+    with pytest.raises(GitError, match='broken'):
+        SystemGit().commit(str(repo), 'Half')
+    assert _index(repo).read_bytes() == before
+
+
+def test_a_failure_does_not_hide_a_change_of_the_same_size_in_the_second_of_staging(repo: Path) -> None:
     _git(repo, 'config', 'core.trustctime', 'false')  # else Git sees it by the other time of a file
     second = (1_700_000_000, 1_700_000_000)
-    for text in ('two\n', 'six\n'):
-        _write(repo / 'a.txt', text)
-        os.utime(repo / 'a.txt', second)
-        if text == 'two\n':
-            _git(repo, 'add', 'a.txt')
-            os.utime(_index(repo), second)
-    SystemGit().commit(str(repo), 'Second')
-    assert _git(repo, 'show', 'HEAD:a.txt') == 'six'
-    assert _git(repo, 'show', ':a.txt') == 'six'
+    _write(repo / 'a.txt', 'two\n')
+    os.utime(repo / 'a.txt', second)
+    _git(repo, 'add', 'a.txt')
+    os.utime(_index(repo), second)
+    _write(repo / 'a.txt', 'six\n')
+    os.utime(repo / 'a.txt', second)
+    _refusing_hook(repo)
+    with pytest.raises(GitError, match='refused'):
+        SystemGit().commit(str(repo), 'Refused')
+    assert _git(repo, 'status', '--porcelain') == 'MM a.txt'
 
 
 def test_the_first_commit_of_a_repository(git_settings: None, tmp_path: Path) -> None:
@@ -266,15 +303,15 @@ def test_the_first_commit_of_a_repository(git_settings: None, tmp_path: Path) ->
 def test_a_linked_worktree_uses_its_own_index(repo: Path, tmp_path: Path) -> None:
     linked = tmp_path / 'linked'
     _git(repo, 'worktree', 'add', '-b', 'side', str(linked))
-    _write(repo / 'a.txt', 'staged in main\n')
-    _git(repo, 'add', 'a.txt')
-    main_index = _index(repo).read_bytes()
-    _write(linked / 'b.txt', 'two\n')
-    SystemGit().commit(str(linked), 'Side')
-    assert _git(linked, 'status', '--porcelain') == ''
-    assert _git(repo, 'log', '--format=%s', 'side') == 'Side\nFirst'
-    assert _index(repo).read_bytes() == main_index
-    assert _left(linked) == []
+    for folder in (repo, linked):
+        _write(folder / 'a.txt', 'staged\n')
+        _git(folder, 'add', 'a.txt')
+        _write(folder / 'a.txt', 'later\n')
+    _refusing_hook(repo)
+    before = [_index(folder).read_bytes() for folder in (repo, linked)]
+    with pytest.raises(GitError, match='refused'):
+        SystemGit().commit(str(linked), 'Refused')
+    assert [_index(folder).read_bytes() for folder in (repo, linked)] == before
 
 
 def test_a_locked_index_stops_the_commit_and_keeps_the_lock(repo: Path) -> None:
@@ -289,53 +326,11 @@ def test_a_locked_index_stops_the_commit_and_keeps_the_lock(repo: Path) -> None:
     assert _git(repo, 'log', '--format=%s') == 'First'
 
 
-def test_nobody_else_can_stage_while_a_hook_runs(repo: Path) -> None:
-    """The index is replaced after the hook, so a file staged meanwhile would be lost."""
-    _hook(repo, 'unset GIT_INDEX_FILE; git add b.txt 2> seen; exit 0')
-    _write(repo / 'a.txt', 'two\n')
-    SystemGit().commit(str(repo), 'Second')
-    assert 'index.lock' in (repo / 'seen').read_text(encoding='utf-8')
-
-
-def test_a_git_stopped_after_it_committed_says_so_and_leaves_a_clean_status(
-    repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _hook(repo, ': > "$GIT_INDEX_FILE.lock"; sleep 20', 'post-commit')  # the lock a stopped Git can leave
+def test_a_time_limit_after_the_commit_leaves_a_clean_status(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _hook(repo, 'sleep 20', 'post-commit')
     _write(repo / 'a.txt', 'two\n')
     monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
     with pytest.raises(GitError, match='longer than 3 seconds'):
         SystemGit().commit(str(repo), 'Second')
     assert _git(repo, 'log', '-1', '--format=%s') == 'Second'
     assert _git(repo, 'status', '--porcelain') == ''
-    assert _left(repo) == []
-
-
-@pytest.mark.skipif(sys.platform != 'win32', reason='only Windows refuses to replace a file that is open')
-def test_a_program_that_reads_the_index_for_a_moment_does_not_break_the_commit(repo: Path) -> None:
-    ready = repo / '.git' / 'committed'
-    _hook(repo, 'touch .git/committed', 'post-commit')
-    _write(repo / 'a.txt', 'two\n')
-    held = _index(repo).open('rb')
-
-    def let_go() -> None:
-        while not ready.exists():
-            time.sleep(0.05)
-        time.sleep(0.3)
-        held.close()
-
-    reader = threading.Thread(target=let_go)
-    reader.start()
-    SystemGit().commit(str(repo), 'Second')
-    reader.join()
-    assert _git(repo, 'status', '--porcelain') == ''
-
-
-def test_a_file_git_cannot_add_to_a_new_repository_is_shown_in_gits_words(git_settings: None, tmp_path: Path) -> None:
-    del git_settings
-    _git(tmp_path, 'init', 'fresh')
-    folder = tmp_path / 'fresh'
-    _git(folder, 'config', 'core.autocrlf', 'true')
-    _git(folder, 'config', 'core.safecrlf', 'true')
-    _write(folder / 'a.txt', 'one\n')
-    with pytest.raises(GitError, match='LF would be replaced by CRLF'):
-        SystemGit().commit(str(folder), 'First')
