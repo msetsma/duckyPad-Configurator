@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 
 from dpconfig.adapters.git_cli import GitCli
 from dpconfig.domain.domain_errors import GitError
-from dpconfig.domain.git_status import GitStatus, listed, typed_text_lines
+from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
 from dpconfig.service_layer.worker import FileJob
@@ -26,7 +26,7 @@ PASSWORDS_TEXT = (
     'and deleting them later does not remove them from its history.'
 )
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
-NO_UPSTREAM_TEXT = 'This branch is not on the remote yet, so there is nothing to pull.'
+NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, so nothing was pulled.'
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
 NO_CHANGES_TEXT = 'Nothing to commit'
 PULL_TITLE = 'Pull these changes?'
@@ -108,9 +108,10 @@ def push(session: Session, ports: GitPorts) -> None:
     """Push the branch; one that was never pushed is published after a question."""
     status = _look(session, ports)
     publish_to = None if status.upstream else status.remote
+    where = f'{publish_to} ({parse_url(status.remote_url or "")[0]})'
     if publish_to and not ports.dialogs.askokcancel(
         'Publish this branch?',
-        f'{status.branch or "This commit"} is not on {publish_to} yet. Push puts it there.',
+        f'{status.branch or "This commit"} is not on {where} yet. Push puts it there.',
         buttons=Buttons(yes='Publish', no='Cancel'),
     ):
         ports.status.set('Push cancelled')

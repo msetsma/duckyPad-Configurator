@@ -18,8 +18,9 @@ __all__ = [
 
 IGNORES = ('*.dsb', 'state_dpp.sps')  # Save compiles these again, so a new repository leaves them out
 _GITHUB = re.compile(r'(?:^|[@/])github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/*$', re.IGNORECASE)
-_URL_LOGIN = re.compile(r"://[^/\s'\"]*@")
+_URL_LOGIN = re.compile(r"://[^\s'\"]*@")  # a password can hold a bare "/"
 _URL_QUERY = re.compile(r"(://[^\s'\"?#]*)[?#][^\s'\"]*")
+_URL_TOKEN = re.compile(r"([?&][\w-]*token=)[^&\s'\"]*", re.IGNORECASE)
 _SCRIPT = re.compile(r'(?:key\d+(?:-release)?|user_header)\.txt$', re.IGNORECASE)
 _TYPES_TEXT = re.compile(r'\s*(?:STRING|DEFINE)', re.IGNORECASE)
 _MAX_LISTED = 10
@@ -28,11 +29,15 @@ _PATH_FIELD = {'1': 8, 'u': 10}  # the field of a "git status --porcelain=v2" re
 
 @dataclass(frozen=True)
 class GitStatus:
-    """One look at the repository; ``changed`` holds paths from ``root``, only those in the profile folder."""
+    """One look at the repository; ``changed`` holds paths from ``root``, only those in the profile folder.
+
+    ``tracking`` is the remote branch the config names; ``upstream`` is it only while Git can compare with it.
+    """
 
     root: str
     branch: str | None = None
     upstream: str | None = None
+    tracking: str | None = None
     ahead: int = 0
     behind: int = 0
     changed: tuple[str, ...] = ()
@@ -46,7 +51,7 @@ class GitStatus:
 def parse_status(output: str, root: str) -> GitStatus:
     """``git status --porcelain=v2 --branch --no-renames -z`` as a ``GitStatus``; a detached HEAD has no branch.
 
-    An upstream branch that does not exist (a clone of an empty repository) has no counts: it is no upstream yet.
+    There are no counts when the remote branch does not exist (a clone of an empty repository, a deleted branch).
     """
     headers: dict[str, str] = {}
     changed: list[str] = []
@@ -68,6 +73,7 @@ def parse_status(output: str, root: str) -> GitStatus:
         root=root,
         branch=None if branch == '(detached)' else branch,
         upstream=headers.get('branch.upstream') if counts else None,
+        tracking=headers.get('branch.upstream'),
         ahead=abs(int(ahead)),
         behind=abs(int(behind)),
         changed=tuple(sorted(changed)),
@@ -77,8 +83,8 @@ def parse_status(output: str, root: str) -> GitStatus:
 
 
 def without_secrets(text: str) -> str:
-    """``text`` with the login and the query of every URL in it removed: either can hold a token."""
-    return _URL_QUERY.sub(r'\1', _URL_LOGIN.sub('://', text))
+    """``text`` without the login and the token of every URL in it; the rest of a sign-in link must keep working."""
+    return _URL_TOKEN.sub(r'\1...', _URL_LOGIN.sub('://', text))
 
 
 def parse_url(url: str) -> tuple[str, bool]:
@@ -86,7 +92,7 @@ def parse_url(url: str) -> tuple[str, bool]:
 
     Never the whole URL, which can hold a token.
     """
-    url = without_secrets(url)
+    url = _URL_QUERY.sub(r'\1', _URL_LOGIN.sub('://', url))
     github = _GITHUB.search(url)
     if github:
         return github.group(1), True

@@ -283,7 +283,7 @@ def test_a_folder_its_repository_ignores_is_not_shown_as_committed(rig: Rig) -> 
     rig.ok({'name': 'git_refresh'})
     view = rig.state()['git']
     assert view['repo'] is False
-    assert 'ignores every file' in view['error']
+    assert 'Git has no files in this folder' in view['error']
 
 
 def test_opening_a_folder_never_runs_a_program_its_repository_names(rig: Rig, other: Path, tmp_path: Path) -> None:
@@ -415,9 +415,17 @@ def test_a_pad_copy_shows_what_deploy_and_rename_wrote_and_follows_its_pad_json(
     assert pad.state()['device_model'] == 'dp20'
 
 
-def test_text_from_git_never_holds_a_url_login_or_query() -> None:
-    said = "fatal: could not read Password for 'https://ghp_SECRET@github.com': https://a:SECRET@x.y/p?t=SECRET ended"
-    assert without_secrets(said) == "fatal: could not read Password for 'https://github.com': https://x.y/p ended"
+@pytest.mark.parametrize(
+    ('said', 'shown'),
+    [
+        ("Password for 'https://ghp_SECRET@github.com': no", "Password for 'https://github.com': no"),
+        ("'https://user:pa/SECRET@x.y/p': rejected", "'https://x.y/p': rejected"),
+        ('https://x.y/p?private_token=SECRET&a=1 ended', 'https://x.y/p?private_token=...&a=1 ended'),
+        ('visit https://github.com/orgs/me/sso?authorization_request=A1', None),
+    ],
+)
+def test_text_from_git_never_holds_a_login_but_keeps_sign_in_links(said: str, shown: str | None) -> None:
+    assert without_secrets(said) == (shown or said)
 
 
 def test_a_login_in_what_git_prints_never_reaches_the_page(rig: Rig, other: Path) -> None:
@@ -429,3 +437,38 @@ def test_a_login_in_what_git_prints_never_reaches_the_page(rig: Rig, other: Path
     rig.asked.clear()
     rig.ok({'name': 'git_commit', 'message': 'Refused'})
     assert rig.asked[-1] == ('showerror', 'Git says', 'no https://x.y/p')
+
+
+def test_publish_goes_to_the_remote_the_branch_tracks(rig: Rig, other: Path, tmp_path: Path) -> None:
+    del other
+    folder = rig.side.target
+    _git(tmp_path, 'init', '--bare', 'private.git')
+    _git(folder, 'remote', 'add', 'my/private', str(tmp_path / 'private.git'))
+    _git(folder, 'push', '--set-upstream', 'my/private', 'HEAD')
+    _git(folder, 'config', 'fetch.prune', 'true')
+    _git(tmp_path / 'private.git', 'update-ref', '-d', 'refs/heads/main')
+    rig.ok({'name': 'git_pull'})
+    view = rig.state()['git']
+    assert (view['upstream'], view['remote_name']) == (None, 'private')
+    (folder / KEY).write_text('DELAY 1\n', encoding='utf-8')
+    rig.ok({'name': 'git_commit', 'message': 'Secret'})
+    rig.asked.clear()
+    rig.ok({'name': 'git_push'})
+    assert 'my/private (private)' in str(rig.asked[0][2])
+    assert _git(tmp_path / 'private.git', 'log', '-1', '--format=%s', 'main') == 'Secret'
+    assert _git(tmp_path / 'remote.git', 'log', '-1', '--format=%s', 'main') == 'First'
+
+
+def test_a_clone_made_before_the_first_push_elsewhere_can_still_pull(rig: Rig, other: Path, tmp_path: Path) -> None:
+    folder = rig.side.target
+    _git(tmp_path, 'init', '--bare', 'late.git')
+    _git(tmp_path, 'clone', 'late.git', 'late')
+    (tmp_path / 'mine').mkdir()
+    (folder / '.git').rename(tmp_path / 'mine' / '.git')
+    (tmp_path / 'late' / '.git').rename(folder / '.git')
+    _git(other, 'push', str(tmp_path / 'late.git'), 'main')
+    rig.ok({'name': 'git_commit', 'message': 'Mine'})
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    assert rig.state()['git']['behind'] == 1
+    assert rig.asked[-1][0] == 'showwarning'

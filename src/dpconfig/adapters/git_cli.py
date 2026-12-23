@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
@@ -22,13 +23,13 @@ from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_
 __all__ = ['GitCli', 'SystemGit']
 
 NOT_INSTALLED = 'Git is not installed. Install it from git-scm.com, then press Refresh.'
-_IGNORED = 'The repository at {root} ignores every file in this folder, so nothing here is in Git.'
+_NO_FILES = 'Git has no files in this folder: it is empty, or the repository at {root} ignores it.'
 _STOPPED = (
     'Git took longer than {timeout} seconds, so the app stopped it. '
     'If Git now says that index.lock exists, delete that file in the .git folder.'
 )
 _LOCAL_TIMEOUT_S = 60
-_HOOK_TIMEOUT_S = 600  # a commit or merge can run hooks, or wait for the passphrase of a signing key
+_HOOK_TIMEOUT_S = 180  # a commit or merge can run hooks, or wait for the passphrase of a signing key
 _KILL_WAIT_S = 5
 _NETWORK_TIMEOUT_S = 180  # long enough to sign in to GitHub in the window Git opens
 _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started from Finder does not have these on PATH
@@ -75,14 +76,17 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
     """End Git and what it started: ``git.exe`` on Windows is often a launcher, with the real Git as its child."""
     if sys.platform == 'win32':
         taskkill = ['taskkill', '/T', '/F', '/PID', str(process.pid)]
-        subprocess.run(taskkill, capture_output=True, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
+        with suppress(OSError):
+            subprocess.run(taskkill, capture_output=True, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
     else:
-        os.killpg(process.pid, signal.SIGTERM)  # Git removes its lock files on this one
-    try:
-        process.wait(_KILL_WAIT_S)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
+        with suppress(OSError):  # it may have ended by itself just now
+            os.killpg(process.pid, signal.SIGTERM)  # Git removes its lock files on this one
+        with suppress(subprocess.TimeoutExpired):
+            process.wait(_KILL_WAIT_S)
+        with suppress(OSError):
+            os.killpg(process.pid, signal.SIGKILL)  # a hook can ignore the first one
+    process.kill()
+    process.wait()
 
 
 def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
@@ -135,10 +139,10 @@ class SystemGit:
         )
         state = parse_status(_run(folder, '--no-optional-locks', 'status', *flags, '--', '.'), root)
         if not state.changed and not _run(folder, 'ls-files', '--', '.'):
-            raise GitError(_IGNORED.format(root=root))
+            raise GitError(_NO_FILES.format(root=root))
         remotes = _run(folder, 'remote').split()
-        named = (state.upstream or '').split('/', 1)[0]
-        remote = next((name for name in (named, 'origin', *remotes) if name in remotes), None)
+        tracked = [name for name in remotes if (state.tracking or '').startswith(f'{name}/')]
+        remote = next((name for name in (*tracked, 'origin', *remotes) if name in remotes), None)
         return replace(
             state,
             last_commit=_run(folder, 'log', '-1', '--no-show-signature', '--format=%h %s').strip()

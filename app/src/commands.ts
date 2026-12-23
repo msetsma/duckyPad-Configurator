@@ -149,8 +149,8 @@ function gitCommands({ state, locked, send, openDialog }: CommandContext): PageC
       run: () => void send({ name: 'git_init' }) },
     { id: 'git_commit', section: 'git', label: 'Git: Commit...', disabled: off || git.conflicts || (!git.changed && !state.unsaved),
       run: () => openDialog('git_commit') },
-    { id: 'git_pull', section: 'git', label: 'Git: Pull', disabled: off || !git.upstream, run: () => void send({ name: 'git_pull' }) },
-    { id: 'git_push', section: 'git', label: 'Git: Push', disabled: off || !git.remote_name || !git.last_commit,
+    { id: 'git_pull', section: 'git', label: 'Git: Pull', disabled: off || !git.remote_name, run: () => void send({ name: 'git_pull' }) },
+    { id: 'git_push', section: 'git', label: 'Git: Push', disabled: off || !git.branch || !git.remote_name || !git.last_commit,
       run: () => void send({ name: 'git_push' }) },
     { id: 'git_refresh', section: 'git', label: 'Git: Refresh', disabled: locked || !git, run: () => void send({ name: 'git_refresh' }) },
   ];

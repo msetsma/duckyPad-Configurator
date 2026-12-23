@@ -81,3 +81,13 @@ it('shows why Git cannot run and offers only Refresh', async () => {
   expect(card.getByRole('alert')).toHaveTextContent('Git is not installed.');
   expect(card.getAllByRole('button').map((button) => button.textContent)).toEqual(['Refresh']);
 });
+
+it('offers Pull while Git cannot compare with the remote branch, and no Commit in a conflict', async () => {
+  const { core, user, card } = await start({ ...REPO, upstream: null });
+  expect(card.getByRole('button', { name: 'Pull' })).toBeEnabled();
+  expect(card.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  core.git = { ...REPO, changed: 1, conflicts: true, branch: null };
+  await user.click(card.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(card.getByRole('button', { name: 'Commit...' })).toBeDisabled());
+  expect(card.getByRole('button', { name: 'Push' })).toBeDisabled();
+});
