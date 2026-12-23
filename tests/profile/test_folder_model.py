@@ -1,6 +1,7 @@
 """dpc-7yv: the model a folder says it is for, read once for Open folder, pad copies and Connect's card."""
 
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -195,3 +196,37 @@ def test_a_link_to_a_backup_reads_the_backups_name(tmp_path: Path) -> None:
 
 def test_a_folder_that_is_not_there_says_nothing(tmp_path: Path) -> None:
     assert profile_store.folder_model(str(tmp_path / 'gone' / DP20_BACKUP / '..' / 'x')) is None
+
+
+@pytest.mark.parametrize('line', ['x16 1', 'ab 16', 'dr 16', 'SWCOLOR_16 1 2 3'])
+def test_every_kind_of_key_16_line_is_named_on_the_card_and_in_a_folder(tmp_path: Path, line: str) -> None:
+    """dpc-7yv: a line that is not z16 also makes key 16; the texts name every such line form, and say "key 16"."""
+    card = tmp_path / 'hid_dump'
+    shutil.copytree(TREES / 'dp20_typical', card)
+    with (card / 'profile_Default' / 'config.txt').open('a', encoding='utf-8') as f:
+        f.write(f'{line}\n')
+    gui = FakeGui(scan=[DP20_INFO])
+    make_connect_run(tmp_path, gui, _state(), hid_dump_path=str(card)).connect_button_click()
+    folder = _named(tmp_path, 'plain', 'dp20_typical')
+    shutil.copy(card / 'profile_Default' / 'config.txt', folder / 'profile_Default' / 'config.txt')
+    gui2 = FakeGui(yes_no=[False])
+    _open(tmp_path / 'other', folder, gui2)
+    for [error] in (_errors(gui), _errors(gui2)):
+        assert 'key 16' in error
+        assert all(form in error for form in ('z16', 'x16', 'ab 16', 'dr 16', 'SWCOLOR_16'))
+        assert 'has z16' not in error
+
+
+def test_a_parent_that_cannot_be_listed_still_reads_the_resolved_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _named(tmp_path, DP20_BACKUP, 'dp20_typical')
+    (folder / 'sub').mkdir()
+
+    def refuse(self: Path) -> Iterator[Path]:
+        raise PermissionError(13, 'denied', str(self))
+
+    monkeypatch.setattr(Path, 'iterdir', refuse)
+    sign = profile_store.folder_model(str(folder / 'sub' / '..'))
+    assert sign is not None
+    assert sign.model == DP_MODEL_OG_DUCKYPAD

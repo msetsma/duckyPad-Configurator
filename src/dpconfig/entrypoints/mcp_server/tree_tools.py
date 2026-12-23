@@ -141,13 +141,18 @@ class ProfileEdit:
 # --- loading ---
 
 
+def _refuse_other_model(ws: Workspace, path: Path, model: Model) -> None:
+    """``ProfileLoadError`` when the tree's name or ``pad.json`` says another model than ``model`` (dpc-7yv)."""
+    sign = profile_store.folder_model(str(path))
+    if sign is not None and sign.model != MODELS[model]:
+        instead = f'Pass model "{_model_of(sign.model)}" for it.'
+        raise ProfileLoadError(sign.refusal(paths.shown(ws, path), MODELS[model], instead))
+
+
 def _load(ws: Workspace, path: Path, model: Model) -> LoadedTree:
-    """The tree at ``path`` read as ``model``; refused when its name or ``pad.json`` says the other model (dpc-7yv)."""
+    """The tree at ``path`` read as ``model``; refused when it says the other model (``_refuse_other_model``)."""
     try:
-        sign = profile_store.folder_model(str(path))
-        if sign is not None and sign.model != MODELS[model]:
-            instead = f'Pass model "{_model_of(sign.model)}" for it.'
-            raise ProfileLoadError(sign.refusal(paths.shown(ws, path), MODELS[model], instead))
+        _refuse_other_model(ws, path, model)
         return profile_store.load_tree(str(path), is_dir_for_dp24=model == 'pro')
     except ProfileLoadError as e:
         raise RefusedError(shorten(ws, str(e))) from e
@@ -689,7 +694,7 @@ def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
             f'{MAX_PROFILE_NAME_LEN} printable ASCII characters, without < > : " / \\ | ? *, single spaces, '
             'and no dot or space at the end.'
         )
-    order, folders = _existing_profiles(ws, path)
+    order, folders = _existing_profiles(ws, path, model)
     if is_name_taken(name, [n for _, n in order] + folders):
         raise RefusedError(
             f'A profile named {name!r} (upper and lower case count as the same) is already in {paths.shown(ws, path)}.'
@@ -717,14 +722,19 @@ def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
     return {'number': number, 'written': list(applied.written)}
 
 
-def _existing_profiles(ws: Workspace, path: Path) -> tuple[list[tuple[int, str]], list[str]]:
+def _existing_profiles(ws: Workspace, path: Path, model: Model) -> tuple[list[tuple[int, str]], list[str]]:
     """(number, name) of each ``profile_info.txt`` line and the names of the ``profile_*`` folders of the tree.
 
-    Both empty for a tree folder that does not exist yet; ``create_profile`` makes it.
+    Both empty for a tree folder that does not exist yet; ``create_profile`` makes it. A tree that says another
+    model than ``model`` is refused, as every read refuses it.
     """
     if not path.exists():
         return [], []
     paths.refuse_escaping_links(ws, path)
+    try:
+        _refuse_other_model(ws, path, model)
+    except ProfileLoadError as e:
+        raise RefusedError(shorten(ws, str(e))) from e
     order = _profile_order(ws, path)
     return order, [d.name[len(PROFILE_PREFIX) :] for d in path.iterdir() if d.name.lower().startswith(PROFILE_PREFIX)]
 

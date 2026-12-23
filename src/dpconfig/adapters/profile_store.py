@@ -131,13 +131,17 @@ def make_backup_dir_name(device_type: int, now: datetime) -> str:
 def _real_name(root_path: str) -> str:
     """The folder's own name as its parent lists it: also for '.', 'x/..', a link, or the name typed in another case.
 
-    A path that cannot be resolved or listed keeps the name of its absolute path.
+    A path that cannot be resolved keeps the name of its absolute path; one whose parent cannot be listed, its
+    resolved name.
     """
     try:
         path = Path(root_path).resolve()
-        names = [entry.name for entry in path.parent.iterdir()]
     except (OSError, RuntimeError, ValueError):
         return Path(root_path).absolute().name
+    try:
+        names = [entry.name for entry in path.parent.iterdir()]
+    except OSError:
+        return path.name
     same = [name for name in names if name.casefold() == path.name.casefold()]
     return path.name if path.name in names or len(same) != 1 else same[0]
 

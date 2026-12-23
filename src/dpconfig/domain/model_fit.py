@@ -94,6 +94,14 @@ class FolderSign:
         return wrong_model_text(what, self.model, target, f'{instead} {self.way_out()}')
 
 
+_FIRST_PRO_KEY = _DP20_KEY_COUNT + 1
+# Every config.txt line that makes a key (profile_codec._key_line_number), shown for the first Pro key.
+_REMOVE_KEY_LINES = (
+    f'remove from config.txt every line for key {_FIRST_PRO_KEY} and up (z{_FIRST_PRO_KEY}, x{_FIRST_PRO_KEY}, '
+    f'ab {_FIRST_PRO_KEY}, dr {_FIRST_PRO_KEY}, SWCOLOR_{_FIRST_PRO_KEY} and the same lines for higher keys)'
+)
+
+
 class ProKeysError(ProfileLoadError):
     """A tree read for a 2020 holds a Pro's key (``found``); the text is for a folder (``card_refusal``: a card)."""
 
@@ -101,9 +109,8 @@ class ProKeysError(ProfileLoadError):
         super().__init__(
             f'These profiles are for a duckyPad Pro, not a duckyPad 2020: profile {found.profile} has key '
             f'{found.key}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
-            f"If they are a Pro's profiles, use them with a duckyPad Pro. If they are for a duckyPad 2020, remove "
-            f'every line from z{_DP20_KEY_COUNT + 1} up from config.txt in each profile folder '
-            f'({found.folder}/config.txt has z{found.key}).'
+            f"If they are a Pro's profiles, use them with a duckyPad Pro. If they are for a duckyPad 2020, "
+            f'{_REMOVE_KEY_LINES} in each profile folder ({found.folder}/config.txt has key {found.key}).'
         )
         self.found = found
 
@@ -123,10 +130,9 @@ def pro_key(profiles: Sequence[dp_profile]) -> ProKey | None:
 def card_refusal(found: ProKey) -> str:
     """Why Connect stops at a 2020 whose own SD card holds a Pro's key, and what to change on that card."""
     return (
-        f"This duckyPad 2020's SD card holds a duckyPad Pro's key: {found.folder}/config.txt has the line "
-        f'z{found.key}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
-        f'With a card reader, remove every line from z{_DP20_KEY_COUNT + 1} up from config.txt in each profile '
-        'folder on the SD card, then Connect again.'
+        f"This duckyPad 2020's SD card holds a duckyPad Pro's key: {found.folder}/config.txt has key "
+        f'{found.key}, and a duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}.\n\n{_NOT_COMPATIBLE}\n\n'
+        f'With a card reader, {_REMOVE_KEY_LINES} in each profile folder on the SD card, then Connect again.'
     )
 
 
