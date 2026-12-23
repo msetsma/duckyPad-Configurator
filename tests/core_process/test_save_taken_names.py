@@ -4,13 +4,16 @@ The real core over a copied folder or a pad copy. Something outside the app repl
 """
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from core_process import test_disk_guard, test_flush_close_transfer
+from core_process import test_disk_guard, test_flush_close_transfer, test_pad_copies
+from core_process.core_support import Peer
 from core_process.test_disk_guard import SAVE, TITLE, _during
 from core_process.test_flush_close_transfer import Rig
+from dpconfig.entrypoints.core_process.pad_copies import DIFF_TITLE
 from dpconfig.service_layer.save_changes import PREVIEW_TITLE
 
 
@@ -147,3 +150,18 @@ def test_a_key_that_was_a_folder_at_the_load_does_not_stop_save(opened: tuple[Ri
     assert rig.statuses[-1] == 'Done!'
     assert (folder / KEY).read_bytes().strip() == EDIT
     assert (folder / 'profile_Coding/key2.txt/mine.md').is_file()
+
+
+def test_connect_does_not_report_a_copy_as_filled_when_a_key_has_no_place(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    """Connect writes the pad into its copy with the same sync."""
+    rig = test_pad_copies._rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    copy = test_pad_copies._copy(rig)
+    (rig.side.target / 'profile_Coding/key2.txt').write_bytes(b'STRING on the pad\n')
+    _replace_with_folder(copy / KEY)
+    before = _entries(copy)
+    rig.ok({'name': 'connect'}, {DIFF_TITLE: 0})
+    assert any(f'{KEY} is a folder' in text for text in _errors(rig)), rig.asked
+    assert _entries(copy) == before

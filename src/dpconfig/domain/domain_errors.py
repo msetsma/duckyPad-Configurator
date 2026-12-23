@@ -21,6 +21,7 @@ __all__ = [
     'GitError',
     'HidRequestError',
     'MirrorUpdateError',
+    'NameTakenError',
     'NetworkError',
     'NotConnectedError',
     'PadCopyError',
@@ -113,6 +114,10 @@ class HidRequestError(DuckypadError):
 
 class MirrorUpdateError(DuckypadError):
     """The local mirror of a duckyPad 2020's card could not follow a HID op; the sync stopped there (B119)."""
+
+
+class NameTakenError(DuckypadError):
+    """A folder is where the sync writes a file, or a file where it needs a folder; neither is changed (dpc-vnk)."""
 
 
 class SyncDeleteError(DuckypadError):

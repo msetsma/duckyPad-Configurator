@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from dpconfig.adapters import sync_exec, sync_scan
+from dpconfig.domain.domain_errors import NameTakenError
 from dpconfig.domain.file_op import DpFileOp
 
 
@@ -50,10 +51,10 @@ def _op(action: str, parent: Path, path: str, dest_parent: Path | None = None) -
 
 
 def test_folder_on_device_file_in_backup_raises(tmp_path: Path) -> None:
-    """Reverse of fixture file_vs_dir_clash: compare_dir lists the backup *file*."""
+    """Reverse of fixture file_vs_dir_clash: the backup has the *file*."""
     device = _write_tree(tmp_path / 'device', {'profile_Clash/config.txt': b'a'})
     backup = _write_tree(tmp_path / 'backup', {'profile_Clash': b'a'})
-    with pytest.raises(NotADirectoryError):
+    with pytest.raises(NameTakenError, match='profile_Clash is a folder'):
         sync_scan.get_file_sync_ops(str(device), str(backup))
 
 
@@ -125,3 +126,11 @@ def test_execute_msc_copy_into_missing_folder_raises(tmp_path: Path) -> None:
     op = _op('cpf', backup, 'profile_X/key1.txt', device)
     with pytest.raises(FileNotFoundError):
         sync_exec.apply_ops_msc([op])
+
+
+@pytest.mark.parametrize('name', ['key1.txt', 'state_dpp.sps'])
+def test_execute_msc_file_delete_leaves_a_folder_that_took_the_name(tmp_path: Path, name: str) -> None:
+    """dpc-vnk: the planned file is gone already, and the folder is not the app's to delete."""
+    device = _write_tree(tmp_path / 'device', {f'{name}/mine.md': b'mine'})
+    sync_exec.apply_ops_msc([_op('rmf', device, name)])
+    assert (device / name / 'mine.md').read_bytes() == b'mine'

@@ -4,17 +4,22 @@ This module only reads the two trees; it never changes either. ``scan_trees``
 collects what the pure planner ``sync_plan.plan_sync_ops`` needs into a
 ``sync_plan.TreeScan``, and ``get_file_sync_ops`` runs both. Inside a folder
 the scan is one level deep, like the plan (B36).
+
+A folder where the model has a file, or a file where it has a folder, ends the
+scan with ``NameTakenError`` (dpc-vnk): no op can write there, and Save must not
+delete what someone else put there.
 """
 
 import hashlib
 import logging
 import os
 import stat
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 
 from dpconfig.adapters import profile_reader
+from dpconfig.domain.domain_errors import NameTakenError
 from dpconfig.domain.dp_constants import profile_info_dot_txt
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.domain.sync_plan import (
@@ -115,6 +120,32 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
     )
 
 
+def _taken_names(diff: DirDiff) -> list[str]:
+    """The names that ``diff`` writes and that the device has as the other kind, a folder for a file or a file for a folder.
+
+    The device is asked for each name, so a disk that ignores case also finds another spelling.
+    """
+    names = sorted({*diff.files_to_add, *diff.dirs_to_create, *diff.dir_in_both_not_checked})
+
+    def is_taken(name: str) -> bool:
+        on_device = _child(diff.orig_path, name)
+        return _is_dir(on_device) != _is_dir(_child(diff.new_path, name)) and Path(on_device).exists()
+
+    return [name for name in names if is_taken(name)]
+
+
+def _refuse_taken(device_root: str, paths: Sequence[str]) -> None:
+    if not paths:
+        return
+    kinds = [(path, 'folder' if _is_dir(_child(device_root, path)) else 'file') for path in paths]
+    listed = '\n'.join(f'- {path} is a {kind}' for path, kind in kinds)
+    raise NameTakenError(
+        f'Nothing was written to:\n{device_root}\n\n'
+        'A folder there has the name of a file to write, or a file has the name of a folder:\n'
+        f'{listed}\n\nMove or rename each of them.'
+    )
+
+
 def _new_dir_files(new_dir: str) -> tuple[str, ...]:
     """The sorted file names directly in ``new_dir``; sub-folders are left out (B36)."""
     return tuple(name for name in sorted(_list_names(new_dir)) if not _is_dir(_child(new_dir, name)))
@@ -179,14 +210,21 @@ def scan_trees(original_dir_root: str, modified_dir_root: str, protected: Collec
 
     A device folder that the model has under another spelling is a kept folder
     (``pair_renamed_dirs``, B118, B120); its ``kept_dirs`` diff has the two paths.
+
+    Raises ``NameTakenError`` with every name that is a folder on one side and a file on the other (dpc-vnk).
     """
     device_names = _list_names(original_dir_root) if protected else []
     frozen = frozenset(respell_path(path, device_names) for path in protected)
-    top, renamed = pair_renamed_dirs(compare_dir(original_dir_root, modified_dir_root), frozen)
+    found = compare_dir(original_dir_root, modified_dir_root)
+    taken = _taken_names(found)
+    top, renamed = pair_renamed_dirs(found, frozen)
     kept_dirs = {
         name: compare_dir(_child(original_dir_root, name), _child(modified_dir_root, renamed.get(name, name)))
         for name in top.dir_in_both_not_checked
+        if name not in taken
     }
+    taken_inside = [f'{name}/{item}' for name, diff in kept_dirs.items() for item in _taken_names(diff)]
+    _refuse_taken(original_dir_root, sorted((*taken, *taken_inside)))
     new_dir_files = {name: _new_dir_files(_child(modified_dir_root, name)) for name in top.dirs_to_create}
     return TreeScan(
         top=top,

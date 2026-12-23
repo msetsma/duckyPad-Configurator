@@ -14,6 +14,7 @@ PLAIN = [
     domain_errors.FolderTakenError('p'),
     domain_errors.MirrorUpdateError('p, then press Save again.'),
     domain_errors.SyncDeleteError('p'),
+    domain_errors.NameTakenError('p'),
     domain_errors.HidRequestError('p'),
     OSError('p'),
 ]

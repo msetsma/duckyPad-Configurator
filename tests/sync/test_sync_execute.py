@@ -15,7 +15,7 @@ import pytest
 
 from dpconfig.adapters import hid_find, hid_op, sync_exec, sync_scan
 from dpconfig.domain import device_model
-from dpconfig.domain.domain_errors import DeviceError
+from dpconfig.domain.domain_errors import DeviceError, NameTakenError
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.service_layer import file_sync
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
@@ -92,7 +92,7 @@ def test_msc_sync_reports_each_op_before_it_runs(connection: str, tmp_path: Path
 def test_msc_sync_file_vs_dir_raises_without_changes(tmp_path: Path) -> None:
     paths = copy_case('file_vs_dir_clash', tmp_path)
     before = snapshot_tree(paths.device)
-    with pytest.raises(NotADirectoryError):
+    with pytest.raises(NameTakenError):
         _sync(paths, 'usbmsc')
     assert snapshot_tree(paths.device) == before
 
