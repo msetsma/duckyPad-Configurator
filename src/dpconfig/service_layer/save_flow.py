@@ -546,8 +546,8 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         return
     if not _same_target(state, ports):
         return
-    disk_after = disk_guard.confirm_overwrite(state, ports, plan)
-    if disk_after is None or not back_up_device(state, ports, plan):
+    disk_after = disk_guard.back_up_and_confirm(state, ports, plan, partial(back_up_device, state, ports, plan))
+    if disk_after is None:
         return
     state.mark_sync_started()
     state.disk = (*state.disk, *disk_after)

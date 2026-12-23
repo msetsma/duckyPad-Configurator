@@ -15,7 +15,7 @@ from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_git import _git, _open, _publish
 from core_process.test_operations import Scenario, _side, _snapshot, _tree, set_key
 from core_process.test_pad_copies import _copy, _rig as _pad_rig
-from dpconfig.adapters import sync_exec
+from dpconfig.adapters import device_backup, sync_exec
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.service_layer import disk_guard, git_flow, stale_key_files
 from dpconfig.service_layer.save_changes import PREVIEW_TITLE
@@ -50,6 +50,23 @@ def opened(request: pytest.FixtureRequest, tmp_path: Path, make_peer: Callable[.
         return rig, _copy(rig)
     rig = _open_tree(tmp_path, make_peer, _tree('pro_typical'))
     return rig, rig.side.target
+
+
+def _reopen(rig: Rig, folder: Path) -> None:
+    copy = rig.state()['pad_copy']
+    rig.ok(
+        {'name': 'open_pad_copy', 'folder': copy['folder']} if copy else {'name': 'open_folder', 'path': str(folder)}
+    )
+    rig.asked.clear()
+
+
+def _edit_key(rig: Rig, slot: int, text: str) -> None:
+    rig.ok({'name': 'select_key', 'slot': slot})
+    rig.ok({'name': 'store_script', 'profile': 0, 'slot': slot, 'tab': 'press', 'text': text})
+
+
+def _backups_of(rig: Rig, path: str) -> list[bytes]:
+    return [file.read_bytes() for file in (rig.side.root / 'backups').glob(f'*_device_before_save/{path}')]
 
 
 def _edit(folder: Path) -> None:
@@ -104,8 +121,7 @@ def test_the_replaced_version_is_in_the_backup(opened: tuple[Rig, Path]) -> None
     rig, folder = opened
     _edit(folder)
     rig.ok(SAVE)
-    backups = (rig.side.root / 'backups').glob(f'*_device_before_save/{THEIRS}')
-    assert OUTSIDE in [path.read_bytes() for path in backups]
+    assert OUTSIDE in _backups_of(rig, THEIRS)
 
 
 def test_a_removed_profile_that_changed_on_disk_is_asked_about(opened: tuple[Rig, Path]) -> None:
@@ -201,6 +217,60 @@ def test_an_old_key_file_in_a_folder_save_renamed_asks_only_its_own_question(
     assert not (rig.side.target / orphan).exists()
 
 
+def test_commit_after_a_revert_in_a_terminal_asks_when_only_the_case_of_the_profile_name_changed(
+    git_settings: None, opened: tuple[Rig, Path]
+) -> None:
+    del git_settings
+    rig, folder = opened
+    rig.edit_first_key('STRING good')
+    rig.ok({'name': 'git_init'})
+    rig.ok({'name': 'git_commit', 'message': 'Good'})
+    _reopen(rig, folder)
+    rig.ok({'name': 'rename_profile', 'new_name': 'coding'})
+    rig.ok({'name': 'git_commit', 'message': 'Case'})
+    rig.edit_first_key('STRING bad')
+    rig.ok({'name': 'git_commit', 'message': 'Bad'})
+    assert _questions(rig) == []
+    _git(folder, 'revert', '--no-edit', 'HEAD')
+    head = _git(folder, 'rev-parse', 'HEAD')
+    _edit_key(rig, 1, 'STRING other key')
+    rig.ok({'name': 'git_commit', 'message': 'Mine'}, CANCEL)
+    assert 'profile_coding/key1.txt (edited)' in _questions(rig)[0]
+    assert (folder / 'profile_coding/key1.txt').read_bytes().strip() == b'STRING good'
+    assert _git(folder, 'rev-parse', 'HEAD') == head
+
+
+def test_an_older_version_of_a_file_with_an_upper_case_name_is_asked_about(opened: tuple[Rig, Path]) -> None:
+    rig, folder = opened
+    lower, upper = (folder / 'profile_Coding' / name for name in ('key2.txt', 'KEY2.TXT'))
+    lower.rename(upper)
+    old = upper.read_bytes()
+    _reopen(rig, folder)
+    _edit_key(rig, 1, 'STRING newer')
+    rig.ok(SAVE)
+    assert _questions(rig) == []
+    lower.write_bytes(old)
+    rig.edit_first_key('STRING again')
+    rig.ok(SAVE, CANCEL)
+    assert 'key2.txt (edited)' in _questions(rig)[0].lower()
+    assert lower.read_bytes() == old
+
+
+def test_a_restored_folder_is_asked_about_when_the_case_of_its_name_changed(opened: tuple[Rig, Path]) -> None:
+    rig, folder = opened
+    before = (folder / MINE).read_bytes()
+    rig.ok({'name': 'rename_profile', 'new_name': 'coding'})
+    rig.ok(SAVE)
+    rig.ok({'name': 'remove_profile'})
+    rig.ok(SAVE)
+    assert _questions(rig) == []
+    (folder / MINE).parent.mkdir()
+    (folder / MINE).write_bytes(before)
+    rig.ok(SAVE, CANCEL)
+    assert f'{MINE} (added)' in _questions(rig)[0]
+    assert (folder / MINE).read_bytes() == before
+
+
 def test_the_same_change_on_both_sides_asks_nothing(opened: tuple[Rig, Path]) -> None:
     rig, folder = opened
     rig.edit_first_key('STRING same')
@@ -278,6 +348,78 @@ def test_an_edit_while_a_save_question_is_open_is_asked_about(rig: Rig, title: s
     texts = _questions(rig)
     assert len(texts) == (1 if title == PREVIEW_TITLE else 2)
     assert MINE in texts[-1]
+
+
+def _after_each_backup(monkeypatch: pytest.MonkeyPatch, *changes: Callable[[], object]) -> None:
+    """Run the next of ``changes`` right after Save copied the folder to the backup."""
+    back_up = device_backup.back_up_device_tree
+    left = list(changes)
+
+    def then_change(root: str, destination: str, target: str) -> device_backup.DeviceBackup:
+        done = back_up(root, destination, target)
+        if left:
+            left.pop(0)()
+        return done
+
+    monkeypatch.setattr(device_backup, 'back_up_device_tree', then_change)
+
+
+def test_an_edit_during_the_backup_is_asked_about_and_backed_up(
+    opened: tuple[Rig, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, folder = opened
+    later = b'STRING later\n'
+    rig.edit_first_key()
+    mine = folder / MINE
+    _after_each_backup(monkeypatch, lambda: mine.write_bytes(OUTSIDE), lambda: mine.write_bytes(later))
+    rig.ok(SAVE)
+    assert [MINE in text for text in _questions(rig)] == [True, True]
+    assert {OUTSIDE, later} <= set(_backups_of(rig, MINE))
+    assert mine.read_bytes() not in {OUTSIDE, later}
+    assert rig.state()['unsaved'] is False
+
+
+def test_cancel_after_an_edit_during_the_backup_writes_nothing(
+    opened: tuple[Rig, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, folder = opened
+    rig.edit_first_key()
+    before = _snapshot(folder)
+    _after_each_backup(monkeypatch, lambda: (folder / MINE).write_bytes(OUTSIDE))
+    rig.ok(SAVE, CANCEL)
+    assert len(_questions(rig)) == 1
+    assert _snapshot(folder) == {**before, MINE: OUTSIDE}
+    assert rig.state()['unsaved'] is True
+
+
+def test_a_version_the_app_knows_that_comes_back_during_the_backup_is_backed_up_too(
+    opened: tuple[Rig, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, folder = opened
+    known = (folder / MINE).read_bytes()
+    (folder / MINE).write_bytes(OUTSIDE)
+    rig.edit_first_key()
+    _after_each_backup(monkeypatch, lambda: (folder / MINE).write_bytes(known))
+    rig.ok(SAVE)
+    assert len(_questions(rig)) == 1
+    assert {OUTSIDE, known} <= set(_backups_of(rig, MINE))
+
+
+def test_a_folder_picked_when_connect_finds_no_pad_is_guarded(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    rig = _pad_rig(tmp_path, make_peer, scan=[])
+    folder = rig.side.target
+    answer = rig.peer.answer
+
+    def pick(qid: int, value: object) -> None:
+        answer(qid, str(folder) if rig.asked[-1][0] == 'askdirectory' else value)
+
+    rig.peer.answer = pick
+    rig.ok({'name': 'connect'})
+    assert rig.state()['root_path'] == str(folder)
+    _edit(folder)
+    rig.edit_first_key()
+    rig.ok(SAVE, CANCEL)
+    assert THEIRS in _questions(rig)[0]
 
 
 def test_commit_saves_over_an_outside_edit_only_after_the_question(rig: Rig, other: Path) -> None:

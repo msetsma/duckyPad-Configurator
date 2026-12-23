@@ -73,6 +73,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     state = make_session(device=device, settings=settings, profiles=old_profiles, root_path='E:/')
     old_report = state.skipped_on_load.report
     state.saved = old_saved = take_snapshot([], settings)
+    state.disk = old_disk = ({'profile_info.txt': 'old digest'},)
     gui = SelectFails(error=AttributeError, scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
     run = make_connect_run(tmp_path, gui, state, has_unsaved_changes=lambda: False)
     with pytest.raises(AttributeError, match='no row'):
@@ -88,6 +89,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     assert state.settings.user_header_line_list is old_header
     assert state.skipped_on_load.report is old_report
     assert state.saved is old_saved
+    assert state.disk is old_disk
     assert gui.calls.count('ui_reset') == 3
 
 
