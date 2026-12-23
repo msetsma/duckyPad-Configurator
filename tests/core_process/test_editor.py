@@ -94,7 +94,9 @@ class Ui:
 def make_ui(tmp_path: Path) -> Iterator[Callable[..., Ui]]:
     peers: list[Peer] = []
 
-    def make(tree: str = 'pro_typical', *, pro: bool = True) -> Ui:
+    def make(tree: str | None = None, *, pro: bool = True) -> Ui:
+        """A core with ``tree`` open, as the model it is for (dpc-7yv): a Pro tree, or with ``pro`` False a 2020's."""
+        tree = tree or ('pro_typical' if pro else 'dp20_typical')
         target = tmp_path / f'{tree}_{len(peers)}'
         shutil.copytree(TREES / tree, target)
 
@@ -104,7 +106,7 @@ def make_ui(tmp_path: Path) -> Iterator[Callable[..., Ui]]:
         peers.append(Peer(build=build))
         ui = Ui(peers[-1])
         ui.peer.hello()
-        ui.ok('open_folder', (True, pro), path=str(target))  # made for a Pro; to use on a Pro or a 2020
+        ui.ok('open_folder', (pro,), path=str(target))  # the "made from" answer
         return ui
 
     yield make
@@ -156,7 +158,7 @@ def test_on_a_2020_the_key_numbers_limits_and_slots_are_the_2020_ones(make_ui: C
     state = ui.state
     assert (state['device_model'], state['max_profiles'], state['key_name_limit']) == ('dp20', 31, 'dp20')
     keys = ui.slots()
-    assert (keys[0]['number'], keys[4]['number'], keys[3]['number'], keys[20]['number']) == (1, 4, None, None)
+    assert (keys[0]['number'], keys[4]['number'], keys[18]['number']) == (1, 4, 15)
     assert 3 not in state['visible_slots']
     assert 20 not in state['visible_slots']
     reply = ui.cmd('select_key', slot=3)  # Pro column 4: not on a 2020's grid
@@ -287,7 +289,7 @@ def test_profile_settings(make_ui: Callable[..., Ui]) -> None:
     profile = ui.ok('set_halfstep', upper=False, lower=True)['profile']
     assert (profile['upper_halfstep'], profile['lower_halfstep']) == (False, True)
     ui.ok('set_halfstep', upper=True, lower=True)
-    assert ui.asked == [('askyesno', None), ('askyesno', None)]  # no half-step notice
+    assert ui.asked == [('askyesno', None)]  # the model question only: no half-step notice
     state = ui.ok('set_landscape', value=False)
     assert (state['profile']['landscape'], state['key_name_limit']) == (False, 'portrait')
     assert ui.cmd('set_profile_color', color='#12345')['error']['code'] == 'bad_message'
@@ -437,13 +439,16 @@ def test_key_config_commands(make_ui: Callable[..., Ui]) -> None:
 def test_on_a_2020_the_name_box_takes_line_one_and_the_key_keeps_its_line_two(make_ui: Callable[..., Ui]) -> None:
     """K3 (B50): the box shows line 1 only; a second typed line is dropped, the key's own line 2 stays."""
     ui = make_ui(pro=False)
-    state = ui.ok('select_key', slot=0)
-    assert (state['key_name_limit'], state['key_editor']['name_text']) == ('dp20', 'Copy')
+    state = ui.ok('select_key', slot=1)  # 2020 key 2: "K2", line 2 "Second"
+    assert (state['key_name_limit'], state['key_editor']['name_text']) == ('dp20', 'K2')
     ui.name('Mute\nLoud')
-    assert (ui.key(0).name, ui.key(0).name_line2) == ('Mute', 'Text')
-    ui.ok('select_key', slot=2)
+    assert (ui.key(1).name, ui.key(1).name_line2) == ('Mute', 'Second')
+    ui.ok('select_profile', index=1)  # Photoshop: keys 1 and 15 only
+    ui.ok('select_key', slot=1)
     ui.name('New\nTwo')
-    assert (ui.key(2).name, ui.key(2).name_line2) == ('New', '')  # a new key has no line 2
+    new = ui.app.session.profiles[1].keylist[1]
+    assert new is not None
+    assert (new.name, new.name_line2) == ('New', '')  # a new key has no line 2
 
 
 def test_a_drag_swaps_two_slots_and_selects_the_destination(make_ui: Callable[..., Ui]) -> None:

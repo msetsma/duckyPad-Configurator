@@ -19,6 +19,7 @@ from dpconfig.adapters import profile_store
 from dpconfig.adapters.load_report import LoadReport, LostLine, SkippedPath, SkipReason
 from dpconfig.domain import sync_plan
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain.domain_errors import ProfileLoadError
 from dpconfig.service_layer import load_notice
 
 
@@ -176,8 +177,8 @@ def test_sub_folder_does_not_end_the_profile_scan(tmp_path: Path) -> None:
     assert _report(root).protected_paths == frozenset({'profile_P/key7.txt'})
 
 
-def test_2020_tree_keys_dropped_by_the_layout_conversion_are_kept(tmp_path: Path) -> None:
-    """A 2020 tree's key 16 has no Pro slot: it is not in the model, so its files are protected."""
+def test_a_tree_with_key_16_is_a_pros_and_a_2020_load_refuses_it(tmp_path: Path) -> None:
+    """dpc-7yv: a 2020 has keys 1 to 15, so a ``z16`` line tells the tree is a Pro's; a 2020 load refuses it."""
     root = _write(
         tmp_path,
         {
@@ -187,9 +188,8 @@ def test_2020_tree_keys_dropped_by_the_layout_conversion_are_kept(tmp_path: Path
             'profile_P/key16.txt': '',
         },
     )
-    assert _report(root, is_dir_for_dp24=False).skipped == (
-        SkippedPath('profile_P/key16.txt', SkipReason.KEY_NOT_LOADED),
-    )
+    with pytest.raises(ProfileLoadError, match='profile P has key 16'):
+        _report(root, is_dir_for_dp24=False)
     assert _report(root, is_dir_for_dp24=True).is_empty
 
 

@@ -58,8 +58,8 @@ class Cores:
     def load(self, *, pro: bool = True) -> Ui:
         ui = self.start()
         target = self.root / f'target_{len(self.peers)}'
-        shutil.copytree(TREES / 'pro_typical', target)
-        ui.ok('open_folder', (True, pro), path=str(target))
+        shutil.copytree(TREES / ('pro_typical' if pro else 'dp20_typical'), target)
+        ui.ok('open_folder', (pro,), path=str(target))  # the tree's own model (dpc-7yv)
         return ui
 
     def files(self) -> list[str]:

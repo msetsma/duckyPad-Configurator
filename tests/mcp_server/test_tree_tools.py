@@ -277,7 +277,10 @@ def test_write_key_refuses_config_lines_it_would_lose(ws: Workspace) -> None:
 def test_write_key_refuses_a_pro_tree_read_as_a_2020(ws: Workspace) -> None:
     files = {'profile_info.txt': '1 Work\n', 'profile_Work/config.txt': 'z1 a\nz20 b\n', 'profile_Work/key20.txt': 'X'}
     write_files(_tree(ws), files)
-    _refused(lambda: tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER'), DP20), match='Check the model')
+    _refused(
+        lambda: tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER'), DP20),
+        match='for a duckyPad Pro, not a duckyPad 2020',
+    )
     assert tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER'), PRO)['ok'] is True
 
 

@@ -52,7 +52,7 @@ def test_a_gone_ui_at_a_save_question_that_goes_on_writing_cancels_the_save(
         return peers[-1]
 
     side = _side(tmp_path, 'core', scenario)
-    first = before.steps_with_questions[0]
+    first = save if index == len(before.asked) else before.steps_with_questions[0]  # Save's first question
     core = _run_core(side, scenario.answers[:index], capture, gone_at=index, how=how, first_asking_step=first)
     assert core.order()[-1] == at or how == 'failed_write'
     assert core.files == before.files
@@ -76,26 +76,21 @@ def _open(peer: Peer, side: Side, cid: int, answers: Sequence[object]) -> list[d
 
 
 @pytest.mark.parametrize('how', ['new_hello', 'refused_hello', 'end_of_input', 'malformed_answer'])
-@pytest.mark.parametrize('at', ['made_from', 'use_on'])
 def test_a_model_question_without_an_answer_keeps_the_previous_target(
-    tmp_path: Path, make_peer: Callable[..., Peer], at: str, how: str
+    tmp_path: Path, make_peer: Callable[..., Peer], how: str
 ) -> None:
     """No means the duckyPad 2020 here, so a gone UI must not answer No: the load is cancelled (B6 keeps the target).
 
-    The first Open loads the folder as a Pro folder for a Pro; the second one loses its UI at a model question.
+    The first Open loads the folder as a Pro; the second one loses its UI at the model question.
     """
     side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
     peer = make_peer(build=_core_build(side))
     peer.hello()
-    assert _open(peer, side, 1, [True, True])[-1]['ok'] is True
+    assert _open(peer, side, 1, [True])[-1]['ok'] is True
     session = peer.core.app.session
     before = _model(session, side)
     peer.send({'type': 'cmd', 'id': 2, 'command': {'name': 'open_folder', 'path': str(side.target)}})
-    made_from = peer.recv_until_type('question')
-    question = made_from
-    if at == 'use_on':
-        peer.answer(made_from['id'], False)  # a 2020 folder, to be sure the answer below decides nothing
-        question = peer.recv_until_type('question')
+    question = peer.recv_until_type('question')
     assert question['kind'] == 'askyesno'
     match how:
         case 'new_hello':

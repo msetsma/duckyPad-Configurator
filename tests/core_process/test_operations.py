@@ -483,6 +483,7 @@ class CoreRun:  # gate: mutable: the peer's record of one run
     answers: list[object]
     gone_at: int | None = None
     how: str = ''
+    first_asking_step: int = 0  # a failed write breaks stdout only from this step on
     asked: list[tuple[str, str | None, str | None]] = field(default_factory=list)
     steps: list[int] = field(default_factory=list)
     statuses: list[str] = field(default_factory=list)
@@ -531,7 +532,8 @@ class CoreRun:  # gate: mutable: the peer's record of one run
         if index == self.gone_at and self.how == 'malformed':
             self.peer.send({'type': 'answer', 'id': message['id'], 'value': {'not': 'an answer'}})
             return
-        if self.gone_at is not None and index + 1 == self.gone_at and self.how == 'failed_write':
+        breaks_here = self.steps[-1] >= self.first_asking_step
+        if self.gone_at is not None and index + 1 == self.gone_at and self.how == 'failed_write' and breaks_here:
             self.peer.break_stdout()  # the write of the next question fails
             self.peer.answer(message['id'], self._answer(index, message['kind']))
             self.finish_without_end_of_input()
@@ -576,17 +578,17 @@ def _run_core(
     how: str = '',
     first_asking_step: int = 0,
 ) -> Outcome:
-    """The steps as messages. A failed write at the first question breaks stdout before ``first_asking_step``."""
+    """The steps as messages. A failed write at the first question of ``first_asking_step`` breaks stdout before it."""
     peer = make_peer(build=_core_build(side))
     peer.hello()
-    run = CoreRun(side, peer, list(answers), gone_at, how)
+    run = CoreRun(side, peer, list(answers), gone_at, how, first_asking_step)
     for cid, step in enumerate(side.scenario.steps, start=1):
         if run.ended:
             break
         if step.action == 'touch':
             _write(side.target, {step.args[0]: KEY})
             continue
-        if gone_at == 0 and how == 'failed_write' and cid - 1 == first_asking_step:
+        if gone_at == len(run.asked) and how == 'failed_write' and cid - 1 == first_asking_step:
             peer.break_stdout()
             run.submit(cid, step)
             run.finish_without_end_of_input()
