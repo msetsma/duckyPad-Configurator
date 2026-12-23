@@ -60,6 +60,7 @@ from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import (
     connect_flow,
     connect_prompts,
+    disk_guard,
     dropped_keys,
     fw_gate,
     load_notice,
@@ -85,6 +86,7 @@ NOTICE = ('showwarning', load_notice.NOTICE_TITLE)
 DROPPED = ('askyesno_warning', dropped_keys.DROPPED_TITLE)
 DELETE = ('askyesno_warning', profile_delete_confirm.CONFIRM_TITLE)
 STALE = ('askyesno_warning', stale_key_files.STALE_TITLE)
+DISK_CHANGED = ('askyesno_warning', disk_guard.DISK_CHANGED_TITLE)
 UNSAVED = ('askyesno_warning', connect_prompts.UNSAVED_TITLE)
 PICK = ('pick_device', 'Select a duckyPad')
 INFO = ('askokcancel', 'Info')
@@ -150,8 +152,8 @@ SCENARIOS = {
             Step('touch', ('profile_Gone/key1.txt',)),
             Step('save'),
         ),
-        answers=(True, False, True, None, True, True),
-        order=(MADE_FROM, USE_ON, DROPPED, NOTICE, DELETE, STALE),
+        answers=(True, False, True, None, True, True, True),
+        order=(MADE_FROM, USE_ON, DROPPED, NOTICE, DELETE, STALE, DISK_CHANGED),
     ),
     'open_with_unsaved_edits': Scenario(
         tree=_tree('pro_typical'),

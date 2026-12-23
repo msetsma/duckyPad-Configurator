@@ -24,7 +24,7 @@ from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
-from dpconfig.service_layer.session import SavedModel, Session
+from dpconfig.service_layer.session import KnownFiles, SavedModel, Session
 from dpconfig.service_layer.ui_ports import GRID_ERRORS, Buttons, ChoiceUnansweredError, ConnectPorts, DeviceInfo
 
 
@@ -106,6 +106,7 @@ def select_root_folder(
     state.skipped_on_load.loaded(loaded.report)
     state.settings.user_header_line_list = loaded.user_header
     state.folder_is_pro = is_dir_for_dp24
+    state.disk = (loaded.files,)
     state.mark_saved()
 
     ports.grid.ui_reset()
@@ -124,6 +125,7 @@ class _ModelBefore:
     user_header: list[str]
     skipped: SkippedOnLoad
     saved: SavedModel
+    disk: KnownFiles
     folder_is_pro: bool
 
 
@@ -134,6 +136,7 @@ def _capture_model(state: Session) -> _ModelBefore:
         user_header=state.settings.user_header_line_list,
         skipped=copy.copy(state.skipped_on_load),
         saved=state.saved,
+        disk=state.disk,
         folder_is_pro=state.folder_is_pro,
     )
 
@@ -154,6 +157,7 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     state.settings.user_header_line_list = before.user_header
     state.skipped_on_load = before.skipped
     state.saved = before.saved
+    state.disk = before.disk
     state.folder_is_pro = before.folder_is_pro
     ports.grid.ui_reset()
 

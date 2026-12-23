@@ -22,6 +22,7 @@ from src_paths import SRC
 
 from core_process.core_support import CORE_MESSAGE
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL
+from dpconfig.service_layer.disk_guard import DISK_CHANGED_TITLE
 
 
 TIMEOUT_S = 60
@@ -126,6 +127,11 @@ def test_a_save_in_its_writes_refuses_commands_and_outlives_end_of_input(tmp_pat
     preview = child.recv()
     assert preview['kind'] == 'save_preview'
     child.send({'type': 'answer', 'id': preview['id'], 'value': True})
+    changed = child.recv()
+    while changed['type'] != 'question':
+        changed = child.recv()
+    assert changed['title'] == DISK_CHANGED_TITLE  # profile_Gone came from outside the app (dpc-267)
+    child.send({'type': 'answer', 'id': changed['id'], 'value': True})
     _wait_for(tmp_path / 'gate.reached')
 
     child.send({'type': 'cmd', 'id': 3, 'command': {'name': 'connect'}})

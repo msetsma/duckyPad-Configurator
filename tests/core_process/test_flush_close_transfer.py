@@ -25,7 +25,7 @@ from dpconfig.entrypoints.core_process.core import Core, build_core
 from dpconfig.entrypoints.core_process.operations import EXPORT_TITLE, NOTHING_TO_TRANSFER_TEXT
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
-from dpconfig.service_layer import close_flow, export_flow, startup_checks
+from dpconfig.service_layer import close_flow, disk_guard, export_flow, startup_checks
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
@@ -281,6 +281,9 @@ def test_close_is_refused_while_an_operation_runs(rig: Rig) -> None:
     preview = rig.peer.recv_until_type('question')
     assert preview['kind'] == 'save_preview'
     rig.peer.answer(preview['id'], True)
+    changed = rig.peer.recv_until_type('question')  # profile_Gone came from outside the app (dpc-267)
+    assert changed['title'] == disk_guard.DISK_CHANGED_TITLE
+    rig.peer.answer(changed['id'], True)
     assert rig.peer.recv_until_reply(7)[-1]['ok'] is True
 
 

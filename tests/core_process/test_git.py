@@ -44,8 +44,8 @@ def _git(folder: Path, *args: str) -> str:
 
 
 @pytest.fixture
-def rig(tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch) -> Rig:
-    """A folder open as a Pro's, with no repository."""
+def git_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Git with the test's own settings only."""
     for name in _git(tmp_path, 'rev-parse', '--local-env-vars').split():
         monkeypatch.delenv(name, raising=False)  # a Git hook sets GIT_DIR: the tests would write to that repository
     monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', '1')
@@ -53,6 +53,12 @@ def rig(tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.Monk
     settings = [setting.split('=') for setting in CONFIG]
     for name, value in (*settings, ('init.defaultBranch', 'main')):
         _git(tmp_path, 'config', '--global', name, value)
+
+
+@pytest.fixture
+def rig(git_settings: None, tmp_path: Path, make_peer: Callable[..., Peer]) -> Rig:
+    """A folder open as a Pro's, with no repository."""
+    del git_settings
     side = _side(tmp_path, 'core', Scenario(tree=_tree('pro_typical'), steps=(), answers=(), order=()))
     peer = make_peer(build=_build(side, []))
     peer.hello()

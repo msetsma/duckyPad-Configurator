@@ -21,6 +21,7 @@ from datetime import datetime
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Protocol
 
+from dpconfig.adapters.disk_files import DiskFiles
 from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
@@ -240,6 +241,7 @@ class SaveDeps:
     """The folders, device layer, sync and tree and zip storage Save and import call.
 
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
+    ``read_files(folder)`` lists its profile files, to find what changed on disk outside the app (dpc-267).
     ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
     ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
     ``clock`` gives the seconds Save logs per step (F16, ``step_timer``); ``step_started(step)`` hears each such
@@ -257,6 +259,7 @@ class SaveDeps:
     linked_profiles: Callable[[str], Sequence[str]]
     linked_files: Callable[[str, SaveScope], Sequence[str]]
     plan_sync: Callable[[str, str, frozenset[str]], SyncPlan]
+    read_files: Callable[[str], DiskFiles]
     apply_sync: Callable[[SyncPlan, DuckyPadDevice, ProgressCallback | None], object]
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
