@@ -58,7 +58,7 @@ Assert what a user sees, and click the button the page shows. A question with `b
 const core = new FakeCore();
 core.saveSetup = { ...core.saveSetup, staleKeyFiles: ['profile_Shortcuts/key3.txt'] };
 render(<App transport={core} />);
-// ... Open folder: answer 'Open as Pro', then 'Use on Pro'; edit; Save ...
+// ... Open folder: answer 'Open as Pro'; edit; Save ...
 expect(core.sent).toContainEqual(expect.objectContaining({ type: 'answer', value: false }));
 ```
 
