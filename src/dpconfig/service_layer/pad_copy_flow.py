@@ -13,8 +13,9 @@ Filling the copy from P (cases A and D) is a plain tree write and a local sync, 
 compiles and none of Save's refusals run, so a pad that would not Save still opens, to be fixed in its
 copy. A copy case A made and could not fill is removed again. An unlinked copy picked for the pad is
 linked (its folder renamed, the serial written) only once Connect opens it or fills it. A copy whose files
-do not load, or whose ``pad.json`` is missing or unreadable, stops Connect with a message before any question,
-and is left as it is.
+do not load, or whose ``pad.json`` is missing or unreadable, stops Connect with a message before ``ask_diff``,
+and is left as it is. So does the open copy when it was not linked yet and could be this pad's: ``unlinked``
+no longer lists it, and Connect would make a second copy beside it.
 
 The copy that is open already keeps its model and its unsaved edits, unless a pull changed its files and they
 did not load (``Session.saved`` None): Connect then loads it again. Opening another copy, or replacing
@@ -281,7 +282,20 @@ def _fill_copy(ports: PadCopyPorts, scratch: Session, copy: PadCopy) -> PadCopy 
     return ports.store.write_record(copy, record.model_copy(update={'last_deploy': last}))
 
 
-def _choose_copy(ports: PadCopyPorts, model: PadModel, serial: str) -> PadCopy | None:
+def _check_open_unlinked(session: Session, ports: PadCopyPorts, model: PadModel) -> None:
+    """Raise ``PadCopyError`` when the open copy is of ``model``, not linked, and its ``pad.json`` is unreadable now.
+
+    Its folder moved away, or another copy or folder opened, ends that.
+    """
+    opened = session.pad_copy
+    if opened is None or opened.record is None or opened.record.serial is not None or opened.record.model != model:
+        return
+    for copy in ports.store.list():
+        if copy.folder == opened.folder:
+            _record_of(copy)
+
+
+def _choose_copy(session: Session, ports: PadCopyPorts, model: PadModel, serial: str) -> PadCopy | None:
     """The pad's copy: found, or the unlinked one the owner picks; None for none (make it). Raises on Cancel.
 
     A picked copy is linked only once Connect goes on with it (``_linked``), so a later Cancel changes nothing.
@@ -289,6 +303,7 @@ def _choose_copy(ports: PadCopyPorts, model: PadModel, serial: str) -> PadCopy |
     copy = ports.store.find(model, serial)
     if copy is not None:
         return copy
+    _check_open_unlinked(session, ports, model)
     unlinked = ports.store.unlinked(model)
     if not unlinked:
         return None
@@ -379,7 +394,7 @@ def _case_d(session: Session, ports: PadCopyPorts, pad: _Pad, copy: PadCopy, dif
 
 
 def _open_pad(session: Session, ports: PadCopyPorts, pad: _Pad) -> None:
-    copy = _choose_copy(ports, pad.model, pad.serial)
+    copy = _choose_copy(session, ports, pad.model, pad.serial)
     if copy is None:
         _case_a(session, ports, pad)
         return
