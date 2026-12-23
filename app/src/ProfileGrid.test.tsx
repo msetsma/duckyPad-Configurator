@@ -209,6 +209,27 @@ describe('drag to swap (G8, G19)', () => {
     expect(copy.closest('li')).not.toHaveClass('dragged');
   });
 
+  it('a press while the last command has no reply yet drags once the reply is in (dpc-3ws)', () => {
+    const { send, rerender } = setup({}, true);
+    const source = slot('Key 1, Copy');
+    const target = slot('Key 6, empty');
+    drag(source, target);
+    expect(source.closest('li')).not.toHaveClass('dragged');
+    rerender(<ProfileGrid state={STATE} profile={PROFILE} disabled={false} send={send} />);
+    fireEvent.pointerMove(target, { buttons: 1, clientX: 61, clientY: 61 });
+    expect(source.closest('li')).toHaveClass('dragged');
+    fireEvent.pointerUp(target, { clientX: 61, clientY: 61 });
+    expect(send.mock.calls).toEqual([[{ name: 'move_key', source: 0, destination: 5 }]]);
+  });
+
+  it('a drag that never sees the reply drops nothing', () => {
+    const { send } = setup({}, true);
+    const target = slot('Key 6, empty');
+    drag(slot('Key 1, Copy'), target);
+    fireEvent.pointerUp(target, { clientX: 60, clientY: 60 });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('Escape cancels a drag, and the click of its release is not sent', async () => {
     const { send } = setup();
     const source = slot('Key 1, Copy');
