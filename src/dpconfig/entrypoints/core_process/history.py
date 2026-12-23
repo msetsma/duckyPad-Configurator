@@ -9,7 +9,9 @@ Text typed into one key coalesces: a name or script edit of the same slot right 
 empty slot by its first letters is one) joins the step before it, so one undo outside the code editor takes a new
 key away whole. Inside the code editor Ctrl+Z stays the editor's own text undo.
 
-A load (another folder, a pad, a pad copy) makes a new ``Session``: the history of the old one is dropped.
+A load (another folder, a pad, a pad copy, a pull) replaces the list ``Session.profiles``; an edit, an undo and a
+Save change that list in place, and a load that fails puts it back. So the history belongs to that list: ``follow``
+drops the steps once another list is the model, and no load has to clear them (dpc-5be).
 ``State.history`` tells the page what Undo and Redo would do.
 """
 
@@ -46,7 +48,6 @@ from dpconfig.entrypoints.core_process.protocol import (
 )
 from dpconfig.entrypoints.core_process.snippet_records import InsertSnippet
 from dpconfig.service_layer.model_snapshot import ModelSnapshot
-from dpconfig.service_layer.session import Session
 
 
 __all__ = ['LABELS', 'MAX_STEPS', 'NEW_KEY_LABEL', 'History', 'Snapshot', 'Step', 'Where', 'text_slot']
@@ -123,20 +124,20 @@ def text_slot(command: Record) -> tuple[int, int] | None:
     return None
 
 
-class History:  # gate: mutable: the undo and redo lists of one session; flow thread only
-    """The undo and redo steps of one ``Session``."""
+class History:  # gate: mutable: the undo and redo lists of the loaded model; flow thread only
+    """The undo and redo steps of one loaded model: the list ``Session.profiles`` as the last load made it."""
 
-    __slots__ = ('_redo', '_session', '_undo')
+    __slots__ = ('_profiles', '_redo', '_undo')
 
     def __init__(self) -> None:
-        self._session: Session | None = None
+        self._profiles: list[dp_profile] | None = None
         self._undo: list[Step] = []
         self._redo: list[Step] = []
 
-    def follow(self, session: Session) -> None:
-        """Drop the history of another session: a load started over."""
-        if session is not self._session:
-            self._session = session
+    def follow(self, profiles: list[dp_profile]) -> None:
+        """Drop the steps of another list than ``profiles``, the model now: a load replaced it."""
+        if profiles is not self._profiles:
+            self._profiles = profiles
             self.clear()
 
     def clear(self) -> None:
@@ -174,8 +175,9 @@ class History:  # gate: mutable: the undo and redo lists of one session; flow th
     def push_undo(self, step: Step) -> None:
         self._undo.append(step)
 
-    def view(self) -> EditHistory:
-        """``State.history``."""
+    def view(self, profiles: list[dp_profile]) -> EditHistory:
+        """``State.history`` while ``profiles`` is the model."""
+        self.follow(profiles)
         return EditHistory(
             undo=self._undo[-1].label if self._undo else None, redo=self._redo[-1].label if self._redo else None
         )

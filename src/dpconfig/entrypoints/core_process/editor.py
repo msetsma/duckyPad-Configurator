@@ -179,7 +179,7 @@ class Editor:
         """Run ``handler`` and keep the model before it as an undo step when the model changed."""
         session = self.app.session
         history = self.view.history
-        history.follow(session)
+        history.follow(session.profiles)
         slot = text_slot(command)
         before_model = take_snapshot(session.profiles, session.settings)
         where = self._where()
@@ -206,7 +206,7 @@ class Editor:
         """Put the model back as it was before the last edit and select where that edit was."""
         del command
         history = self.view.history
-        history.follow(self.app.session)
+        history.follow(self.app.session.profiles)
         step = history.pop_undo()
         if step is None or step.before is None:
             raise InvalidCommandError(NOTHING_TO_UNDO_TEXT)
@@ -221,7 +221,7 @@ class Editor:
         """Do the last undone edit again and select where it was."""
         del command
         history = self.view.history
-        history.follow(self.app.session)
+        history.follow(self.app.session.profiles)
         step = history.pop_redo()
         if step is None or step.before is None:
             raise InvalidCommandError(NOTHING_TO_REDO_TEXT)

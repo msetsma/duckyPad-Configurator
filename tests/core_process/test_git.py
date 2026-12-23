@@ -356,11 +356,13 @@ def test_a_pull_that_stops_half_way_loads_the_files_it_replaced(
 def test_pull_warns_about_unsaved_edits_and_forgets_the_undo_steps(rig: Rig, other: Path) -> None:
     _publish(other)
     rig.edit_first_key('STRING unsaved')
-    assert rig.state()['history']['undo']
+    rig.ok({'name': 'rename_profile', 'new_name': 'Before'})
+    rig.ok({'name': 'undo'})
+    assert rig.state()['history'] == {'undo': 'edit script', 'redo': 'rename profile'}
     rig.asked.clear()
     rig.ok({'name': 'git_pull'})
     assert 'unsaved edits in the app will be lost' in str(rig.asked[0][2])
-    assert not rig.state()['history']['undo']
+    assert rig.state()['history'] == {'undo': None, 'redo': None}
 
 
 def test_a_2020_folder_saved_for_a_pro_opens_again_as_a_pro(rig: Rig, tmp_path: Path) -> None:
