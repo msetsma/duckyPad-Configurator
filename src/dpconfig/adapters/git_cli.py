@@ -59,6 +59,7 @@ _STATUS_FLAGS = (
 )
 # Git's cleanup deletes old objects that no index uses, and it would look at the private index, not at the user's.
 _NO_CLEANUP = ('-c', 'gc.auto=0', '-c', 'maintenance.auto=false')
+_STAGE_ALL = ('add', '--all', '--', '.')
 _REPLACE_TRIES = 20
 _REPLACE_WAIT_S = 0.05
 _LOCAL_TIMEOUT_S = 60
@@ -194,12 +195,14 @@ def _staged_only(folder: str, status: GitStatus) -> tuple[str, ...]:
 
 
 def _publish(folder: str, private: Path, index: Path) -> None:
-    """Put ``private`` in place of ``index`` after a commit, with the committed version of every file in ``folder``.
+    """Put ``private`` in place of ``index`` after a commit.
 
-    A hook can commit other text than was staged, and without the reset that text would look staged.
+    A hook can change and commit files after they were staged, so stage again: the old text would look like the user's.
+    A reset would do more: it drops what the commit left staged, such as a file mode or a skip-worktree file.
     Windows refuses to replace a file while another program reads it, so try for a second.
     """
-    _run(folder, 'reset', '--quiet', '--', '.', index=private)
+    private.with_name(f'{private.name}.lock').unlink(missing_ok=True)  # a Git that was stopped can leave it
+    _run(folder, *_STAGE_ALL, index=private)
     for left in reversed(range(_REPLACE_TRIES)):
         try:
             private.replace(index)
@@ -269,7 +272,7 @@ class SystemGit:
             if index.exists():
                 shutil.copy2(index, private)  # with its time: Git uses it to find files changed just after staging
             try:
-                _run(folder, 'add', '--all', '--', '.', index=private)
+                _run(folder, *_STAGE_ALL, index=private)
                 _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S, index=private)
             except GitError:
                 if _head(folder) != before.head:  # Git was stopped after it had committed

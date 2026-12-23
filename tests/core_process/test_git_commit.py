@@ -314,7 +314,7 @@ def test_the_command_in_the_refusal_works_as_written(repo: Path) -> None:
 def test_the_advice_never_undoes_a_commit_the_app_did_not_finish(repo: Path) -> None:
     """The app was killed during a hook: Git committed, but the index still holds the version before."""
     old = _index(repo).read_bytes()
-    _write(repo / 'a.txt', 'two\n')
+    _write(repo / 'a.txt', 'second\n')  # another length: Git may not see a change of the same size in the same second
     _git(repo, 'commit', '--all', '-m', 'Second')
     _index(repo).write_bytes(old)
     with pytest.raises(GitError) as refused:
@@ -323,4 +323,44 @@ def test_the_advice_never_undoes_a_commit_the_app_did_not_finish(repo: Path) -> 
     assert 'older than the last commit' in str(refused.value)
     _git(repo, *_advice(repo).split()[1:])
     assert _git(repo, 'status', '--porcelain') == ''
-    assert _git(repo, 'show', 'HEAD:a.txt') == 'two'
+    assert _git(repo, 'show', 'HEAD:a.txt') == 'second'
+
+
+def test_a_commit_keeps_a_staged_version_git_does_not_compare_with_the_disk(repo: Path) -> None:
+    _write(repo / 'a.txt', 'staged\n')
+    _git(repo, 'add', 'a.txt')
+    _git(repo, 'update-index', '--skip-worktree', 'a.txt')
+    _write(repo / 'a.txt', 'on disk\n')
+    _write(repo / 'b.txt', 'two\n')
+    SystemGit().commit(str(repo), 'Second')
+    assert _git(repo, 'show', '--name-only', '--format=') == 'b.txt'
+    assert _git(repo, 'show', ':a.txt') == 'staged'
+
+
+@pytest.mark.parametrize('changed', ['a.txt', 'b.txt'])
+def test_a_commit_keeps_a_staged_mode(repo: Path, changed: str) -> None:
+    _git(repo, 'config', 'core.filemode', 'false')
+    _write(repo / changed, 'two\n')
+    _git(repo, 'add', '.')
+    _git(repo, 'update-index', '--chmod=+x', 'a.txt')
+    SystemGit().commit(str(repo), 'Second')
+    assert _git(repo, 'ls-files', '--stage', 'a.txt').startswith('100755')
+
+
+def test_a_new_file_that_a_hook_commits_is_not_listed_as_changed(repo: Path) -> None:
+    _hook(repo, 'echo made > made.txt; git add made.txt')
+    _write(repo / 'a.txt', 'two\n')
+    SystemGit().commit(str(repo), 'Second')
+    assert _git(repo, 'show', 'HEAD:made.txt') == 'made'
+    assert _git(repo, 'status', '--porcelain') == ''
+
+
+def test_a_lock_left_by_a_stopped_git_does_not_hide_the_time_limit(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _hook(repo, ': > "$GIT_INDEX_FILE.lock"; sleep 20', 'post-commit')
+    _write(repo / 'a.txt', 'two\n')
+    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
+    with pytest.raises(GitError, match='longer than 3 seconds'):
+        SystemGit().commit(str(repo), 'Second')
+    assert _git(repo, 'log', '-1', '--format=%s') == 'Second'
+    assert _git(repo, 'status', '--porcelain') == ''
+    assert _left(repo) == []
