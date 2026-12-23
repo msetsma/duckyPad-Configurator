@@ -14,7 +14,8 @@ a gone target cancels Save; B175: a Pro's drive is found again by its label), re
 (B108, B110), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), show the final plan's changes to
 ``SaveDeps.preview`` when one is given (F21; False cancels Save), look a Pro's drive up by its label
-again and stop when it is no longer at the planned path (B189), copy
+again and stop when it is no longer at the planned path (B189), ask before it overwrites or deletes a file that
+changed on disk outside the app (dpc-267, ``disk_guard``; No cancels), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), switch the rebooted duckyPad to the profile the caller names (F13; a failure is only logged),
@@ -71,6 +72,7 @@ from dpconfig.domain.save_scope import make_save_scope
 from dpconfig.domain.sync_plan import SyncPlan, renamed_dirs
 from dpconfig.service_layer import (
     compile_service,
+    disk_guard,
     dropped_keys,
     load_notice,
     profile_delete_confirm,
@@ -542,12 +544,17 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     if not to_copy and not _previewed(ports, plan):
         ports.status.set('Save cancelled')
         return
-    if not _same_target(state, ports) or not back_up_device(state, ports, plan):
+    if not _same_target(state, ports):
+        return
+    disk_after = disk_guard.confirm_overwrite(state, ports, plan)
+    if disk_after is None or not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
+    state.disk = (*state.disk, *disk_after)
     state.skipped_on_load.sync_started(plan, written, deps.file_job)
     with _step(deps, 'sync'):
         deps.apply_sync(plan, state.device, deps.progress)
+    state.disk = disk_after
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops), deps.file_job)
     _reboot_device(state, ports, this_backup_path, protected)
     state.folder_is_pro = state.device.device_type == state.device.dp24

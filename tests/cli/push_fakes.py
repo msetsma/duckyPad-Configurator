@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from dpconfig.adapters import check_update, device_backup, link_check, profile_store, profile_transfer
+from dpconfig.adapters import check_update, device_backup, disk_files, link_check, profile_store, profile_transfer
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
@@ -123,6 +123,7 @@ class FakePad:
             linked_profiles=link_check.linked_profile_dirs,
             linked_files=link_check.linked_files,
             plan_sync=file_sync.plan_sync,
+            read_files=disk_files.read_files,
             apply_sync=self._apply_sync,
             refresh_hid_mirror=lambda dump, backup, protected: self._record('mirror'),
             progress=ui.progress,

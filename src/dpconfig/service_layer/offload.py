@@ -89,6 +89,7 @@ def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
             linked_profiles=_offloaded(deps.linked_profiles, jobs),
             linked_files=_offloaded(deps.linked_files, jobs),
             plan_sync=_offloaded(deps.plan_sync, jobs),
+            read_files=_offloaded(deps.read_files, jobs),
             free_backup_path=_offloaded(deps.free_backup_path, jobs),
             back_up_tree=_offloaded(deps.back_up_tree, jobs),
             apply_sync=apply_sync,

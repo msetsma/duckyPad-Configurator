@@ -11,14 +11,14 @@ from dpconfig.domain.profile_names import name_key
 from dpconfig.domain.sync_plan import STATE_SPS_NAME, is_duckypad_file, is_protected
 
 
-__all__ = ['KEY_FILE', 'SaveScope', 'make_save_scope']
+__all__ = ['KEY_FILE', 'SaveScope', 'file_key', 'make_save_scope']
 
 KEY_FILE = re.compile(r'key(?P<number>\d+)(?P<release>-release)?\.(?:txt|dsb)')
 
 _KEY_FILE_SUFFIXES = ('.txt', '.dsb', '-release.txt', '-release.dsb')
 
 
-def _file_key(rel_path: str) -> str:
+def file_key(rel_path: str) -> str:
     """Equal for two paths that may be one file: no case, and no dots or spaces after the folder name (B120)."""
     top, slash, rest = rel_path.partition('/')
     return f'{name_key(top)}{slash}{rest}'.casefold()
@@ -29,7 +29,7 @@ class SaveScope:
     """The model's profile ``folders``, the ``files`` it owns and the ``protected`` paths the sync never deletes (B4).
 
     Paths are relative to the target, with '/' separators. ``files`` is
-    ``_file_key`` texts: on FAT and NTFS a write to ``key1.txt`` lands in ``KEY1.TXT``.
+    ``file_key`` texts: on FAT and NTFS a write to ``key1.txt`` lands in ``KEY1.TXT``.
     """
 
     folders: frozenset[str]
@@ -41,7 +41,7 @@ class SaveScope:
         top, _, rest = rel_path.partition('/')
         if not is_duckypad_file(top):
             return False
-        if _file_key(rel_path) in self.files:
+        if file_key(rel_path) in self.files:
             return True
         if is_protected(rel_path, self.protected):
             return self._is_deleted_in_skipped_folder(top, rest)
@@ -54,7 +54,7 @@ class SaveScope:
 
         Key files, after a question (``stale_key_files``), and the state file (B149).
         """
-        is_model_folder = _file_key(top) in {_file_key(folder) for folder in self.folders}
+        is_model_folder = file_key(top) in {file_key(folder) for folder in self.folders}
         return (
             top in self.protected
             and is_model_folder
@@ -87,6 +87,6 @@ def make_save_scope(
     files = [*root_files, *(path for profile in profiles for path in _profile_files(profile, device_type))]
     return SaveScope(
         folders=frozenset(f'profile_{profile.name}' for profile in profiles),
-        files=frozenset(_file_key(path) for path in files),
+        files=frozenset(file_key(path) for path in files),
         protected=protected,
     )

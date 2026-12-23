@@ -16,6 +16,9 @@ load; Save then writes the copy, not a pad. ``pad`` is the info of the copy's pa
 Deploy found it (None: not seen since the copy opened), and ``pad_changed`` is True after a Connect found the
 pad changed since the last Deploy and the owner kept the copy, until the next Deploy ends well.
 
+``disk`` holds the folder's files as the app last read or wrote them (dpc-267, ``disk_guard``): one record after a
+load or a Save, one more for each Save that stopped in its sync, which leaves old and new files; empty before a load.
+
 F5: ``folder_is_pro`` tells which model's key numbers the files at ``root_path`` use: the answer given at the load,
 then the target model once a Save wrote them.
 """
@@ -24,6 +27,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from dpconfig.adapters.disk_files import DiskFiles
 from dpconfig.adapters.pad_copy_store import PadCopy
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
@@ -32,7 +36,9 @@ from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.model_snapshot import ModelSnapshot, take_snapshot
 
 
-__all__ = ['SavedModel', 'Session', 'TargetUnknown']
+__all__ = ['KnownFiles', 'SavedModel', 'Session', 'TargetUnknown']
+
+KnownFiles = tuple[DiskFiles, ...]
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,7 @@ class Session:
     __slots__ = (
         'clipboard',
         'device',
+        'disk',
         'folder_is_pro',
         'loads',
         'pad',
@@ -76,6 +83,7 @@ class Session:
         self.root_path = root_path
         self.skipped_on_load = skipped_on_load
         self.saved: SavedModel = None
+        self.disk: KnownFiles = ()
         self.clipboard: KeyClip | None = None
         self.pad_copy: PadCopy | None = None
         self.pad: Mapping[str, Any] | None = None

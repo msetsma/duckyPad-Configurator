@@ -17,6 +17,7 @@ from functools import partial
 from dpconfig.adapters import (
     backup_retention,
     device_backup,
+    disk_files,
     dp20_dumpsd,
     hid_find,
     hid_op,
@@ -100,6 +101,7 @@ def save_deps(ui: SaveUi, config: AppConfig) -> SaveDeps:
         linked_profiles=link_check.linked_profile_dirs,
         linked_files=link_check.linked_files,
         plan_sync=file_sync.plan_sync,
+        read_files=disk_files.read_files,
         apply_sync=file_sync.apply_sync,
         refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),
         progress=ui.progress,

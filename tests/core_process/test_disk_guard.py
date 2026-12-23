@@ -12,19 +12,20 @@ import pytest
 from core_process import test_git
 from core_process.core_support import Peer
 from core_process.test_flush_close_transfer import Rig, _build
-from core_process.test_git import _git, _publish
-from core_process.test_operations import Scenario, _side, _snapshot, _tree
+from core_process.test_git import _git, _open, _publish
+from core_process.test_operations import Scenario, _side, _snapshot, _tree, set_key
 from core_process.test_pad_copies import _copy, _rig as _pad_rig
 from dpconfig.adapters import sync_exec
 from dpconfig.domain.file_op import DpFileOp
-from dpconfig.service_layer import git_flow
+from dpconfig.service_layer import disk_guard, git_flow, stale_key_files
 from dpconfig.service_layer.save_changes import PREVIEW_TITLE
 
 
+git_settings = test_git.git_settings
 rig = test_git.rig
 other = test_git.other
 
-TITLE = 'Files changed on disk'
+TITLE = disk_guard.DISK_CHANGED_TITLE
 MINE = 'profile_Coding/key1.txt'  # the key ``edit_first_key`` changes in the app
 THEIRS = 'profile_Media/key1.txt'
 OUTSIDE = b'STRING outside\n'
@@ -47,12 +48,8 @@ def opened(request: pytest.FixtureRequest, tmp_path: Path, make_peer: Callable[.
         rig.ok({'name': 'connect'})
         rig.asked.clear()
         return rig, _copy(rig)
-    side = _side(tmp_path, 'core', Scenario(tree=_tree('pro_typical'), steps=(), answers=(), order=()))
-    peer = make_peer(build=_build(side, []))
-    peer.hello()
-    rig = Rig(side, peer)
-    rig.open()
-    return rig, side.target
+    rig = _open_tree(tmp_path, make_peer, _tree('pro_typical'))
+    return rig, rig.side.target
 
 
 def _edit(folder: Path) -> None:
@@ -145,7 +142,63 @@ def test_line_endings_and_build_output_are_no_change(opened: tuple[Rig, Path]) -
     (folder / 'profile_Coding/.DS_Store').write_bytes(b'x')
     rig.edit_first_key('STRING again')
     rig.ok(SAVE)
+    (folder / 'profile_Coding/.DS_Store').write_bytes(b'y')
+    rig.ok({'name': 'remove_profile'})
+    rig.ok(SAVE)
     assert _questions(rig) == []
+
+
+def test_a_file_restored_after_save_deleted_it_is_asked_about(opened: tuple[Rig, Path]) -> None:
+    rig, folder = opened
+    before = (folder / THEIRS).read_bytes()
+    rig.ok({'name': 'select_profile', 'index': 1})
+    rig.ok({'name': 'remove_profile'})
+    rig.ok(SAVE)
+    assert _questions(rig) == []
+    (folder / THEIRS).parent.mkdir()
+    (folder / THEIRS).write_bytes(before)
+    rig.ok(SAVE, CANCEL)
+    assert f'{THEIRS} (added)' in _questions(rig)[0]
+
+
+def _open_tree(tmp_path: Path, make_peer: Callable[..., Peer], tree: dict[str, bytes]) -> Rig:
+    side = _side(tmp_path, 'core', Scenario(tree=tree, steps=(), answers=(), order=()))
+    peer = make_peer(build=_build(side, []))
+    peer.hello()
+    rig = Rig(side, peer)
+    rig.open()
+    return rig
+
+
+def test_file_name_case_and_a_folder_the_load_left_out_ask_nothing(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    tree = _tree('pro_typical')
+    tree['profile_Coding/KEY2.TXT'] = tree.pop('profile_Coding/key2.txt')
+    tree['Profile_coding2/key1.txt'] = OUTSIDE
+    rig = _open_tree(tmp_path, make_peer, tree)
+    for text in ('STRING one', 'STRING two'):
+        rig.edit_first_key(text)
+        rig.ok(SAVE)
+    assert _questions(rig) == []
+    assert (rig.side.target / 'Profile_coding2/key1.txt').read_bytes() == OUTSIDE
+
+
+def test_an_old_key_file_in_a_folder_save_renamed_asks_only_its_own_question(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    tree = _tree('pro_typical')
+    orphan = 'profile_Coding/key19-release.txt'
+    assert not any(path.startswith('profile_Coding/key19') for path in tree)
+    rig = _open_tree(tmp_path, make_peer, {**tree, orphan: OUTSIDE})
+    rig.ok({'name': 'rename_profile', 'new_name': 'coding'})
+    rig.ok(SAVE)
+    set_key(rig.peer.core.app.session, 18, 'New', 'STRING new')
+    rig.asked.clear()
+    rig.ok(SAVE)
+    assert stale_key_files.STALE_TITLE in [title for _kind, title, _text in rig.asked]
+    assert _questions(rig) == []
+    assert not (rig.side.target / orphan).exists()
 
 
 def test_the_same_change_on_both_sides_asks_nothing(opened: tuple[Rig, Path]) -> None:
@@ -258,4 +311,37 @@ def test_a_save_after_a_pull_asks_nothing(rig: Rig, other: Path) -> None:
     rig.ok({'name': 'git_pull'})
     rig.edit_first_key()
     rig.ok(SAVE)
+    assert _questions(rig) == []
+
+
+def test_commit_after_a_pull_in_a_terminal_asks_before_it_puts_the_old_text_back(
+    git_settings: None, opened: tuple[Rig, Path]
+) -> None:
+    del git_settings
+    rig, folder = opened
+    rig.ok({'name': 'git_init'})
+    rig.ok({'name': 'git_commit', 'message': 'First'})
+    _git(folder, 'switch', '-c', 'remote')
+    _edit(folder)
+    _git(folder, 'commit', '--all', '-m', 'Afar')
+    _git(folder, 'switch', 'main')
+    rig.edit_first_key()
+    _git(folder, 'merge', '--ff-only', 'remote')
+    rig.asked.clear()
+    rig.ok({'name': 'git_commit', 'message': 'Mine'}, CANCEL)
+    assert f'{THEIRS} (edited)' in _questions(rig)[0]
+    assert (folder / THEIRS).read_bytes() == OUTSIDE
+    assert _git(folder, 'log', '-1', '--format=%s') == 'Afar'
+
+
+def test_a_clone_with_crlf_files_asks_nothing(rig: Rig, other: Path, tmp_path: Path) -> None:
+    del other
+    _git(tmp_path, 'clone', '--config', 'core.autocrlf=true', 'remote.git', 'windows')
+    clone = tmp_path / 'windows'
+    assert b'\r\n' in (clone / THEIRS).read_bytes()
+    _open(rig, clone, True, True)
+    for text in ('STRING one', 'STRING two'):
+        rig.edit_first_key(text)
+        rig.ok(SAVE)
+        _git(clone, 'checkout', 'HEAD', '--', THEIRS)  # CRLF again
     assert _questions(rig) == []

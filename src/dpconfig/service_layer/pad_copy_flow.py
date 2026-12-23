@@ -185,6 +185,7 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     session.settings.user_header_line_list = scratch.settings.user_header_line_list
     session.skipped_on_load = scratch.skipped_on_load
     session.saved = scratch.saved
+    session.disk = scratch.disk
     session.folder_is_pro = scratch.folder_is_pro
     session.open_copy(None)
     ports.status.set('Selected: ' + scratch.root_path)
