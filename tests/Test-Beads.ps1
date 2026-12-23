@@ -39,8 +39,9 @@ function Invoke-Contenders([string[]]$Paths, [string[]]$Arguments) {
         $info.CreateNoWindow = $true
         $info.RedirectStandardOutput = $true
         $info.RedirectStandardError = $true
-        foreach ($arg in @('--actor', "worker/$(Split-Path $dir -Leaf)") + $Arguments) {
-            $info.ArgumentList.Add($arg)
+        $actor = "worker/$(Split-Path $dir -Leaf)"
+        foreach ($arg in @('--actor', $actor) + $Arguments) {
+            $info.ArgumentList.Add($arg.Replace('<actor>', $actor))
         }
         $process = [Diagnostics.Process]::Start($info)
         [pscustomobject]@{Process=$process; Out=$process.StandardOutput.ReadToEndAsync(); Err=$process.StandardError.ReadToEndAsync()}
@@ -51,10 +52,10 @@ function Invoke-Contenders([string[]]$Paths, [string[]]$Arguments) {
         $job.Process.Dispose()
     }
 }
-function Confirm-Rejection([string[]]$Arguments, [string]$Name, [int]$ExitCode = 1) {
+function Confirm-Rejection([string[]]$Arguments, [string]$Name, [int]$ExitCode = 1, [string]$Reason = 'assignee|assigned|claim|revision') {
     $PSNativeCommandUseErrorActionPreference = $false
     $message = & $bd @Arguments 2>&1 | Out-String
-    Confirm-Result ($LASTEXITCODE -eq $ExitCode -and $message -match 'assignee|assigned|claim|revision') $Name
+    Confirm-Result ($LASTEXITCODE -eq $ExitCode -and $message -match $Reason) $Name
 }
 $savedEnv = Get-ChildItem Env: | Where-Object Name -Match '^(BEADS_|BD_|DOLT_|GIT_|PATH$)'
 $parent = (Resolve-Path ([IO.Path]::GetTempPath())).Path
@@ -172,6 +173,37 @@ try {
     Confirm-Result (@($excluded | Where-Object { $_ -in $allReady }).Count -eq 6) 'Unfiltered ready includes work outside the code task'
     $code = & $bd ready --unassigned --exclude-type epic --exclude-label owner,owner-only --exclude-label device,compiler-fork,firmware-fork --json | ConvertFrom-Json
     Confirm-Result (!(Compare-Object ($ids + $child) $code.id)) 'Code queue contains only the five eligible tasks'
+
+    # Runs the takeover command written in PRIME.md. Each refusal leaves every other guard satisfied.
+    function Get-Takeover([string]$Id) {
+        $revision = (& $bd show $Id --json | ConvertFrom-Json)[0].revision
+        $command = [regex]::Match((Get-Content -Raw .beads/PRIME.md), '`bd --actor "<actor>" (update [^`]*-a "<actor>"[^`]*)`').Groups[1].Value
+        [regex]::Matches($command, '"[^"]*"|\S+').Value.Trim('"').Replace('<id>',$Id).Replace('<old>','stopped').Replace('<revision>',"$revision")
+    }
+    $lost = & $bd create 'Abandoned work' -t task -d 'Synthetic issue' --silent
+    & $bd --actor stopped update $lost --claim | Out-Null
+    $unguarded = @(Get-Takeover $lost | Where-Object { $_ -notin '--if-assignee','stopped' })
+    Confirm-Rejection (@('--actor','rescuer') + $unguarded) 'Takeover needs --if-assignee' 1 'cannot reassign'
+    $stale = Get-Takeover $lost
+    & $bd --actor stopped update $lost --append-notes 'Still working' | Out-Null
+    Confirm-Rejection (@('--actor','rescuer') + $stale) 'Takeover refuses a changed revision' 13 'revision mismatch'
+    & $bd --actor stopped update $lost --status blocked | Out-Null
+    Confirm-Rejection (@('--actor','rescuer') + (Get-Takeover $lost)) 'Takeover refuses a changed status' 13 'status mismatch'
+    & $bd --actor stopped update $lost --status in_progress | Out-Null
+    & $bd --actor stopped unclaim $lost | Out-Null
+    & $bd --actor other update $lost --claim | Out-Null
+    Confirm-Rejection (@('--actor','rescuer') + (Get-Takeover $lost)) 'Takeover refuses a changed assignee' 13 'assignee mismatch'
+    & $bd --actor other unclaim $lost | Out-Null
+    & $bd --actor stopped update $lost --claim | Out-Null
+    $race = Invoke-Contenders $workers[0..1] (Get-Takeover $lost)
+    $issue = (& $bd show $lost --json | ConvertFrom-Json)[0]
+    Confirm-Result ((($race.Code | Sort-Object) -join ',') -eq '0,13') 'One winner between two simultaneous takeovers'
+    $rescuer = "worker/$(Split-Path $workers[$race[0].Code -eq 0 ? 0 : 1] -Leaf)"
+    Confirm-Result ($issue.assignee -ceq $rescuer -and $issue.status -eq 'in_progress' -and
+        $issue.notes -cmatch "Owner approved recovery from stopped to $rescuer`$") 'The winner holds the claim and the note names both sides'
+    Confirm-Rejection @('--actor','stopped','close',$lost) 'The previous worker cannot close a recovered claim'
+    & $bd --actor $rescuer close $lost --reason 'Test merge' --if-revision $issue.revision | Out-Null
+    Confirm-Result ((& $bd show $lost --json | ConvertFrom-Json)[0].status -eq 'closed') 'The new holder closes a recovered claim as usual'
 } finally {
     Pop-Location
     foreach ($key in 'GIT_CONFIG_GLOBAL','GIT_ALLOW_PROTOCOL','GIT_CONFIG_NOSYSTEM','BD_DISABLE_METRICS','BD_DISABLE_EVENT_FLUSH') {

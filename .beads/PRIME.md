@@ -23,10 +23,11 @@ Sync with `bd sync --remote origin`. Sync is authorized here. If it fails or rep
 
 ## Finish or release
 
-Use your original claim name: your task branch, or the branch named in your handoff note when you resume. Never take a name from the `assignee` field or copy another worker's identity. Only recover an abandoned claim with the owner's approval.
+Use your original claim name: your task branch, or the branch named in your handoff note when you resume. Never take a name from the `assignee` field or copy another worker's identity.
 
 - After confirming the PR merged, run `bd show <id> --json`. Stop unless `assignee` is exactly `<actor>` and `status` is `in_progress`. Then run `bd --actor "<actor>" close <id> --reason "PR #n" --if-revision <revision>` with the `revision` from that output.
 - To give up work, leave a note and run `bd --actor "<actor>" unclaim <id> --if-assignee "<actor>"`.
+- Recover an abandoned claim only after the owner approves this issue and names `<old>`. Check the old thread, worktree and branch, and stop unless they confirm that the worker stopped. `--if-revision` does not show that. Use a new branch as `<actor>`, never `<old>`. On one computer only, sync, read `bd show <id> --json`, then run `bd --actor "<actor>" update <id> --if-assignee "<old>" --if-status in_progress --if-revision <revision> -a "<actor>" --append-notes "Owner approved recovery from <old> to <actor>"`. If refused, stop. Confirm that you are the assignee, then sync again. From then on, every session resumes as `<actor>`, whatever older notes say.
 
 **Before leaving any session**, run `bd sync --remote origin` after the last issue change, including notes, new bugs and open PR handoffs. Report any unsynced changes.
 
