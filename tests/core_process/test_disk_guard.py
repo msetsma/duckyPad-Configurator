@@ -269,8 +269,8 @@ def test_a_file_respelled_outside_keeps_no_record_of_its_old_text(opened: tuple[
     lower.write_bytes(old)
     _reopen(rig, folder)
     _edit_key(rig, 1, 'STRING same')
+    upper.replace(lower)
     lower.write_bytes(made)
-    upper.rename(lower)
     rig.ok(SAVE)
     assert _questions(rig) == []
     lower.write_bytes(old)
