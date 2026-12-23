@@ -168,15 +168,15 @@ class Editor:
         def run(command: Record) -> object:
             if not self.view.editable:
                 raise InvalidCommandError(NOTHING_TO_EDIT_TEXT)
-            label = LABELS.get(type(command))
-            if label is None:
-                return handler(command)
-            return self._recorded(handler, command, label)
+            return self.recorded(handler, command)
 
         return run
 
-    def _recorded(self, handler: Callable[[Any], object], command: Record, label: str) -> object:
-        """Run ``handler`` and keep the model before it as an undo step when the model changed."""
+    def recorded(self, handler: Callable[[Any], object], command: Record) -> object:
+        """Run ``handler``; for a command of ``history.LABELS`` keep the model before it as an undo step when it changed."""
+        label = LABELS.get(type(command))
+        if label is None:
+            return handler(command)
         session = self.app.session
         history = self.view.history
         history.follow(session.profiles)
