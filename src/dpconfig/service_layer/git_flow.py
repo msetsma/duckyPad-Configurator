@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from dpconfig.adapters.git_cli import GitCli
-from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.domain_errors import GitError, GitLockedError
 from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines, without_secrets
 from dpconfig.domain.model_fit import model_name
 from dpconfig.service_layer.session import Session
@@ -29,11 +29,14 @@ PASSWORDS_TEXT = (
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
 NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, so nothing was pulled.'
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
-HALF_PULLED_TEXT = (
-    'The pull stopped part way. Git now takes the {count} file(s) it already replaced for your own changes, '
-    'and refuses to pull until they are gone. Close any program that has these files open, run this command in a '
-    'terminal, then press Pull again. It moves only these files into a Git stash, so nothing is lost:'
-    '\n\n{command}'
+HALF_PULLED_TEXT = 'Git refuses to pull again until these files are as they were before the pull:'
+STASH_TEXT = (
+    'Open a terminal in the profile folder and run the command below. It sets the replaced files aside in a Git stash.'
+    '\ngit stash push --include-untracked'
+)
+DISCARD_TEXT = (
+    'In your Git program, discard the changes to only the files listed above. '
+    'The other changed files are your own: leave them as they are.'
 )
 NO_CHANGES_TEXT = 'Nothing to commit'
 PULL_TITLE = 'Pull these changes?'
@@ -178,10 +181,8 @@ def pull(session: Session, ports: GitPorts) -> None:
         after = _look_again(session, ports, status.root)
         if after and replace(after, last_commit=None) == replace(before, last_commit=None):
             raise
-        half_pulled = tuple(path for path in after.changed if path not in before.changed) if after else ()
-        loaded = (PARTLY_TEXT,) if _reload(ports) else ()
-        way_out = (_half_pulled_text(status.root, half_pulled),) if half_pulled else ()
-        raise GitError('\n\n'.join((str(e), *loaded, *way_out))) from e
+        said = _stopped_text(e, before, after, incoming) if after else str(e)
+        raise GitError(f'{said}\n\n{PARTLY_TEXT}' if _reload(ports) else said) from e
     if _reload(ports):
         ports.status.set(f'Pulled {len(incoming)} changed file(s)')
 
@@ -193,11 +194,25 @@ def _look_again(session: Session, ports: GitPorts, root: str) -> GitStatus | Non
         return None  # Git cannot tell, so the files on disk may differ
 
 
-def _half_pulled_text(root: str, paths: tuple[str, ...]) -> str:
-    """How to get back to where a pull works. A stash, as it can be undone if one of the files was the user's after all."""
-    names = ' '.join(f'"{path}"' for path in paths)
-    command = f'git -C "{root}" stash push --include-untracked -- {names}'
-    return HALF_PULLED_TEXT.format(count=len(paths), command=command)
+def _stopped_text(error: GitError, before: GitStatus, after: GitStatus, incoming: tuple[str, ...]) -> str:
+    """What Git said, then the steps back to where a pull works, in the order that they work.
+
+    No file name goes into a command: a shell runs ``$(...)`` in a name that came from the remote.
+    """
+    new = set(after.changed) - set(before.changed)
+    replaced = tuple(name for name in incoming if name in new or name.removesuffix(' (deleted)') in new)
+    if not replaced:
+        return str(error)
+    locked = isinstance(error, GitLockedError)
+    steps = (
+        *((f'If no other Git program is running, delete this file:\n{error.lock}',) if locked else ()),
+        'Close every program that has files of this folder open.',
+        STASH_TEXT if len(replaced) == len(after.changed) else DISCARD_TEXT,
+        'Press Pull again.',
+    )
+    numbered = (f'{number}. {step}' for number, step in enumerate(steps, 1))
+    reason = error.reason if locked else str(error)
+    return '\n\n'.join((reason, f'{HALF_PULLED_TEXT}\n{listed(replaced)}', *numbered))
 
 
 def _reload(ports: GitPorts) -> bool:
