@@ -264,10 +264,10 @@ def test_the_remote_name_never_shows_credentials(url: str, name: tuple[str, bool
 def test_status_text() -> None:
     entry = '1 .M N... 100644 100644 100644 aa bb profile_My Pad/key1.txt'
     output = f'# branch.oid aa\0# branch.head (detached)\0# branch.ab +2 -3\0{entry}\0? new file.txt\0'
-    status = parse_status(output, '/r')
+    status = parse_status(output, '/r', {'profile_My Pad/key1.txt'})
     assert (status.branch, status.ahead, status.behind) == (None, 2, 3)
     assert status.changed == ('new file.txt', 'profile_My Pad/key1.txt')
-    unborn = parse_status('# branch.oid (initial)\0# branch.head main\0', '/r')
+    unborn = parse_status('# branch.oid (initial)\0# branch.head main\0', '/r', ())
     assert replace(unborn, root='') == replace(unborn, root='', has_commits=False, branch='main')
 
 

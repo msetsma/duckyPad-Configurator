@@ -13,6 +13,7 @@ import tempfile
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, replace
+from itertools import batched
 from pathlib import Path
 from time import sleep
 from typing import Protocol
@@ -37,6 +38,7 @@ _KILL_WAIT_S = 5
 _INDEX_WAITS_S = (0.05, 0.1, 0.2, 0.3, 0.4)  # another program holds the index or its lock only for a moment
 _NETWORK_TIMEOUT_S = 180  # long enough to sign in to GitHub in the window Git opens
 _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started from Finder does not have these on PATH
+_PATHS_PER_CALL = 100  # Windows limits the length of a command line
 _REPO_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX')
 
 
@@ -133,6 +135,24 @@ def _once_free[T](step: Callable[[], T], *errors: type[Exception]) -> T:
     return step()
 
 
+def _differing(folder: str) -> frozenset[str]:
+    """The files in ``folder`` whose content is not the staged one, line endings converted as the config says."""
+    flags = ('--name-only', '--no-relative', '--no-renames', '--ignore-submodules=dirty', '-z')
+    return frozenset(_run(folder, '--no-optional-locks', 'diff', *flags, '--', '.').split('\0'))
+
+
+def _refresh_same(folder: str) -> None:
+    """Make Git see that the files Save wrote with other line endings only are unchanged: a merge refuses to replace them.
+
+    ``git add`` stages the content that is staged already; ``git update-index --refresh`` stops at the new file size.
+    """
+    modified = _run(folder, 'ls-files', '--modified', '--full-name', '-z', '--', '.').split('\0')
+    same = sorted(set(modified) - _differing(folder) - {''})
+    for paths in batched(same, _PATHS_PER_CALL, strict=False):
+        # With core.safecrlf Git would refuse to add them.
+        _run(folder, '-c', 'core.safecrlf=false', 'add', '--', *(f':(top,literal){path}' for path in paths))
+
+
 def _index_and_head(folder: str) -> tuple[Path, str]:
     """The index file, and the commit checked out now: empty before the first one."""
     path, *head = _run(folder, 'rev-parse', '--git-path', 'index', '--revs-only', 'HEAD').splitlines()
@@ -222,7 +242,7 @@ class SystemGit:
             '--ignore-submodules=dirty',
             '-z',
         )
-        state = parse_status(_run(folder, '--no-optional-locks', 'status', *flags, '--', '.'), root)
+        state = parse_status(_run(folder, '--no-optional-locks', 'status', *flags, '--', '.'), root, _differing(folder))
         if not state.changed and not _run(folder, 'ls-files', '--', '.'):
             raise GitError(_NO_FILES.format(root=root))
         remotes = _run(folder, 'remote').split()
@@ -267,7 +287,7 @@ class SystemGit:
             _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
         except GitError:
             try:
-                saved.put_back(added)  # lists files that differ in line endings only as changed again  # dpc-k5b
+                saved.put_back(added)
             except (OSError, GitError) as e:
                 console.warning('git: the index could not be put back: %s', e)
             raise
@@ -292,4 +312,5 @@ class SystemGit:
         )
 
     def fast_forward(self, folder: str, commit: str) -> None:
+        _refresh_same(folder)
         _run(folder, 'merge', '--ff-only', commit, timeout=_HOOK_TIMEOUT_S)

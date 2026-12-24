@@ -1,7 +1,7 @@
 """What the Git card knows of a profile folder's repository, from the text Git prints (F5, dpc-x91)."""
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 
@@ -48,9 +48,11 @@ class GitStatus:
     remote_urls: tuple[str, ...] = ()
 
 
-def parse_status(output: str, root: str) -> GitStatus:
+def parse_status(output: str, root: str, differing: Collection[str]) -> GitStatus:
     """``git status --porcelain=v2 --branch --no-renames -z`` as a ``GitStatus``; a detached HEAD has no branch.
 
+    ``differing`` holds the files whose content is not the staged one: Git also calls a file modified when only its size
+    on disk changed, as with LF in place of the CRLF of ``core.autocrlf`` (dpc-f0q).
     There are no counts when the remote branch does not exist (a clone of an empty repository, a deleted branch).
     """
     headers: dict[str, str] = {}
@@ -64,7 +66,9 @@ def parse_status(output: str, root: str) -> GitStatus:
         elif tag == '?':
             changed.append(rest)
         elif tag in _PATH_FIELD:
-            changed.append(record.split(' ', _PATH_FIELD[tag])[-1])
+            path = record.split(' ', _PATH_FIELD[tag])[-1]
+            if not rest.startswith('.M ') or path in differing:
+                changed.append(path)
             conflicts = conflicts or tag == 'u'
     branch = headers.get('branch.head')
     counts = headers.get('branch.ab')
