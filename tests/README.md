@@ -21,12 +21,18 @@ GitHub Actions is disabled on this fork. Run `bash tools/pre-push` from the root
 
 What the script runs, and when the big suites run, is in [docs/testing.md](../docs/testing.md), the source of truth for testing.
 
-To install the same checks for all worktrees of a clone, run this once in Bash. This preserves an existing hook. If you use a custom hooks directory, make sure it forwards to the repository hooks.
+To install the same checks for all worktrees of a clone, run this once in Bash. This preserves an existing hook.
 
 ```sh
 hook="$(git rev-parse --git-common-dir)/hooks/pre-push"
 mkdir -p "$(dirname "$hook")"
 test ! -e "$hook" && printf '#!/usr/bin/env bash\nexec bash tools/pre-push "$@"\n' > "$hook" && chmod +x "$hook"
+```
+
+If your global Git config sets a hooks folder (`git config --global core.hooksPath` prints it) with scripts that forward to each repository's hooks, point this clone at its own hooks instead. Git then starts the pre-push hook directly, and nothing for the hooks this clone does not have. On Windows a forwarding script for every hook costs much more than the Git command itself: two commits, two switches and a merge took 588 processes and over a minute on a busy PC, against 20 processes and about 2 seconds. The setting covers all worktrees of the clone. Set it again if you move the clone.
+
+```sh
+git config core.hooksPath "$(git rev-parse --path-format=absolute --git-common-dir)/hooks"
 ```
 
 The hook runs on the current working tree. Push from the checkout containing the changes you tested. The hook calls `tools/pre-push` of the checkout you push from, so it follows changes to the script. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
