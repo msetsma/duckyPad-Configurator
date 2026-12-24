@@ -1,21 +1,24 @@
 """The user's own ``git`` program, run on a profile folder (F5, dpc-x91).
 
-Every call is one plain Git command: Git decides what is allowed, and what it prints reaches the user as a ``GitError``.
+Every call runs plain Git commands: Git decides what is allowed, and what it prints reaches the user as a ``GitError``.
 """
 
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
+from time import sleep
 from typing import Protocol
 
 from dpconfig.adapters import text_io
+from dpconfig.adapters.console_log import console
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores, without_secrets
 
@@ -31,6 +34,7 @@ _STOPPED = (
 _LOCAL_TIMEOUT_S = 60
 _HOOK_TIMEOUT_S = 180  # a commit or merge can run hooks, or wait for the passphrase of a signing key
 _KILL_WAIT_S = 5
+_INDEX_WAITS_S = (0.05, 0.1, 0.2, 0.3, 0.4)  # another program holds the index or its lock only for a moment
 _NETWORK_TIMEOUT_S = 180  # long enough to sign in to GitHub in the window Git opens
 _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started from Finder does not have these on PATH
 _REPO_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX')
@@ -119,6 +123,87 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
     return output
 
 
+def _once_free[T](step: Callable[[], T], *errors: type[Exception]) -> T:
+    """Do ``step``, and again for about a second while another program holds the index."""
+    for wait in _INDEX_WAITS_S:
+        try:
+            return step()
+        except errors:
+            sleep(wait)
+    return step()
+
+
+def _index_and_head(folder: str) -> tuple[Path, str]:
+    """The index file, and the commit checked out now: empty before the first one."""
+    path, *head = _run(folder, 'rev-parse', '--git-path', 'index', '--revs-only', 'HEAD').splitlines()
+    return Path(folder).resolve().joinpath(path).resolve(), ''.join(head)  # Git's path starts at the real folder
+
+
+def _staged(folder: str) -> tuple[str, ...]:
+    """What the whole index holds: the mode, the content's id and the path of each file."""
+    listed = _once_free(lambda: _run(folder, 'ls-files', '--stage', '-v', '-z', '--', ':/'), GitError)
+    return tuple(listed.split('\0'))
+
+
+@dataclass(frozen=True)
+class _SavedIndex:
+    """The index before the app's own ``git add``; ``data`` is None when there was no index yet."""
+
+    folder: str
+    path: Path
+    head: str
+    staged: tuple[str, ...]
+    data: bytes | None = None
+    times: tuple[int, int] = (0, 0)
+    mode: int = 0
+
+    @classmethod
+    def of(cls, folder: str) -> '_SavedIndex':
+        path, head = _index_and_head(folder)
+        saved = cls(folder, path, head, _staged(folder))
+        try:
+            if not path.exists():
+                return saved
+            info = path.stat()
+            times = (info.st_atime_ns, info.st_mtime_ns)
+            return replace(saved, data=path.read_bytes(), times=times, mode=stat.S_IMODE(info.st_mode))
+        except OSError as e:
+            raise GitError(f"Git's index cannot be read: {e}") from e
+
+    def put_back(self, added: tuple[str, ...]) -> None:
+        """Undo ``git add``, which left ``added``, unless a commit was made or another Git staged something.
+
+        What another Git staged inside the folder before ``added`` was read cannot be told apart, and is undone too.
+        """
+        if added == self.staged:
+            return  # it only cleared files that differ in line endings only, over which Git would refuse a pull
+        _once_free(lambda: self._try_put_back(added), FileExistsError, PermissionError)
+
+    def _try_put_back(self, added: tuple[str, ...]) -> None:
+        """Like Git: a new file under Git's own lock, then a rename."""
+        lock = self.path.with_name(f'{self.path.name}.lock')
+        lock.touch(exist_ok=False)
+        replaced = False
+        try:
+            if self._is_undoable(added):
+                if self.data is None:
+                    self.path.unlink()
+                    return
+                lock.write_bytes(self.data)
+                os.utime(lock, ns=self.times)  # Git uses it to find files changed just after staging
+                lock.replace(self.path)
+                replaced = True
+                self.path.chmod(self.mode)
+        finally:
+            if not replaced:  # once it is, a lock here is another Git's
+                lock.unlink()
+
+    def _is_undoable(self, added: tuple[str, ...]) -> bool:
+        # The app stages nothing outside the folder, where paths start with "../": a change there is another Git's.
+        before, after = (tuple(entry for entry in staged if '\t../' in entry) for staged in (self.staged, added))
+        return before == after and _staged(self.folder) == added and _index_and_head(self.folder)[1] == self.head
+
+
 class SystemGit:
     """``GitCli`` over the installed Git."""
 
@@ -168,9 +253,24 @@ class SystemGit:
         return {path: text_io.read_text(Path(status.root, path)) for path in paths}
 
     def commit(self, folder: str, message: str) -> None:
-        """Commit everything in ``folder``, and nothing else of a larger repository."""
-        _run(folder, 'add', '--all', '--', '.')
-        _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
+        """Commit everything in ``folder``, and nothing else of a larger repository.
+
+        ``git add`` replaces what the user staged, so the index is put back when no commit follows.
+        """
+        saved = _SavedIndex.of(folder)
+        added = saved.staged
+        try:
+            try:
+                _run(folder, 'add', '--all', '--', '.')
+            finally:  # it can stage a part and then fail
+                added = _staged(folder)
+            _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
+        except GitError:
+            try:
+                saved.put_back(added)  # lists files that differ in line endings only as changed again  # dpc-k5b
+            except (OSError, GitError) as e:
+                console.warning('git: the index could not be put back: %s', e)
+            raise
 
     def push(self, folder: str, publish_to: str | None) -> None:
         """Push; ``publish_to`` names the remote of a branch that has no upstream yet."""
