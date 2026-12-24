@@ -92,8 +92,19 @@ def test_text_of_an_earlier_commit_is_not_named(rig: Rig, folder: Path) -> None:
     assert _commit(rig) == []
 
 
-def test_an_old_script_in_another_encoding_is_not_new_text(rig: Rig, folder: Path) -> None:
-    (folder / KEY).write_bytes('STRING caf\u00e9\n'.encode('cp1252'))
+@pytest.mark.parametrize(
+    ('before', 'now'),
+    [
+        (b'DELAY 1\n', b'STRING caf\xe9\n'),
+        (b'DELAY 1\n', b'STRING caf\xe9\nSTRING \xc3\xbcber\n'),
+        (b'STRING \x81\n', b'STRING hello\n'),
+    ],
+    ids=['cp1252', 'cp1252 and UTF-8 lines', 'a byte cp1252 lacks in the version before'],
+)
+def test_the_encoding_of_an_old_script_is_not_new_text(rig: Rig, folder: Path, before: bytes, now: bytes) -> None:
+    (folder / KEY).write_bytes(before)
+    _git(folder, 'commit', '--all', '-m', 'Before')
+    (folder / KEY).write_bytes(now)
     assert _commit(rig) == []
 
 

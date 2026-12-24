@@ -45,7 +45,7 @@ UNCHECKED_TEXT = (
     'Look at it in Git before you push.'
 )
 NOT_PUSHED_TEXT = (
-    'The commit is on this computer only. Once you push it, anyone who can see the repository can read these lines. '
+    'The app has not pushed this commit. Once it is pushed, anyone who can see the repository can read these lines. '
     'If they hold a password, undo the commit in Git before you push.'
 )
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'

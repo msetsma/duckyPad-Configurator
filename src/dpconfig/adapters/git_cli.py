@@ -97,10 +97,6 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
 
 
 def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
-    return _run_bytes(folder, *args, timeout=timeout).decode('utf-8', 'replace')
-
-
-def _run_bytes(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> bytes:
     """Git's output. It goes to files, not pipes: a helper Git leaves behind would keep a pipe open past the timeout."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
@@ -124,10 +120,9 @@ def _run_bytes(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> byte
             raise GitError(_STOPPED.format(timeout=timeout) + _LOCK_HINT) from e
         out.seek(0)
         err.seek(0)
-        output, errors = out.read(), err.read()
+        output, errors = (stream.read().decode('utf-8', 'replace') for stream in (out, err))
     if code != 0:
-        said = (errors.strip() or output.strip()).decode('utf-8', 'replace')
-        raise GitError(without_secrets(said) or f'git {args[0]} failed ({code}).')
+        raise GitError(without_secrets(errors.strip() or output.strip()) or f'git {args[0]} failed ({code}).')
     return output
 
 
@@ -303,13 +298,7 @@ class SystemGit:
         config = ('-c', 'core.quotePath=false', '-c', 'diff.suppressBlankEmpty=false')
         flags = ('-r', '--patch', '--text', '--no-renames', '--no-ext-diff', '--no-textconv', _WHOLE_FILES)
         commits = (before, 'HEAD') if before else ('--root', '--no-commit-id', 'HEAD')
-        patch = _run_bytes(folder, *config, 'diff-tree', *flags, *commits, '--', *_SCRIPT_FILES)
-        # Line by line: one old script in another encoding must not change how the others read.
-        try:
-            text = '\n'.join(text_io.decode(line) for line in patch.split(b'\n'))
-        except UnicodeDecodeError as e:
-            raise GitError(f'A script is not readable as text: {e}') from e
-        before_texts, after = parse_patch(text)
+        before_texts, after = parse_patch(_run(folder, *config, 'diff-tree', *flags, *commits, '--', *_SCRIPT_FILES))
         return before_texts, {path: text for path, text in after.items() if is_script(path)}
 
     def push(self, folder: str, publish_to: str | None) -> None:

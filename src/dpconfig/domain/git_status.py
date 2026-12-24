@@ -28,6 +28,7 @@ _TYPES_TEXT = re.compile(r'\s*(?:STRING|DEFINE)', re.IGNORECASE)
 _OPENS_BLOCK = re.compile(r'\s*STRING(?:LN)?_BLOCK\b', re.IGNORECASE)
 _ENDS_BLOCK = re.compile(r'\s*END_STRING(?:LN)?\b', re.IGNORECASE)
 _PATCH_PATH = re.compile(r'^\+\+\+ "?b/(.*?)"?\t?$', re.MULTILINE)
+_NOT_ASCII = re.compile(r'[^\x00-\x7f]+')
 _MAX_LISTED = 10
 _PATH_FIELD = {'1': 8, 'u': 10}  # the field of a "git status --porcelain=v2" record that holds the path
 
@@ -146,7 +147,8 @@ def _typed(text: str) -> Iterator[tuple[int, str]]:
         if in_block and _ENDS_BLOCK.match(line):
             in_block = False
         elif line.strip() and (in_block or _TYPES_TEXT.match(line)):
-            yield number, line.strip()
+            # An old script's letters read differently from disk and from Git, so they must not count.
+            yield number, _NOT_ASCII.sub('?', line.strip())
             in_block = in_block or _OPENS_BLOCK.match(line) is not None
 
 

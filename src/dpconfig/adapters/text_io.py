@@ -15,15 +15,7 @@ from pathlib import Path
 from typing import IO
 
 
-__all__ = [
-    'TEXT_ENCODING',
-    'decode',
-    'legacy_encoding',
-    'open_text_reader',
-    'open_text_writer',
-    'read_text',
-    'write_text',
-]
+__all__ = ['TEXT_ENCODING', 'legacy_encoding', 'open_text_reader', 'open_text_writer', 'read_text', 'write_text']
 
 TEXT_ENCODING = 'utf-8'
 _LEGACY_FALLBACK = 'cp1252'
@@ -41,8 +33,7 @@ def legacy_encoding() -> str:
     return preferred
 
 
-def decode(data: bytes) -> str:
-    """``data`` as UTF-8, else in the encoding older builds wrote with."""
+def _decode(data: bytes) -> str:
     try:
         return data.decode(TEXT_ENCODING)
     except UnicodeDecodeError:
@@ -51,7 +42,7 @@ def decode(data: bytes) -> str:
 
 def read_text(path: str | Path) -> str:
     """The whole file as text, line endings folded to ``\\n``."""
-    return io.StringIO(decode(Path(path).read_bytes()), newline=None).getvalue()
+    return io.StringIO(_decode(Path(path).read_bytes()), newline=None).getvalue()
 
 
 def open_text_reader(path: str | Path) -> io.StringIO:
