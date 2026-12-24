@@ -87,6 +87,11 @@ class LoadReport:
         return frozenset(item.path for item in self.skipped)
 
     @property
+    def unlisted_folders(self) -> frozenset[str]:
+        """The profile folders on disk that no loaded profile came from."""
+        return frozenset(item.path for item in self.skipped if item.reason is SkipReason.UNLISTED_PROFILE)
+
+    @property
     def is_empty(self) -> bool:
         """True when the load skipped nothing."""
         return not self.skipped and not self.lost_lines

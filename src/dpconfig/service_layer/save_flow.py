@@ -11,7 +11,8 @@ name too long to load (B105) or with a dot or space at its end (B120), ask befor
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save; B175: a Pro's drive is found again by its label), refuse links on that Pro drive
-(B108, B110), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
+(B108, B110), refuse to write a profile into a folder that was not loaded, or for a push ask (dpc-lrz), release the
+skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), show the final plan's changes to
 ``SaveDeps.preview`` when one is given (F21; False cancels Save), look a Pro's drive up by its label
 again and stop when it is no longer at the planned path (B189), ask before it overwrites or deletes a file that
@@ -83,7 +84,7 @@ from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.save_changes import save_changes
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.step_timer import timed
-from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, SaveDeps, SavePorts, StatusLine
+from dpconfig.service_layer.ui_ports import Buttons, ChoiceUnansweredError, SaveDeps, SavePorts, StatusLine
 
 
 __all__ = [
@@ -99,6 +100,7 @@ __all__ = [
     'MIRROR_GONE_TEXT',
     'SHOW_PROFILE_STATUS',
     'TARGET_GONE_TEXT',
+    'UNLISTED_TITLE',
     'SaveSteps',
     'ask_stale_key_files',
     'back_up_device',
@@ -156,6 +158,19 @@ MIRROR_GONE_TEXT = (
     f'{save_errors.CONNECT_STEPS}'
 )
 LINK_CHECK_FAILED_TEXT = 'Could not check the {target} before saving:\n\n{error}\n\nNothing was written to the {target}. Your edits are kept.'
+UNLISTED_TITLE = 'Profile folder in the way'
+_UNLISTED_SAVE_TEXT = (
+    'Nothing was written to the folder. Your edits are kept.\n\n'
+    'Rename your profile, then Save again. Or move the folder above somewhere else first.\n\n'
+    'To load that folder instead, add its number and name to profile_info.txt, then open the profiles again. '
+    'That drops your unsaved edits.'
+)
+_UNLISTED_PUSH_TEXT = (
+    'If an earlier write to this {target} stopped part way, it left them, and it is safe to go on.\n\n'
+    'If not, cancel, rename your profile, then try again. Going on replaces files in these folders. '
+    'The files as they are now go to the backup folder first.'
+)
+_UNLISTED_BUTTONS = Buttons(yes='Replace', no='Cancel', danger=True)
 IMPORT_CLASH_TEXT = (
     'A profile named "{name}" already exists (names that differ only in case or trailing dots count as the same).'
     '\n\nRename or remove it, then import again.'
@@ -280,6 +295,35 @@ def has_linked_profiles(state: Session, ports: SavePorts) -> bool:
     ports.dialogs.showerror('Error', text)
     ports.status.set('Save cancelled')
     return True
+
+
+def _unlisted_text(folders: Sequence[str]) -> str:
+    listed = '\n'.join(profile_delete_confirm.listed_names(folders))
+    return (
+        f'These folders hold a profile that the app did not load, and one of your profiles has the same name:\n{listed}'
+        '\n\nUpper and lower case count as the same.'
+    )
+
+
+def _may_write_folders(state: Session, ports: SavePorts, model_root: str, *, is_push: bool) -> bool:
+    """dpc-lrz: False (after a dialog) when Save must stop: a profile would go into a folder that was not loaded.
+
+    A push asks instead: a push that stopped leaves such folders, and only another one completes them.
+    """
+    folders = state.skipped_on_load.foreign_folders(state.root_path, model_root, ports.deps.file_job)
+    if not folders:
+        return True
+    if is_push:
+        target = profile_delete_confirm.target_name(state.device)
+        text = f'{_unlisted_text(folders)}\n\n{_UNLISTED_PUSH_TEXT.format(target=target)}'
+        allowed = ports.dialogs.askyesno_warning(UNLISTED_TITLE, text, buttons=_UNLISTED_BUTTONS)
+    else:
+        paths = [str(Path(state.root_path) / name) for name in folders]
+        ports.dialogs.showerror(UNLISTED_TITLE, f'{_unlisted_text(paths)}\n\n{_UNLISTED_SAVE_TEXT}')
+        allowed = False
+    if not allowed:
+        ports.status.set('Save cancelled')
+    return allowed
 
 
 def _holds_at_most(limit: int) -> str:
@@ -522,11 +566,13 @@ def show_profile(state: Session, ports: SavePorts, name: str | None) -> None:
         console.warning('show_profile %r: %s', name, e)
 
 
-def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, profile_name: str | None) -> None:
+def _sync_to_target(
+    state: Session, ports: SavePorts, this_backup_path: str, profile_name: str | None, *, is_push: bool
+) -> None:
     deps = ports.deps
-    if not _ready_target(state, ports):
+    if not _ready_target(state, ports) or (_target_may_move(state) and has_linked_profiles(state, ports)):
         return
-    if _target_may_move(state) and has_linked_profiles(state, ports):
+    if not _may_write_folders(state, ports, this_backup_path, is_push=is_push):
         return
     written = state.skipped_on_load.written_over(state.root_path, deps.file_job)
     protected = state.skipped_on_load.report.protected_paths - written
@@ -582,14 +628,20 @@ def prune_backups(state: Session, ports: SavePorts, this_backup_path: str) -> No
 
 
 def save_click(
-    state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS, profile_name: str | None = None
+    state: Session,
+    ports: SavePorts,
+    steps: SaveSteps = DEFAULT_STEPS,
+    profile_name: str | None = None,
+    *,
+    is_push: bool = False,
 ) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring).
 
     ``profile_name``, when given, is the profile the rebooted duckyPad then shows (F13).
+    ``is_push``: the profiles come from another folder than the target (Deploy, ``push``).
     """
     with timed(ports.deps.clock, 'save'):
-        _save(state, ports, steps, profile_name)
+        _save(state, ports, steps, profile_name, is_push=is_push)
 
 
 def _has_unsavable_profiles(state: Session, ports: SavePorts) -> bool:
@@ -602,7 +654,7 @@ def _has_unsavable_profiles(state: Session, ports: SavePorts) -> bool:
     )
 
 
-def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str | None) -> None:
+def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str | None, *, is_push: bool) -> None:
     if not _target_may_move(state) and has_linked_profiles(state, ports):
         return
     if _has_unsavable_profiles(state, ports):
@@ -616,7 +668,7 @@ def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str 
         return
     try:
         show_skipped_notice_once(state, ports)
-        _sync_to_target(state, ports, this_backup_path, profile_name)
+        _sync_to_target(state, ports, this_backup_path, profile_name, is_push=is_push)
     except ChoiceUnansweredError:
         # D17: the UI is gone at a question whose No or OK goes on writing; raised before the sync starts.
         console.info('save_click: a choice got no answer: Save cancelled')

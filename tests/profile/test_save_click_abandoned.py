@@ -3,7 +3,8 @@
 The load does not list such a folder, so the sync protects its files. The
 firmware runs every ``key<N>.dsb`` in a listed profile, so Save asks about the
 key files the model does not write. The first Save is the real plan, cut
-short; the second is the real ``save_flow.save_click`` over the port fakes.
+short; the second is a push (Deploy) through the real ``save_flow.save_click`` over
+the port fakes: a plain Save refuses such a folder (dpc-lrz).
 """
 
 from collections.abc import Mapping
@@ -17,7 +18,7 @@ from save_fakes import RecordingGui, make_save_run
 from dpconfig.adapters import profile_store, sync_exec, sync_scan
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import op_rel_path
-from dpconfig.service_layer import load_notice, stale_key_files
+from dpconfig.service_layer import load_notice, save_flow, stale_key_files
 from dpconfig.service_layer.save_flow import SaveSteps
 
 
@@ -119,7 +120,7 @@ def test_abandoned_key_is_asked_about(name: str, delete: bool, tmp_path: Path) -
         ),
         apply_sync=lambda plan, dp_device, progress: sync_exec.apply_ops_msc(plan.ops),
     )
-    run.save_click()
+    save_flow.save_click(run.state, run.ports, run.steps, is_push=True)
 
     old_key = {f'{case.abandoned}/key2.txt', f'{case.abandoned}/key2.dsb'}
     profile = case.abandoned.removeprefix('profile_')

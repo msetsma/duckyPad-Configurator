@@ -58,7 +58,8 @@ def _device(connection: str) -> DuckyPadDevice:
 
 
 def _saved(state: Session, ports: SavePorts, path: str, device: object) -> bool:
-    del state, ports, path, device
+    del state, ports, device
+    Path(path).mkdir(parents=True)
     return True
 
 

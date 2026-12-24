@@ -9,6 +9,8 @@ copied into a backup (``device_backup``).
 A Save may write over a file that the load left out (B4). When it then stops,
 ``is_written_over`` tells from the content on the target whether the write
 began. Without that proof the file may still be the user's, and stays protected.
+
+``foreign_folders`` does the same for a whole profile folder that no load took (dpc-lrz).
 """
 
 import logging
@@ -17,10 +19,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from dpconfig.domain.file_op import FileAction
-from dpconfig.domain.sync_plan import SyncPlan, op_rel_path, respell_path
+from dpconfig.domain.profile_names import same_folder
+from dpconfig.domain.sync_plan import SyncPlan, is_duckypad_file, op_rel_path, respell_path
 
 
-__all__ = ['ProtectedWrite', 'is_placeholder', 'is_written_over', 'mark_opened', 'mark_unknown', 'protected_writes']
+__all__ = [
+    'ProtectedWrite',
+    'foreign_folders',
+    'is_placeholder',
+    'is_written_over',
+    'mark_opened',
+    'mark_unknown',
+    'protected_writes',
+]
 
 _logger = logging.getLogger(__name__)
 
@@ -100,3 +111,29 @@ def is_written_over(root_path: str, write: ProtectedWrite) -> bool:
         _logger.info('no proof that %s was written over: %s', write.path, e)
         return False
     return current == _OPENED_CONTENT or (current != write.old and write.new.startswith(current))
+
+
+def _is_start_of(folder: Path, model_folder: Path) -> bool:
+    """Whether each profile file in ``folder`` holds the model's content or the start of it, as a stopped write leaves it."""
+    for file in folder.iterdir():
+        if not is_duckypad_file(file.name) or file.is_dir():
+            continue
+        new = model_folder / file.name.lower()
+        if not new.is_file() or not new.read_bytes().startswith(file.read_bytes()):
+            return False
+    return True
+
+
+def foreign_folders(device_root: str, model_root: str, unlisted: Collection[str]) -> tuple[str, ...]:
+    """The ``unlisted`` folders of the target that a model folder would be written into and that hold anything else.
+
+    ``OSError`` when one cannot be read.
+    """
+    on_target = [name for name in _names(Path(device_root)) if (Path(device_root) / name).is_dir()]
+    places = {same_folder(name, on_target): name for name in _names(Path(model_root))}
+    present = {found for name in unlisted if (found := same_folder(name, on_target)) is not None}
+    return tuple(
+        folder
+        for folder in sorted(present)
+        if folder in places and not _is_start_of(Path(device_root) / folder, Path(model_root) / places[folder])
+    )

@@ -312,7 +312,8 @@ def format_config(settings: ProfileSettings, keys: Sequence[KeyConfig]) -> str:
 
 def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
     """(number, name) of one ``profile_info.txt`` line, or None when the loader ignores it."""
-    line_split = line.strip(' \r\n').split(' ', 1)
+    # Notepad may save a list written by hand with a byte order mark.
+    line_split = line.removeprefix('\ufeff').strip(' \r\n').split(' ', 1)
     if len(line_split) < 2:
         return None
     try:
