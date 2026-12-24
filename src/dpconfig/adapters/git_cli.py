@@ -10,10 +10,11 @@ import stat
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
+from time import sleep
 from typing import Protocol
 
 from dpconfig.adapters import text_io
@@ -33,6 +34,7 @@ _STOPPED = (
 _LOCAL_TIMEOUT_S = 60
 _HOOK_TIMEOUT_S = 180  # a commit or merge can run hooks, or wait for the passphrase of a signing key
 _KILL_WAIT_S = 5
+_INDEX_WAITS_S = (0.05, 0.1, 0.2, 0.3, 0.4)  # another program holds the index or its lock only for a moment
 _NETWORK_TIMEOUT_S = 180  # long enough to sign in to GitHub in the window Git opens
 _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started from Finder does not have these on PATH
 _REPO_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX')
@@ -121,6 +123,16 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
     return output
 
 
+def _once_free[T](step: Callable[[], T], *errors: type[Exception]) -> T:
+    """Do ``step``, and again for about a second while another program holds the index."""
+    for wait in _INDEX_WAITS_S:
+        try:
+            return step()
+        except errors:
+            sleep(wait)
+    return step()
+
+
 def _index_and_head(folder: str) -> tuple[Path, str]:
     """The index file, and the commit checked out now: empty before the first one."""
     path, *head = _run(folder, 'rev-parse', '--git-path', 'index', '--revs-only', 'HEAD').splitlines()
@@ -129,7 +141,8 @@ def _index_and_head(folder: str) -> tuple[Path, str]:
 
 def _staged(folder: str) -> tuple[str, ...]:
     """What the whole index holds: the mode, the content's id and the path of each file."""
-    return tuple(_run(folder, 'ls-files', '--stage', '-v', '-z', '--', ':/').split('\0'))
+    listed = _once_free(lambda: _run(folder, 'ls-files', '--stage', '-v', '-z', '--', ':/'), GitError)
+    return tuple(listed.split('\0'))
 
 
 @dataclass(frozen=True)
@@ -148,19 +161,26 @@ class _SavedIndex:
     def of(cls, folder: str) -> '_SavedIndex':
         path, head = _index_and_head(folder)
         saved = cls(folder, path, head, _staged(folder))
-        if not path.exists():
-            return saved
-        info = path.stat()
-        times = (info.st_atime_ns, info.st_mtime_ns)
-        return replace(saved, data=path.read_bytes(), times=times, mode=stat.S_IMODE(info.st_mode))
+        try:
+            if not path.exists():
+                return saved
+            info = path.stat()
+            times = (info.st_atime_ns, info.st_mtime_ns)
+            return replace(saved, data=path.read_bytes(), times=times, mode=stat.S_IMODE(info.st_mode))
+        except OSError as e:
+            raise GitError(f"Git's index cannot be read: {e}") from e
 
     def put_back(self, added: tuple[str, ...]) -> None:
         """Undo ``git add``, which left ``added``, unless a commit was made or another Git staged something.
 
-        Like Git: a new file under Git's own lock, then a rename.
+        What another Git staged inside the folder before ``added`` was read cannot be told apart, and is undone too.
         """
         if added == self.staged:
             return  # it only cleared files that differ in line endings only, over which Git would refuse a pull
+        _once_free(lambda: self._try_put_back(added), FileExistsError, PermissionError)
+
+    def _try_put_back(self, added: tuple[str, ...]) -> None:
+        """Like Git: a new file under Git's own lock, then a rename."""
         lock = self.path.with_name(f'{self.path.name}.lock')
         lock.touch(exist_ok=False)
         replaced = False

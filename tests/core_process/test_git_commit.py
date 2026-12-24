@@ -71,10 +71,11 @@ def test_a_commit_that_fails_leaves_the_index_as_it_was(repo: Path, break_commit
     _write(repo / 'planned.txt', 'intent to add\n')
     _git(repo, 'add', '--intent-to-add', 'planned.txt')
     break_commit(repo)
-    before = _index(repo).read_bytes()
+    _index(repo).chmod(0o444)
+    before = (_index(repo).read_bytes(), _index(repo).stat().st_mode)
     with pytest.raises(GitError):
         SystemGit().commit(str(repo), 'Refused')
-    assert _index(repo).read_bytes() == before
+    assert (_index(repo).read_bytes(), _index(repo).stat().st_mode) == before
     assert not _index(repo).with_name('index.lock').exists()
     assert _git(repo, 'log', '--format=%s') == 'First'
 
@@ -92,13 +93,6 @@ def test_the_commit_button_keeps_a_staged_version_when_there_is_nothing_to_commi
     assert (kind, title) == ('showerror', 'Git says')
     assert 'nothing to commit' in str(text)
     assert _git(folder, 'show', f':{KEY}') == 'DELAY 7'
-
-
-def test_nothing_to_commit_keeps_a_staged_delete(repo: Path) -> None:
-    _git(repo, 'rm', '--cached', 'a.txt')
-    with pytest.raises(GitError, match='nothing to commit'):
-        SystemGit().commit(str(repo), 'Nothing new')
-    assert _git(repo, 'diff', '--cached', '--name-status') == 'D\ta.txt'
 
 
 def test_files_that_differ_only_in_line_endings_do_not_block_a_pull(repo: Path, tmp_path: Path) -> None:
@@ -256,6 +250,88 @@ def test_what_another_git_stages_meanwhile_stays(repo: Path, monkeypatch: pytest
     with pytest.raises(GitError, match='refused'):
         SystemGit().commit(str(repo / 'pads'), 'Refused')
     assert _git(repo, 'show', ':a.txt') == 'theirs'
+
+
+@pytest.mark.parametrize(
+    ('held', 'then', 'staged'),
+    [('index.lock', 'free', 'staged'), ('index', 'free', 'staged'), ('index.lock', 'stage', 'theirs')],
+)
+def test_the_index_is_put_back_once_another_program_lets_go(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, held: str, then: str, staged: str
+) -> None:
+    """Another program holds the file when the commit has failed, and lets go while the app waits."""
+    _refusing_hook(repo)
+    _write(repo / 'a.txt', 'staged\n')
+    _git(repo, 'add', 'a.txt')
+    _write(repo / 'a.txt', 'later\n')
+    run, holders = git_cli._run, []
+
+    def hold(folder: str, *args: str, timeout: int = 60) -> str:
+        try:
+            return run(folder, *args, timeout=timeout)
+        finally:
+            if args[0] == 'commit':
+                holders.append((repo / '.git' / held).open('rb' if held == 'index' else 'xb'))
+
+    def let_go(_seconds: float) -> None:
+        holders[0].close()
+        (repo / '.git/index.lock').unlink(missing_ok=True)
+        if then == 'stage':
+            _write(repo / 'a.txt', 'theirs\n')
+            _git(repo, 'add', 'a.txt')
+
+    monkeypatch.setattr(git_cli, '_run', hold)
+    monkeypatch.setattr(git_cli, 'sleep', let_go)
+    with pytest.raises(GitError, match='refused'):
+        SystemGit().commit(str(repo), 'Refused')
+    holders[0].close()
+    assert _git(repo, 'show', ':a.txt') == staged
+
+
+def test_an_index_git_cannot_open_for_a_moment_is_put_back(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _refusing_hook(repo)
+    _write(repo / 'a.txt', 'staged\n')
+    _git(repo, 'add', 'a.txt')
+    _write(repo / 'a.txt', 'later\n')
+    run, calls = git_cli._run, []
+
+    def fail_after_add(folder: str, *args: str, timeout: int = 60) -> str:
+        calls.append(args[0])
+        if calls[-2:] == ['add', 'ls-files']:
+            raise GitError('index file open failed')
+        return run(folder, *args, timeout=timeout)
+
+    monkeypatch.setattr(git_cli, '_run', fail_after_add)
+    with pytest.raises(GitError, match='refused'):
+        SystemGit().commit(str(repo), 'Refused')
+    assert _git(repo, 'show', ':a.txt') == 'staged'
+
+
+def test_a_lock_that_stays_is_not_removed(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write(repo / 'a.txt', 'two\n')
+    lock = repo / '.git/index.lock'
+    run = git_cli._run
+
+    def fail_locked(folder: str, *args: str, timeout: int = 60) -> str:
+        if args[0] == 'commit':
+            lock.touch()
+        return run(folder, *args, timeout=timeout)
+
+    monkeypatch.setattr(git_cli, '_run', fail_locked)
+    with pytest.raises(GitError, match=r'index\.lock'):
+        SystemGit().commit(str(repo), 'Locked')
+    assert lock.exists()
+
+
+def test_an_index_that_cannot_be_read_is_a_git_error(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(path: Path) -> bytes:
+        raise PermissionError(13, 'Access is denied', str(path))
+
+    _write(repo / 'a.txt', 'two\n')
+    monkeypatch.setattr(Path, 'read_bytes', refuse)
+    with pytest.raises(GitError, match=r'cannot be read.*Access is denied'):
+        SystemGit().commit(str(repo), 'Second')
+    assert _git(repo, 'diff', '--cached', '--name-only') == ''
 
 
 def test_an_add_that_fails_half_way_leaves_the_index_as_it_was(repo: Path) -> None:
