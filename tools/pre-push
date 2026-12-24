@@ -95,12 +95,15 @@ fi
 # Git gives a hook GIT_DIR: a test that runs git in its own folder would then write to this repository.
 unset $(git rev-parse --local-env-vars)
 
+# One heavy check at a time over all worktrees of this clone: see tools/in_turn.py.
+in_turn="$PWD/tools/in_turn.py"
+
 slow_filter=(-m 'not slow')
 [ "$mode" = release ] && slow_filter=()
 
 if [ "$run_python" = 1 ]; then
     echo 'pre-push: Python'
-    uv run --locked python -m pytest -n auto ${slow_filter[@]+"${slow_filter[@]}"} # bash 3.2 (macOS) safe
+    uv run --locked python "$in_turn" python -m pytest -n auto ${slow_filter[@]+"${slow_filter[@]}"} # bash 3.2 (macOS) safe
 elif [ "$run_docs" = 1 ]; then
     echo 'pre-push: docs checks only'
     uv run --locked python -m pytest -q tests/test_doc_symbols.py tests/test_docs_index.py \
@@ -119,10 +122,10 @@ if [ "$run_app" = 1 ]; then
         "${package_manager[@]}" install --frozen-lockfile
         "${package_manager[@]}" typecheck
         "${package_manager[@]}" depcruise
-        "${package_manager[@]}" test
+        uv run --no-project python "$in_turn" "${package_manager[@]}" test
         if [ "$mode" = release ]; then
             "${package_manager[@]}" exec playwright install --only-shell chromium
-            "${package_manager[@]}" e2e
+            uv run --no-project python "$in_turn" "${package_manager[@]}" e2e
             "${package_manager[@]}" shots --app
         fi
     )
@@ -133,8 +136,8 @@ if [ "$run_rust" = 1 ]; then
     (
         cd app/src-tauri
         cargo fmt --check
-        cargo clippy --locked --all-targets -- -D warnings
-        cargo test --locked --lib
+        uv run --no-project python "$in_turn" cargo clippy --locked --all-targets -- -D warnings
+        uv run --no-project python "$in_turn" cargo test --locked --lib
     )
 fi
 
