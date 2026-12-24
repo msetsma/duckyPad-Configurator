@@ -192,3 +192,20 @@ def test_a_list_saved_with_a_byte_order_mark_loads_its_first_profile(opened: tup
     rig, folder = opened
     _unlist(rig, folder, '\ufeff1 Coding\n2 Media\n')
     assert rig.state()['profile_names'] == ['Coding', 'Media']
+
+
+def test_a_list_saved_as_utf16_says_so_and_opens_nothing(opened: tuple[Rig, Path]) -> None:
+    """dpc-ego"""
+    rig, folder = opened
+    names = rig.state()['profile_names']
+    (folder / LISTING).write_bytes('\ufeff1 Coding\r\n'.encode('utf-16-le'))
+    before = _snapshot(folder)
+    copy = rig.state()['pad_copy']
+    rig.ok(
+        {'name': 'open_pad_copy', 'folder': copy['folder']} if copy else {'name': 'open_folder', 'path': str(folder)}
+    )
+    (text,) = _errors(rig)
+    assert str(folder / LISTING) in text
+    assert 'Save it as UTF-8' in text
+    assert rig.state()['profile_names'] == names
+    assert _snapshot(folder) == before

@@ -355,6 +355,16 @@ def test_list_profiles_refuses_a_missing_or_damaged_tree(ws: Workspace) -> None:
     _refused(lambda: tree_tools.list_profiles(ws, PRO), match='is a folder, not a file')
 
 
+def test_a_list_saved_as_utf16_is_refused_and_not_written(ws: Workspace) -> None:
+    """dpc-ego: ``create_profile`` added a UTF-8 line to it."""
+    write_files(_tree(ws), {'profile_Home/config.txt': ''})
+    (_tree(ws) / 'profile_info.txt').write_bytes('1 Home\r\n'.encode('utf-16'))
+    before = snapshot(ws.root)
+    _refused(lambda: tree_tools.list_profiles(ws, PRO), match='Save it as UTF-8')
+    _refused(lambda: _new_profile(ws), match='UTF-16')
+    assert snapshot(ws.root) == before
+
+
 # --- the folder-only rule ---
 
 

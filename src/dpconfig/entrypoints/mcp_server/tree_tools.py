@@ -46,7 +46,7 @@ from itertools import takewhile
 from pathlib import Path
 from typing import Any, Literal
 
-from dpconfig.adapters import ds_stdlib, profile_store
+from dpconfig.adapters import ds_stdlib, profile_reader, profile_store
 from dpconfig.adapters.load_report import SkipReason
 from dpconfig.adapters.profile_store import LoadedTree, clean_input, config_text
 from dpconfig.adapters.text_io import read_text
@@ -62,7 +62,7 @@ from dpconfig.domain.dp_constants import (
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import DP20_TO_DP24_LOOKUP_0IDX, get_appropriate_key_index
 from dpconfig.domain.key_slots import SLOT_ORDER
-from dpconfig.domain.profile_codec import Rgb, format_config, parse_config, parse_profile_order
+from dpconfig.domain.profile_codec import Rgb, format_config, parse_config
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken, name_key
 from dpconfig.domain.script_text import is_blank_script
@@ -666,7 +666,7 @@ def _profile_order(ws: Workspace, path: Path) -> list[tuple[int, str]]:
     info = path / profile_info_dot_txt
     if info.is_file():
         try:
-            return parse_profile_order(read_text(info).split('\n'))
+            return profile_reader.read_profile_order_file(str(info))
         except (OSError, ValueError) as e:
             raise RefusedError(f'{profile_info_dot_txt} cannot be read: {shorten(ws, str(e))}') from e
     if info.exists():

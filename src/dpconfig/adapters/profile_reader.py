@@ -157,8 +157,11 @@ def load_profile(path: str) -> dp_profile:
 
 
 def _read_profile_order_lines(txt_path: str) -> list[str]:
-    with open_text_reader(txt_path) as order_file:
-        return [line.rstrip('\r\n') for line in order_file]
+    text = read_text(txt_path)
+    # In UTF-16 of either byte order, with or without a mark, the space after a number follows a NUL.
+    if '\0 ' in text:
+        raise UnicodeError('The file is saved as UTF-16, not UTF-8.')
+    return text.split('\n')
 
 
 def read_profile_order_file(txt_path: str) -> list[tuple[int, str]]:
@@ -231,16 +234,16 @@ def _build_profile_without_pfinfo_txt(root_dir_path: str) -> list[dp_profile]:
 def build_profile(root_dir_path: str) -> list[dp_profile]:
     """Every profile under ``root_dir_path``, in ``profile_info.txt`` order or, without it, legacy folder order.
 
-    Raises ``ProfileLoadError`` when ``profile_info.txt`` is a folder (B65) or cannot be decoded (B171).
+    Raises ``ProfileLoadError`` when ``profile_info.txt`` is a folder (B65) or cannot be decoded (B171, dpc-ego).
     """
     profile_info_txt_path = str(Path(root_dir_path) / profile_info_dot_txt)
     if Path(profile_info_txt_path).is_file():
         try:
             return _build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path)
-        except UnicodeDecodeError as e:
+        except UnicodeError as e:
             raise ProfileLoadError(
                 f'{profile_info_dot_txt} is damaged or in an unknown text encoding:\n\n{profile_info_txt_path}\n{e}\n\n'
-                'Replace it with the one from a backup, then try again.'
+                'Save it as UTF-8 in a text editor or replace it with the one from a backup, then try again.'
             ) from e
     if Path(profile_info_txt_path).exists():
         raise ProfileLoadError(
