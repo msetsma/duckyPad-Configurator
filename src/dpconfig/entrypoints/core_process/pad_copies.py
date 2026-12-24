@@ -72,6 +72,10 @@ DIFF_TEXT = (
     "Use the duckyPad's profiles: your copy gets them (its old state goes to the backups first).\n"
     'Keep my copy: the next Deploy replaces the duckyPad profiles.'
 )
+NOT_LOADED_TEXT = (
+    '\n\nThese files and folders in your copy were not loaded, so the lists below leave them out. '
+    '"Use the duckyPad\'s profiles" removes or replaces them too (they go to the backups first):\n{paths}'
+)
 DIFF_ANSWERS = ("Use the duckyPad's profiles", 'Keep my copy')
 PICK_COPY_TITLE = 'Use a pad copy for this duckyPad?'
 MAKE_NEW_COPY = 'Make a new copy from the duckyPad'
@@ -234,7 +238,10 @@ class PadCopies:
             only_in_copy=_cut(diff.only_in_copy),
             changed_in_copy=_cut(diff.changed_in_copy),
         )
-        picked = self._dialogs.ask_connect_diff(DIFF_TITLE, DIFF_TEXT.format(name=name), DIFF_ANSWERS, lists)
+        text = DIFF_TEXT.format(name=name)
+        if diff.not_loaded:  # never cut: each one is named before it goes (dpc-sxx)
+            text += NOT_LOADED_TEXT.format(paths='\n'.join(f'- {path}' for path in diff.not_loaded))
+        picked = self._dialogs.ask_connect_diff(DIFF_TITLE, text, DIFF_ANSWERS, lists)
         return {0: DiffAnswer.USE_PAD, 1: DiffAnswer.KEEP_COPY}.get(picked, DiffAnswer.CANCEL)
 
     def _pick_copy(self, names: Sequence[str]) -> int:

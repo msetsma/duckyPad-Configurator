@@ -18,10 +18,12 @@
 .question-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 /* F21: Save's preview. The lists scroll together, so the title and the buttons stay in view; a Save that removes
    profiles gets the danger edge of its Save button. */
-.question[data-kind="save_preview"] { border-top: 4px solid var(--accent); display: flex; flex-direction: column; }
-.question[data-kind="save_preview"] > :not(.save-preview) { flex: none; }
+.question[data-kind="save_preview"] { border-top: 4px solid var(--accent); }
+.question:is([data-kind="save_preview"], [data-kind="connect_diff"]) { display: flex; flex-direction: column; }
+.question:is([data-kind="save_preview"], [data-kind="connect_diff"]) > :not(.save-preview) { flex: none; }
+.question[data-kind="connect_diff"] > p { flex: 0 1 auto; } /* it names every file that was not loaded: it scrolls too */
 @media (max-height: 420px) {
-  .question[data-kind="save_preview"] { padding: var(--space-3); max-height: calc(100vh - 12px); }
+  .question:is([data-kind="save_preview"], [data-kind="connect_diff"]) { padding: var(--space-3); max-height: calc(100vh - 12px); }
 }
 .question[data-kind="save_preview"][data-danger] { border-top-color: var(--danger); }
 .save-preview { display: grid; grid-auto-rows: max-content; gap: var(--space-2); min-height: 0; max-height: 50vh; overflow: auto;

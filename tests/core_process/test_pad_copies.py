@@ -303,6 +303,7 @@ def test_connect_with_a_broken_closed_copy_says_why_and_moving_it_away_makes_a_n
     assert (kind, title) == ('showerror', COPY_ERROR_TITLE)
     assert named in str(text)
     assert str(_copy(rig)) in str(text)
+    assert 'try Save first' not in str(text)  # the copy is not open
     assert (_snapshot(rig.side.target), _snapshot(_copy(rig)), rig.state()['root_path']) == before
 
     kept = _copy(rig).rename(tmp_path / 'kept')  # as the message says
