@@ -6,11 +6,19 @@ to read the status.
 """
 
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, replace
 
 from dpconfig.adapters.git_cli import GitCli
 from dpconfig.domain.domain_errors import GitError, GitLockedError
-from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines, without_secrets
+from dpconfig.domain.git_status import (
+    GitStatus,
+    listed,
+    parse_url,
+    typed_text_lines,
+    unseen_text_lines,
+    without_secrets,
+)
 from dpconfig.domain.model_fit import model_name
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import Buttons, SaveDialogs, StatusLine
@@ -27,6 +35,19 @@ PASSWORDS_TEXT = (
     'and deleting them later does not remove them from its history.'
 )
 CHANGED_TEXT = 'The scripts changed while this question was open.'
+UNSEEN_TITLE = 'Check this commit before you push'
+UNSEEN_TEXT = (
+    'The commit has lines that type text and that you were not shown. '
+    'A commit hook or another program changed the scripts.'
+)
+UNCHECKED_TEXT = (
+    'The commit was made, but the app could not check it for typed text that you were not shown. '
+    'Look at it in Git before you push.'
+)
+NOT_PUSHED_TEXT = (
+    'The app has not pushed this commit. Once it is pushed, anyone who can see the repository can read these lines. '
+    'If they hold a password, undo the commit in Git before you push.'
+)
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
 NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, so nothing was pulled.'
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
@@ -95,20 +116,31 @@ def _saved(session: Session, ports: GitPorts) -> bool:
     return not session.has_unsaved_changes()
 
 
-def _typed_text_accepted(session: Session, ports: GitPorts, status: GitStatus) -> bool:
-    """Whether the user accepts the typed text; asked again while the scripts change during the question (dpc-57c)."""
+def _accepted(session: Session, ports: GitPorts, status: GitStatus) -> tuple[GitStatus, Mapping[str, str]] | None:
+    """The status and scripts whose typed text the user accepts, None on Cancel.
+
+    Asked again while the scripts change during the question (dpc-57c).
+    """
     shown: Mapping[str, str] | None = None
     while True:
         scripts = ports.file_job(lambda current=status: ports.git.scripts(current))
         typed = typed_text_lines(scripts)
         if not typed or scripts == shown:
-            return True
+            return status, scripts
         buttons = Buttons(yes='Commit anyway', no='Cancel', danger=True)
         intro = PASSWORDS_TEXT if shown is None else f'{CHANGED_TEXT} {PASSWORDS_TEXT}'
         if not ports.dialogs.askyesno_warning(PASSWORDS_TITLE, f'{intro}\n\n{listed(typed)}', buttons=buttons):
-            return False
+            return None
         shown = scripts
         status = _look(session, ports)
+
+
+def _warn_of_unseen_text(session: Session, ports: GitPorts, head: str | None, shown: Mapping[str, str]) -> None:
+    """Name the typed text committed since ``head`` that is not in the ``shown`` scripts: a hook can add some."""
+    before, after = ports.file_job(lambda: ports.git.committed_scripts(session.root_path, head))
+    unseen = unseen_text_lines(after, (*before, *shown.values()))
+    if unseen:
+        ports.dialogs.showwarning(UNSEEN_TITLE, f'{UNSEEN_TEXT}\n\n{listed(unseen)}\n\n{NOT_PUSHED_TEXT}')
 
 
 def commit(session: Session, ports: GitPorts, message: str) -> None:
@@ -123,12 +155,23 @@ def commit(session: Session, ports: GitPorts, message: str) -> None:
     if not status.changed:
         ports.status.set(NO_CHANGES_TEXT)
         return
-    if not _typed_text_accepted(session, ports, status):
+    accepted = _accepted(session, ports, status)
+    if accepted is None:
         ports.status.set('Commit cancelled')
         return
     ports.status.set('Committing...')
-    ports.file_job(lambda: ports.git.commit(session.root_path, message))
+    status, scripts = accepted
+    try:
+        ports.file_job(lambda: ports.git.commit(session.root_path, message))
+    except GitError:
+        with suppress(GitError):  # a hook can run out of time after the commit was made
+            _warn_of_unseen_text(session, ports, status.head, scripts)
+        raise
     ports.status.set('Committed')
+    try:
+        _warn_of_unseen_text(session, ports, status.head, scripts)
+    except GitError as e:
+        ports.dialogs.showwarning(UNSEEN_TITLE, f'{UNCHECKED_TEXT}\n\n{e}')
 
 
 def push(session: Session, ports: GitPorts) -> None:
