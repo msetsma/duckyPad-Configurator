@@ -66,15 +66,21 @@ def test_the_steps_after_a_pull_that_an_open_file_stopped(rig: Rig, other: Path)
     assert not (target / 'MARK').exists()
 
 
-def test_the_shown_command_covers_files_outside_the_profile_folder(
-    rig: Rig, other: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def subfolder(rig: Rig, other: Path, tmp_path: Path) -> Path:
+    """The open profile folder, inside a larger repository."""
     shutil.copytree(other, other / 'pad', ignore=shutil.ignore_patterns('.git'))
     _git(other, 'add', '--all')
     _publish(other)
     _git(tmp_path, 'clone', 'remote.git', 'larger')
     folder = tmp_path / 'larger' / 'pad'
     _open(rig, folder, True)
+    return folder
+
+
+def test_the_shown_command_covers_files_outside_the_profile_folder(
+    rig: Rig, other: Path, subfolder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (other / 'pad' / KEY).write_text('STRING inside\n', encoding='utf-8')
     (other / 'new outside.txt').write_text('new\n', encoding='utf-8')
     _git(other, 'add', '--all')
@@ -82,16 +88,35 @@ def test_the_shown_command_covers_files_outside_the_profile_folder(
     _stop_the_next_pull_half_way(monkeypatch, lambda _folder: None)
     rig.asked.clear()
     rig.ok({'name': 'git_pull'})
-    subprocess.run(_shown_command(str(rig.asked[-1][2])).split(), cwd=folder, check=True, capture_output=True)
+    subprocess.run(_shown_command(str(rig.asked[-1][2])).split(), cwd=subfolder, check=True, capture_output=True)
     rig.ok({'name': 'git_pull'})
-    assert _git(folder, 'status', '--porcelain') == ''
-    assert (folder / KEY).read_text(encoding='utf-8') == 'STRING inside\n'
+    assert _git(subfolder, 'status', '--porcelain') == ''
+    assert (subfolder / KEY).read_text(encoding='utf-8') == 'STRING inside\n'
+
+
+def test_an_own_edit_outside_the_profile_folder_is_not_taken_for_the_pulls(
+    rig: Rig, other: Path, subfolder: Path
+) -> None:
+    (other / 'pad' / KEY).write_text('STRING inside\n', encoding='utf-8')
+    _publish(other, 'STRING outside\n')
+    mine = subfolder.parent / KEY
+    mine.write_text('STRING mine\n', encoding='utf-8')
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    said = str(rig.asked[-1][2])
+    assert 'would be overwritten by merge' in said
+    assert git_flow.HALF_PULLED_TEXT not in said
+    assert mine.read_text(encoding='utf-8') == 'STRING mine\n'
 
 
 @pytest.mark.parametrize('edited', ['before', 'during'])
 def test_a_half_pull_beside_the_users_own_changes_shows_no_command(
     rig: Rig, other: Path, monkeypatch: pytest.MonkeyPatch, edited: str
 ) -> None:
+    pulled = [f'new {number}.txt' for number in range(15)]
+    for name in pulled:
+        (other / name).write_text('new\n', encoding='utf-8')
+    _git(other, 'add', '--all')
     _publish(other)
 
     def edit(folder: Path) -> None:
@@ -103,7 +128,7 @@ def test_a_half_pull_beside_the_users_own_changes_shows_no_command(
     rig.asked.clear()
     rig.ok({'name': 'git_pull'})
     said = str(rig.asked[-1][2])
-    assert KEY in said
+    assert {KEY, *pulled} <= set(said.splitlines())
     assert git_flow.DISCARD_TEXT in said
     assert 'mine.txt' not in said
     assert 'git stash' not in said

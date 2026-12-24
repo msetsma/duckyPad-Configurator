@@ -31,7 +31,8 @@ NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, 
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
 HALF_PULLED_TEXT = 'Git refuses to pull again until these files are as they were before the pull:'
 STASH_TEXT = (
-    'Open a terminal in the profile folder and run the command below. It sets the replaced files aside in a Git stash.'
+    'Open a terminal in the profile folder and run the command below. '
+    'It sets all uncommitted changes in the repository aside in a Git stash.'
     '\ngit stash push --include-untracked'
 )
 DISCARD_TEXT = (
@@ -203,16 +204,18 @@ def _stopped_text(error: GitError, before: GitStatus, after: GitStatus, incoming
     replaced = tuple(name for name in incoming if name in new or name.removesuffix(' (deleted)') in new)
     if not replaced:
         return str(error)
+    only_the_pulls = len(replaced) == len(after.changed)
+    names = listed(replaced) if only_the_pulls else '\n'.join(replaced)  # the user must tell them from their own
     locked = isinstance(error, GitLockedError)
     steps = (
         *((f'If no other Git program is running, delete this file:\n{error.lock}',) if locked else ()),
         'Close every program that has files of this folder open.',
-        STASH_TEXT if len(replaced) == len(after.changed) else DISCARD_TEXT,
+        STASH_TEXT if only_the_pulls else DISCARD_TEXT,
         'Press Pull again.',
     )
     numbered = (f'{number}. {step}' for number, step in enumerate(steps, 1))
     reason = error.reason if locked else str(error)
-    return '\n\n'.join((reason, f'{HALF_PULLED_TEXT}\n{listed(replaced)}', *numbered))
+    return '\n\n'.join((reason, f'{HALF_PULLED_TEXT}\n{names}', *numbered))
 
 
 def _reload(ports: GitPorts) -> bool:
