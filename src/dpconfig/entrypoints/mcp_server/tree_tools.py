@@ -674,7 +674,7 @@ def _profile_order(ws: Workspace, path: Path) -> list[tuple[int, str]]:
     if any(d.is_dir() and d.name.lower().startswith('profile') for d in path.iterdir()):
         raise RefusedError(
             f'{paths.shown(ws, path)} has profile folders but no {profile_info_dot_txt} (an old layout). '
-            'Open and save it once in the app, then try again.'
+            'Open it in the app: it loads an old layout, or says how to put the list back.'
         )
     return []
 

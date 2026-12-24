@@ -430,7 +430,7 @@ def _connect(session: Session, ports: ConnectPorts, request: PushRequest) -> Non
     session.device.device_type = _target_folder_model(request)
     session.device.connection_type = session.device.local_dir
     session.device.info_dict = None
-    connect_flow.select_root_folder(session, ports, request.to_folder)
+    connect_flow.select_root_folder(session, ports, request.to_folder, needs_list=False)
 
 
 def _use_folder(session: Session, folder: str, loaded: LoadedTree) -> None:

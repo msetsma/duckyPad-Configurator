@@ -313,6 +313,61 @@ def test_connect_with_a_broken_closed_copy_says_why_and_moving_it_away_makes_a_n
     assert _snapshot(kept) == before[1]
 
 
+def test_a_copy_without_its_profile_list_says_so_and_keeps_its_folders(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    """dpc-3tz: it opened empty, and a new profile named like a folder on disk then saved over that folder."""
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    (_copy(rig) / 'profile_info.txt').unlink()
+    before = (_snapshot(_copy(rig)), _snapshot(rig.side.target))
+    later = make_peer(build=_build(rig.side, []))
+    later.hello()
+    again = Rig(rig.side, later)
+    again.ok({'name': 'set_library_root', 'path': str(rig.side.library)})
+    ((kind, title, text),) = again.asked
+    assert (kind, title) == ('showerror', 'Cannot load profiles')
+    assert str(_copy(rig) / 'profile_info.txt') in str(text)
+    assert '1 Coding' in str(text)  # how to write the list by hand
+
+    again.run({'name': 'new_profile', 'new_name': 'Coding'})
+    for name in ('save', 'deploy', 'connect'):
+        again.run({'name': name})
+    assert (_snapshot(_copy(rig)), _snapshot(rig.side.target)) == before
+
+    (_copy(rig) / 'profile_info.txt').write_text('1 Coding\n2 Media\n3 Gaming\n', encoding='utf-8')
+    again.ok({'name': 'connect'})
+    assert again.state()['profile_names'] == ['Coding', 'Media', 'Gaming']
+
+
+def test_deploy_completes_a_pad_without_its_profile_list(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """dpc-3tz: a first Deploy that stopped leaves such a pad, and only another Deploy completes it."""
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    listing = rig.side.target / 'profile_info.txt'
+    before = listing.read_bytes()
+    listing.unlink()
+    rig.ok({'name': 'connect'}, {DIFF_TITLE: KEEP_COPY})
+    rig.ok({'name': 'deploy'})
+    assert listing.read_bytes() == before
+
+
+def test_open_folder_without_its_profile_list_says_so_and_keeps_its_folders(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    """dpc-3tz: an SD card or a backup has the same risk as a pad copy."""
+    rig = _rig(tmp_path, make_peer)
+    (rig.side.target / 'profile_info.txt').unlink()
+    before = _snapshot(rig.side.target)
+    rig.ok({'name': 'open_folder', 'path': str(rig.side.target)})
+    kind, title, text = rig.asked[-1]
+    assert (kind, title) == ('showerror', 'Cannot load profiles')
+    assert str(rig.side.target / 'profile_info.txt') in str(text)
+    rig.run({'name': 'new_profile', 'new_name': 'Coding'})
+    rig.run({'name': 'save'})
+    assert _snapshot(rig.side.target) == before
+
+
 def test_moving_a_broken_unlinked_copy_away_lets_connect_make_a_new_one(
     tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:

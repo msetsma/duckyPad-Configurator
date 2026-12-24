@@ -228,6 +228,7 @@ def _copy_snapshot(session: Session, ports: PadCopyPorts, copy: PadCopy, model: 
         return session.saved
     try:
         loaded = ports.connect.deps.load_tree(str(copy.folder), is_dir_for_dp24=model == 'pro')
+        loaded.require_profile_list(str(copy.folder))
     except (ProfileLoadError, OSError) as e:
         console.exception('connect: %s did not load: %s', copy.folder.name, e)
         raise _broken(copy, e) from e
