@@ -5,7 +5,7 @@ fixed in Git. The app never merges, never guesses the pad model of a pulled fold
 to read the status.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from dpconfig.adapters.git_cli import GitCli
@@ -26,6 +26,7 @@ PASSWORDS_TEXT = (
     'These changed scripts type text. Once pushed, anyone who can see the repository can read them, '
     'and deleting them later does not remove them from its history.'
 )
+CHANGED_TEXT = 'The scripts changed while this question was open.'
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
 NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, so nothing was pulled.'
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
@@ -83,6 +84,22 @@ def _saved(session: Session, ports: GitPorts) -> bool:
     return not session.has_unsaved_changes()
 
 
+def _typed_text_accepted(session: Session, ports: GitPorts, status: GitStatus) -> bool:
+    """Whether the user accepts the typed text; asked again while the scripts change during the question (dpc-57c)."""
+    shown: Mapping[str, str] | None = None
+    while True:
+        scripts = ports.file_job(lambda current=status: ports.git.scripts(current))
+        typed = typed_text_lines(scripts)
+        if not typed or scripts == shown:
+            return True
+        buttons = Buttons(yes='Commit anyway', no='Cancel', danger=True)
+        intro = PASSWORDS_TEXT if shown is None else f'{CHANGED_TEXT} {PASSWORDS_TEXT}'
+        if not ports.dialogs.askyesno_warning(PASSWORDS_TITLE, f'{intro}\n\n{listed(typed)}', buttons=buttons):
+            return False
+        shown = scripts
+        status = _look(session, ports)
+
+
 def commit(session: Session, ports: GitPorts, message: str) -> None:
     """Commit every change in the folder, after the password warning."""
     if _look(session, ports).conflicts:
@@ -95,11 +112,7 @@ def commit(session: Session, ports: GitPorts, message: str) -> None:
     if not status.changed:
         ports.status.set(NO_CHANGES_TEXT)
         return
-    typed = typed_text_lines(ports.file_job(lambda: ports.git.scripts(status)))
-    buttons = Buttons(yes='Commit anyway', no='Cancel', danger=True)
-    if typed and not ports.dialogs.askyesno_warning(
-        PASSWORDS_TITLE, f'{PASSWORDS_TEXT}\n\n{listed(typed)}', buttons=buttons
-    ):
+    if not _typed_text_accepted(session, ports, status):
         ports.status.set('Commit cancelled')
         return
     ports.status.set('Committing...')

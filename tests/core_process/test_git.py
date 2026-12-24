@@ -108,6 +108,7 @@ def test_commit_saves_first_and_warns_about_typed_text(rig: Rig, other: Path) ->
     assert 'hunter2' in _script(rig)
     titles = [title for _kind, title, _text in rig.asked]
     assert (titles[0], titles[-1]) == (git_flow.UNSAVED_TITLE, git_flow.PASSWORDS_TITLE)
+    assert titles.count(git_flow.PASSWORDS_TITLE) == 1
     assert f'{KEY}, line 1' in str(rig.asked[-1][2])
     assert 'hunter2' not in str(rig.asked[-1][2])
 
@@ -118,6 +119,24 @@ def test_no_at_the_password_warning_commits_nothing(rig: Rig, other: Path) -> No
     rig.ok({'name': 'git_commit', 'message': 'Mine'}, NO)
     assert rig.state()['git']['last_commit'].endswith('First')
     assert rig.state()['git']['changed'] == 1
+
+
+def test_text_saved_while_the_password_question_is_open_is_asked_about_again(rig: Rig, other: Path) -> None:
+    """dpc-57c: Yes covers only the text it listed."""
+    del other
+    (rig.side.target / KEY).write_text('STRING hello\n', encoding='utf-8')
+    rig.peer.send({'type': 'cmd', 'id': 9001, 'command': {'name': 'git_commit', 'message': 'Mine'}})
+    shown = []
+    while (message := rig.peer.recv())['type'] != 'reply':
+        if message['type'] == 'question':
+            shown.append(message['message'])
+            (rig.side.target / KEY).write_text('STRING hello\nSTRING hunter2\n', encoding='utf-8')
+            rig.peer.answer(message['id'], len(shown) == 1)
+    assert len(shown) == 2
+    assert [text.startswith(git_flow.CHANGED_TEXT) for text in shown] == [False, True]
+    assert f'{KEY}, line 2' not in shown[0]
+    assert f'{KEY}, line 2' in shown[1]
+    assert rig.state()['git']['last_commit'].endswith('First')
 
 
 def test_commit_leaves_the_rest_of_a_larger_repository_alone(rig: Rig) -> None:
