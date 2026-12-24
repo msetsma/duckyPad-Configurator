@@ -6,6 +6,8 @@ import { mayReplaceScript } from './editor/ScriptEditor';
 import { FakeCore } from './transport/fake';
 
 const button = (name: string) => screen.getByRole('button', { name });
+/** The core's reply came in: until then the page ignores the pad and the tabs (KeyGrid.test.tsx, `ready`). */
+const ready = () => waitFor(() => expect(screen.getByRole('button', { name: /Rotate/ })).not.toHaveAttribute('aria-disabled', 'true'));
 
 it('opens the library from the palette without a folder and keeps library edits out of script undo', async () => {
   const user = userEvent.setup();
@@ -25,7 +27,7 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   render(<App transport={new FakeCore()} />);
   await user.click(await screen.findByRole('button', { name: 'Open folder' }));
   await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Open as Pro' }));
-  await waitFor(() => expect(button('Open folder')).toBeEnabled());
+  await ready();
   await user.click(button('Key 1, Copy'));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Copy'));
   await user.click(button('Key menu'));
@@ -33,8 +35,11 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   await user.click(button('Key menu'));
   await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Paste key' })).not.toHaveAttribute('aria-disabled'));
   await user.keyboard('{Escape}');
+  await ready();
   await user.click(screen.getByRole('tab', { name: 'Media' }));
-  await user.click(await screen.findByRole('button', { name: 'Key 1, Play' }));
+  await screen.findByRole('button', { name: 'Key 1, Play' });
+  await ready();
+  await user.click(button('Key 1, Play'));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Play'));
   await user.click(button('Key menu'));
   await user.click(await screen.findByRole('menuitem', { name: 'Snippet library...' }));
@@ -44,12 +49,14 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   await user.type(input, 'Player');
   await user.click(button('Save snippet'));
   await screen.findByRole('listitem', { name: 'Player' });
+  await waitFor(() => expect(input).toBeEnabled());
   await user.selectOptions(screen.getByRole('combobox', { name: 'Save from' }), 'clipboard');
   await user.type(input, 'Action');
   await user.click(button('Save snippet'));
   const row = within(await screen.findByRole('listitem', { name: 'Action' }));
   expect(row.getByText('Copy')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Saved snippets (2)' })).toBeVisible();
+  await waitFor(() => expect(input).toBeEnabled());
   await user.click(row.getByRole('button', { name: 'Rename' }));
   const draft = row.getByRole('textbox', { name: 'New snippet name' });
   await user.clear(draft);

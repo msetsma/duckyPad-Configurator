@@ -16,5 +16,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test-setup.ts'],
+    // Many tests click through the whole app: up to 2 s idle, over the default 5 s when other work shares the CPU.
+    // A wait for something that never comes still fails after its own 1 s.
+    testTimeout: 30_000,
   },
 });
