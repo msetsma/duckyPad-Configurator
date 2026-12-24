@@ -29,6 +29,12 @@ PASSWORDS_TEXT = (
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
 NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, so nothing was pulled.'
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
+HALF_PULLED_TEXT = (
+    'The pull stopped part way. Git now takes the {count} file(s) it already replaced for your own changes, '
+    'and refuses to pull until they are gone. Close any program that has these files open, run this command in a '
+    'terminal, then press Pull again. It moves only these files into a Git stash, so nothing is lost:'
+    '\n\n{command}'
+)
 NO_CHANGES_TEXT = 'Nothing to commit'
 PULL_TITLE = 'Pull these changes?'
 DIVERGED_TITLE = 'Both sides have new commits'
@@ -60,8 +66,9 @@ def layout_name(session: Session) -> str:
     return model_name(session.device.device_type)
 
 
-def _look(session: Session, ports: GitPorts) -> GitStatus:
-    status = ports.file_job(lambda: ports.git.status(session.root_path))
+def _look(session: Session, ports: GitPorts, folder: str = '') -> GitStatus:
+    """The status of ``folder``, or of the open folder."""
+    status = ports.file_job(lambda: ports.git.status(folder or session.root_path))
     if status is None:
         raise GitError('This folder is not a Git repository.')
     return status
@@ -163,22 +170,34 @@ def pull(session: Session, ports: GitPorts) -> None:
         ports.status.set('Nothing pulled')
         return
     ports.status.set('Pulling...')
+    before = _look(session, ports, status.root)  # a pull also replaces files outside the open folder
     try:
         ports.file_job(lambda: ports.git.fast_forward(session.root_path, commit_id))
     except GitError as e:
         # A file another program holds open can stop Git half way, with some files replaced already.
-        if not _unchanged(session, ports, status):
-            raise GitError(f'{e}\n\n{PARTLY_TEXT}' if _reload(ports) else str(e)) from e
-        raise
+        after = _look_again(session, ports, status.root)
+        if after and replace(after, last_commit=None) == replace(before, last_commit=None):
+            raise
+        half_pulled = tuple(path for path in after.changed if path not in before.changed) if after else ()
+        loaded = (PARTLY_TEXT,) if _reload(ports) else ()
+        way_out = (_half_pulled_text(status.root, half_pulled),) if half_pulled else ()
+        raise GitError('\n\n'.join((str(e), *loaded, *way_out))) from e
     if _reload(ports):
         ports.status.set(f'Pulled {len(incoming)} changed file(s)')
 
 
-def _unchanged(session: Session, ports: GitPorts, before: GitStatus) -> bool:
+def _look_again(session: Session, ports: GitPorts, root: str) -> GitStatus | None:
     try:
-        return replace(_look(session, ports), last_commit=None) == replace(before, last_commit=None)
+        return _look(session, ports, root)
     except GitError:
-        return False  # Git cannot tell, so the files on disk may differ
+        return None  # Git cannot tell, so the files on disk may differ
+
+
+def _half_pulled_text(root: str, paths: tuple[str, ...]) -> str:
+    """How to get back to where a pull works. A stash, as it can be undone if one of the files was the user's after all."""
+    names = ' '.join(f'"{path}"' for path in paths)
+    command = f'git -C "{root}" stash push --include-untracked -- {names}'
+    return HALF_PULLED_TEXT.format(count=len(paths), command=command)
 
 
 def _reload(ports: GitPorts) -> bool:

@@ -31,6 +31,10 @@ _STOPPED = (
     'Git took longer than {timeout} seconds, so the app stopped it. '
     'If Git now says that index.lock exists, delete that file in the .git folder.'
 )
+_LOCK_LEFT = (
+    'Git cannot change this repository while its lock file exists. A Git that was stopped leaves it behind. '
+    'If no other Git program is running, delete this file, then try again:\n\n{lock}'
+)
 _LOCAL_TIMEOUT_S = 60
 _HOOK_TIMEOUT_S = 180  # a commit or merge can run hooks, or wait for the passphrase of a signing key
 _KILL_WAIT_S = 5
@@ -292,4 +296,10 @@ class SystemGit:
         )
 
     def fast_forward(self, folder: str, commit: str) -> None:
-        _run(folder, 'merge', '--ff-only', commit, timeout=_HOOK_TIMEOUT_S)
+        lock = _index_and_head(folder)[0].with_name('index.lock')
+        try:
+            _run(folder, 'merge', '--ff-only', commit, timeout=_HOOK_TIMEOUT_S)
+        except GitError as e:
+            if lock.exists():
+                raise GitError(f'{e}\n\n{_LOCK_LEFT.format(lock=lock)}') from e
+            raise

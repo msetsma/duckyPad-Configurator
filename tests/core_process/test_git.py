@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -382,6 +383,66 @@ def test_a_pull_that_stops_half_way_loads_the_files_it_replaced(
     assert git_flow.PARTLY_TEXT in str(rig.asked[-1][2])
     rig.ok({'name': 'select_key', 'slot': 0})
     assert 'half' in str(rig.state()['key_editor'])
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='only Windows refuses to replace a file that is open')
+def test_the_way_out_of_a_pull_that_an_open_file_stopped(rig: Rig, other: Path) -> None:
+    """Real Git stops half way; the command in the message makes Pull work and keeps the user's own changes."""
+    target = rig.side.target
+    for name in ('b gone.txt', 'c open.txt', 'd changed.txt', 'mine.txt'):
+        (target / name).write_text('old\n', encoding='utf-8')
+    rig.ok({'name': 'git_commit', 'message': 'More'})
+    rig.ok({'name': 'git_push'})
+    _git(other, 'pull')
+    (other / 'a added.txt').write_text('new\n', encoding='utf-8')
+    (other / 'b gone.txt').unlink()
+    for name in ('c open.txt', 'd changed.txt'):
+        (other / name).write_text('new\n', encoding='utf-8')
+    _git(other, 'add', '--all')
+    _publish(other)
+    (target / 'mine.txt').write_text('my edit\n', encoding='utf-8')
+    rig.asked.clear()
+    with (target / 'c open.txt').open(encoding='utf-8'):
+        rig.ok({'name': 'git_pull'})
+    said = str(rig.asked[-1][2])
+    assert git_flow.PARTLY_TEXT in said
+    command = said.splitlines()[-1]
+    assert 'mine.txt' not in command
+    subprocess.run(command, check=True, capture_output=True)
+    rig.ok({'name': 'git_pull'})
+    assert rig.state()['git']['behind'] == 0
+    assert (target / 'c open.txt').read_text(encoding='utf-8') == 'new\n'
+    assert not (target / 'b gone.txt').exists()
+    assert (target / 'mine.txt').read_text(encoding='utf-8') == 'my edit\n'
+
+
+def test_a_pull_names_the_lock_file_a_stopped_git_left(rig: Rig, other: Path) -> None:
+    _publish(other)
+    lock = rig.side.target / '.git' / 'index.lock'
+    lock.touch()
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    assert str(rig.asked[-1][2]).endswith(f'delete this file, then try again:\n\n{lock.resolve()}')
+    assert lock.exists()
+    lock.unlink()
+    rig.ok({'name': 'git_pull'})
+    assert _script(rig) == 'STRING from afar\n'
+
+
+def test_a_pull_past_the_time_limit_names_the_lock_file(rig: Rig, other: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A checkout filter that hangs stops the merge while Git holds its lock."""
+    (other / '.gitattributes').write_text('*.txt filter=slow\n', encoding='utf-8')
+    _git(other, 'add', '--all')
+    _publish(other)
+    _git(rig.side.target, 'config', 'filter.slow.smudge', 'sleep 30')
+    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
+    rig.asked.clear()
+    rig.ok({'name': 'git_pull'})
+    said = str(rig.asked[-1][2])
+    lock = (rig.side.target / '.git' / 'index.lock').resolve()
+    assert 'longer than 3 seconds' in said
+    assert lock.exists() == (sys.platform == 'win32')  # elsewhere Git removes it when it is stopped
+    assert (str(lock) in said) == lock.exists()
 
 
 def test_pull_warns_about_unsaved_edits_and_forgets_the_undo_steps(rig: Rig, other: Path) -> None:
