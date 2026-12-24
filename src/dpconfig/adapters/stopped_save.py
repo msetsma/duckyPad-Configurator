@@ -131,8 +131,9 @@ def foreign_folders(device_root: str, model_root: str, unlisted: Collection[str]
     """
     on_target = [name for name in _names(Path(device_root)) if (Path(device_root) / name).is_dir()]
     places = {same_folder(name, on_target): name for name in _names(Path(model_root))}
+    present = {found for name in unlisted if (found := same_folder(name, on_target)) is not None}
     return tuple(
         folder
-        for folder in sorted(unlisted)
+        for folder in sorted(present)
         if folder in places and not _is_start_of(Path(device_root) / folder, Path(model_root) / places[folder])
     )

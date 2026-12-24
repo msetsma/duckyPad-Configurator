@@ -103,6 +103,19 @@ def test_save_does_not_mix_a_profile_into_a_folder_with_only_key_files(opened: t
     assert _snapshot(folder) == before
 
 
+def test_save_refuses_a_folder_whose_name_changed_case_since_the_load(opened: tuple[Rig, Path]) -> None:
+    rig, folder = opened
+    _unlist(rig, folder)
+    (folder / 'profile_Coding').rename(folder / 'aside')
+    (folder / 'aside').rename(folder / 'profile_coding')
+    _new(rig, 'Coding')
+    before = _snapshot(folder)
+    rig.ok(SAVE)
+    (text,) = _errors(rig)
+    assert str(folder / 'profile_coding') in text
+    assert _snapshot(folder) == before
+
+
 def test_a_folder_moved_away_is_no_longer_in_the_way_and_later_saves_go_on(
     opened: tuple[Rig, Path], tmp_path: Path
 ) -> None:
