@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from core_process import test_git
+from core_process import test_git, test_git_line_endings
 from core_process.test_flush_close_transfer import Rig
 from core_process.test_git import KEY, _git, _open, _publish, _script
 from dpconfig.adapters import git_cli
@@ -20,6 +20,7 @@ from dpconfig.service_layer import git_flow
 git_settings = test_git.git_settings
 rig = test_git.rig
 other = test_git.other
+clone = test_git_line_endings.clone
 
 
 def _stop_the_next_pull_half_way(monkeypatch: pytest.MonkeyPatch, after: Callable[[Path], object]) -> None:
@@ -186,3 +187,31 @@ def test_the_steps_after_a_pull_past_the_time_limit(rig: Rig, other: Path, monke
     _git(target, 'config', 'filter.slow.smudge', 'cat')
     rig.ok({'name': 'git_pull'})
     assert rig.state()['git']['behind'] == 0
+
+
+def test_a_lock_that_stops_the_line_endings_step_is_named_too(rig: Rig, other: Path, clone: Path) -> None:
+    """dpc-f0q: a pull first runs ``git add`` for the files that differ in line endings only."""
+    (other / 'new.txt').write_text('new\n', encoding='utf-8')
+    _git(other, 'add', '--all')
+    _git(other, 'commit', '-m', 'Afar')
+    _git(other, 'push')
+    lock = clone / '.git' / 'index.lock'
+    lock.touch()
+    rig.ok({'name': 'git_pull'})
+    assert str(rig.asked[-1][2]).endswith(f'delete this file, then try again:\n{lock.resolve()}')
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='only Windows refuses to replace a file that is open')
+def test_a_file_with_other_line_endings_only_is_not_listed_as_replaced(rig: Rig, other: Path, clone: Path) -> None:
+    same = 'profile_info.txt'
+    (other / same).write_bytes((other / same).read_bytes() + b'\n')
+    (other / 'a new.txt').write_text('new\n', encoding='utf-8')
+    _git(other, 'add', '--all')
+    _git(other, 'commit', '-m', 'Afar')
+    _git(other, 'push')
+    assert same in _git(clone, 'ls-files', '--modified').splitlines()
+    with (clone / same).open(encoding='utf-8'):
+        rig.ok({'name': 'git_pull'})
+    said = str(rig.asked[-1][2])
+    assert f'{git_flow.HALF_PULLED_TEXT}\na new.txt\n\n1.' in said
+    assert git_flow.DISCARD_TEXT in said  # the clone also holds the user's own edit
