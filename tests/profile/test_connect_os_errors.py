@@ -22,6 +22,7 @@ from dpconfig.domain.dp_constants import user_header_dot_txt
 
 
 USBMSC = 3
+BYTE_ORDER_MARK = '\ufeff'
 OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
 PRO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'PRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
 DP20 = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'OG', 'hid_path': b'dp20', 'fw_version': '3.0.4'}
@@ -133,6 +134,29 @@ def test_profile_list_that_does_not_decode_shows_a_dialog(tmp_path: Path, monkey
     run.connect_button_click()
     assert 'profile_info.txt' in _only_error(gui)
     _assert_restored(run, gui)
+
+
+@pytest.mark.parametrize('mark', [True, False], ids=['mark', 'no mark'])
+@pytest.mark.parametrize('encoding', ['utf-16-le', 'utf-16-be'])
+def test_profile_list_saved_as_utf16_shows_a_dialog(tmp_path: Path, encoding: str, mark: bool) -> None:
+    """dpc-ego: it opened with no profiles and did not say why."""
+    shutil.copytree(TREES / 'pro_typical', tmp_path / 'card')
+    listing = f'{BYTE_ORDER_MARK if mark else ""}1 Coding\r\n2 Media\r\n'
+    (tmp_path / 'card' / 'profile_info.txt').write_bytes(listing.encode(encoding))
+    gui = FakeGui(scan=[PRO], drive=str(tmp_path / 'card'))
+    run = _connect_from_a_pro(tmp_path, gui)
+    run.connect_button_click()
+    text = _only_error(gui)
+    assert 'profile_info.txt' in text
+    assert 'UTF-16' in text
+    assert 'Save it as UTF-8' in text
+    _assert_restored(run, gui)
+
+
+@pytest.mark.parametrize('listing', [b'', b' \n\n', bytes(9)], ids=['empty', 'blank', 'only NUL bytes'])
+def test_profile_list_without_text_still_loads_no_profiles(tmp_path: Path, listing: bytes) -> None:
+    (tmp_path / 'profile_info.txt').write_bytes(listing)
+    assert profile_store.load_tree(str(tmp_path), is_dir_for_dp24=True).profiles == []
 
 
 @pytest.mark.parametrize('info', [PRO, DP20], ids=['pro', 'dp20'])

@@ -27,6 +27,7 @@ __all__ = [
     'format_profile_lines',
     'parse_config',
     'parse_profile_order',
+    'profile_order_lines',
     'profile_order_skips',
 ]
 
@@ -323,6 +324,14 @@ def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
     if pf_number > MAX_PROFILE_COUNT:
         return None
     return pf_number, line_split[1]
+
+
+def profile_order_lines(text: str) -> list[str]:
+    """The lines of ``profile_info.txt``; ``UnicodeError`` when it was saved as UTF-16 (dpc-ego)."""
+    # In UTF-16 of either byte order, with or without a mark, the space after a number follows a NUL.
+    if '\0 ' in text:
+        raise UnicodeError('The file is saved as UTF-16, not UTF-8.')
+    return text.split('\n')
 
 
 def parse_profile_order(lines: Sequence[str]) -> list[tuple[int, str]]:
