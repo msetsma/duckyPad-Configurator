@@ -157,11 +157,7 @@ def load_profile(path: str) -> dp_profile:
 
 
 def _read_profile_order_lines(txt_path: str) -> list[str]:
-    text = read_text(txt_path)
-    # In UTF-16 of either byte order, with or without a mark, the space after a number follows a NUL.
-    if '\0 ' in text:
-        raise UnicodeError('The file is saved as UTF-16, not UTF-8.')
-    return text.split('\n')
+    return profile_codec.profile_order_lines(read_text(txt_path))
 
 
 def read_profile_order_file(txt_path: str) -> list[tuple[int, str]]:
