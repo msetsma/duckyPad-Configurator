@@ -64,6 +64,18 @@ def test_push_to_a_folder_makes_it_equal_to_the_source(tmp_path: Path) -> None:
     assert (target / 'profile_Media' / 'key2.dsb').is_file()
 
 
+def test_push_to_a_folder_without_its_profile_list_completes_it(tmp_path: Path) -> None:
+    """dpc-3tz: a stopped push leaves such a folder; the app refuses to open it, the next push finishes it."""
+    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    (target / 'profile_info.txt').unlink()
+
+    argv = ['push', str(source), '--to-folder', str(target), '--model', 'pro', '--yes']
+    assert cli.run(argv, _folder_only_adapters(tmp_path)) == cli.EXIT_DONE
+
+    assert (target / 'profile_info.txt').read_text() == (source / 'profile_info.txt').read_text()
+
+
 def test_push_asks_no_save_preview() -> None:
     """F21: ``push`` wires no Save preview, so its Save asks what it asked before."""
     real = PushAdapters.real(AppConfig.from_env(os.environ), lambda: FakeLock(held_elsewhere=False, calls=[]))

@@ -116,11 +116,14 @@ def _show_first_profile(ports: ConnectPorts) -> None:
         console.info('select_root_folder: %s', e)
 
 
-def select_root_folder(state: Session, ports: ConnectPorts, root_path: str | None = None) -> bool:
+def select_root_folder(
+    state: Session, ports: ConnectPorts, root_path: str | None = None, *, needs_list: bool = True
+) -> bool:
     """Load the tree at ``root_path`` (ask for a folder when None) as the new target; False when cancelled.
 
     The tree is loaded as the target's model. With no device known, the folder's own model becomes
-    the target's (dpc-7yv).
+    the target's (dpc-7yv). ``needs_list`` False: a Pro's drive, or the folder a push writes, also loads with profile
+    folders but no ``profile_info.txt``, as a stopped first Deploy leaves it, so the next one completes it (dpc-3tz).
     """
     if root_path is None:
         root_path = ports.dialogs.askdirectory()
@@ -131,6 +134,8 @@ def select_root_folder(state: Session, ports: ConnectPorts, root_path: str | Non
     try:
         sign = _target_for(state, ports, root_path)
         loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=state.device.device_type == state.device.dp24)
+        if needs_list:
+            loaded.require_profile_list(root_path)
     except ProfileLoadError as e:
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, _load_error_text(e, root_path, ports, sign))
         return False
@@ -335,7 +340,7 @@ def _load_pro(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo)
     if duckypad_drive_path is None:
         ports.dialogs.showinfo('Oops', _STORAGE_TIMEOUT_TEXT)
         return False
-    if not select_root_folder(state, ports, duckypad_drive_path):
+    if not select_root_folder(state, ports, duckypad_drive_path, needs_list=False):
         return False
     state.device.connection_type = state.device.usbmsc
     return True
