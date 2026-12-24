@@ -31,7 +31,7 @@ test ! -e "$hook" && printf '#!/usr/bin/env bash\nexec bash tools/pre-push "$@"\
 
 The hook runs on the current working tree. Push from the checkout containing the changes you tested. The hook calls `tools/pre-push` of the checkout you push from, so it follows changes to the script. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
 
-The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), about half the suite's CPU time. `-m "not slow"` leaves them out for a shorter development run.
+The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`, and one test each in `device/test_find_pad.py` and `profile/test_save_click_stopped.py`), about half the suite's CPU time. `-m "not slow"` leaves them out for a shorter development run.
 
 `pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. The throwaway folder is deleted at the end, and pytest keeps only the temp folders of failed tests, so a passing run leaves no files. No test needs a device by default: the `hardware` test is skipped unless `DUCKYPAD_HW_TESTS=1`.
 
