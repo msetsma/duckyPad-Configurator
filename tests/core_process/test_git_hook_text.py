@@ -25,7 +25,7 @@ def folder(rig: Rig, other: Path) -> Path:
     """The open folder, committed and published, with an edit that types nothing."""
     del other
     _write(rig.side.target / KEY, 'DELAY 5\n')
-    rig.ok({'name': 'git_commit', 'message': 'Base'})
+    _git(rig.side.target, 'commit', '--all', '-m', 'Base')
     _write(rig.side.target / NOTE, 'mine\n')
     rig.asked.clear()
     return rig.side.target

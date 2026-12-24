@@ -1,5 +1,6 @@
 """F5 through the core with real Git: the Git buttons on a folder that has a local bare repository as its remote."""
 
+import os
 import shutil
 import subprocess
 import time
@@ -9,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from core_process import git_repos
 from core_process.core_support import Peer
+from core_process.git_repos import git as _git
 from core_process.git_time_limit import run_out_once_there
 from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_operations import Scenario, _side, _snapshot, _tree, _write
@@ -24,7 +27,6 @@ from dpconfig.service_layer.pad_copy_flow import COPY_ERROR_TITLE
 
 
 KEY = 'profile_Coding/key1.txt'
-CONFIG = ('user.name=Test', 'user.email=test@example.invalid', 'core.autocrlf=false', 'commit.gpgsign=false')
 NO: dict[str, object] = {git_flow.PASSWORDS_TITLE: False, git_flow.PULL_TITLE: False}
 
 
@@ -38,21 +40,21 @@ def _open(rig: Rig, folder: Path, *answers: bool) -> None:
     assert message['ok'] is True
 
 
-def _git(folder: Path, *args: str) -> str:
-    done = subprocess.run(['git', *args], cwd=folder, check=True, capture_output=True, text=True, encoding='utf-8')
-    return done.stdout.strip()
+@pytest.fixture
+def installed_path() -> str:
+    """PATH as it is outside the tests; named before ``rig`` in a test's arguments."""
+    return os.environ['PATH']
 
 
 @pytest.fixture
 def git_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Git with the test's own settings only."""
-    for name in _git(tmp_path, 'rev-parse', '--local-env-vars').split():
+    for name in git_repos.repo_variables():
         monkeypatch.delenv(name, raising=False)  # a Git hook sets GIT_DIR: the tests would write to that repository
     monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', '1')
     monkeypatch.setenv('GIT_CONFIG_GLOBAL', str(tmp_path / 'gitconfig'))
-    settings = [setting.split('=') for setting in CONFIG]
-    for name, value in (*settings, ('init.defaultBranch', 'main')):
-        _git(tmp_path, 'config', '--global', name, value)
+    git_repos.write_settings(tmp_path / 'gitconfig')
+    monkeypatch.setenv('PATH', git_repos.path_with_real_git())
 
 
 @pytest.fixture
@@ -68,15 +70,12 @@ def rig(git_settings: None, tmp_path: Path, make_peer: Callable[..., Peer]) -> R
 
 
 @pytest.fixture
-def other(rig: Rig, tmp_path: Path) -> Path:
-    """The open folder committed and published; a second clone, as on another computer."""
-    _git(tmp_path, 'init', '--bare', 'remote.git')
-    rig.ok({'name': 'git_init'})
-    _git(rig.side.target, 'remote', 'add', 'origin', str(tmp_path / 'remote.git'))
-    rig.ok({'name': 'git_commit', 'message': 'First'})
-    rig.ok({'name': 'git_push'})
-    _git(tmp_path, 'clone', 'remote.git', 'other')
-    return tmp_path / 'other'
+def other(rig: Rig, tmp_path: Path, published_template: Path) -> Path:
+    """The open folder committed and published; a second clone, as on another computer.
+
+    The app reads the status again at its next command; ``State.git`` is None until then.
+    """
+    return git_repos.copy_published(published_template, rig.side.target, tmp_path)
 
 
 def _publish(other: Path, text: str = 'STRING from afar\n') -> None:
@@ -89,7 +88,15 @@ def _script(rig: Rig) -> str:
     return (rig.side.target / KEY).read_text(encoding='utf-8')
 
 
-def test_create_commit_and_publish(rig: Rig, other: Path) -> None:
+def test_create_commit_and_publish(rig: Rig, tmp_path: Path) -> None:
+    """With the buttons, which the ``other`` fixture leaves out."""
+    _git(tmp_path, 'init', '--bare', 'remote.git')
+    rig.ok({'name': 'git_init'})
+    _git(rig.side.target, 'remote', 'add', 'origin', str(tmp_path / 'remote.git'))
+    rig.ok({'name': 'git_commit', 'message': 'First'})
+    rig.ok({'name': 'git_push'})
+    _git(tmp_path, 'clone', 'remote.git', 'other')
+    other = tmp_path / 'other'
     view = rig.state()['git']
     assert (view['repo'], view['branch'], view['upstream'], view['changed']) == (True, 'main', 'origin/main', 0)
     assert view['remote_name'] == 'remote'
@@ -353,9 +360,10 @@ def test_opening_a_folder_never_runs_a_program_its_repository_names(rig: Rig, ot
 
 
 def test_a_git_that_takes_too_long_is_stopped_with_all_it_started(
-    rig: Rig, other: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    installed_path: str, rig: Rig, other: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     del other
+    monkeypatch.setenv('PATH', installed_path)  # on Windows Git is then a launcher with the real Git as its child
     started, late = tmp_path / 'started', tmp_path / 'late'
     hook = rig.side.target / '.git' / 'hooks' / 'pre-commit'
     script = f'#!/bin/sh\ntouch "{started.as_posix()}"\nsleep 4\ntouch "{late.as_posix()}"\n'

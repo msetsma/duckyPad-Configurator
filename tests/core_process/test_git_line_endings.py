@@ -21,8 +21,9 @@ def clone(rig: Rig, other: Path, tmp_path: Path) -> Path:
     """The folder as Save writes it, published, then cloned with CRLF files and open, after one Save of an edit."""
     rig.edit_first_key('STRING first')
     rig.ok({'name': 'save'})
-    rig.ok({'name': 'git_commit', 'message': 'Saved'})
-    rig.ok({'name': 'git_push'})
+    _git(rig.side.target, 'add', '--all')
+    _git(rig.side.target, 'commit', '-m', 'Saved')
+    _git(rig.side.target, 'push')
     _git(other, 'pull')
     _git(tmp_path, 'clone', '-c', 'core.autocrlf=true', 'remote.git', 'clone')
     folder = tmp_path / 'clone'
