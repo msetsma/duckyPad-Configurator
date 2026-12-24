@@ -35,7 +35,8 @@ it('follows the selection: a hint with no key, the path row, strip and script fo
   expect(within(strip).getByRole('textbox', { name: 'Key name' })).toBeVisible();
   expect(within(strip).getByRole('button', { name: 'Key color' })).toBeVisible();
   expect(within(strip).getByRole('switch', { name: 'Allow abort' })).toBeVisible();
-  expect(within(editor()).getByRole('textbox', { name: 'On Press script' })).toBeVisible();
+  // CodeEditor makes its text box in an effect, after the tab and the strip are in the page.
+  await waitFor(() => expect(within(editor()).getByRole('textbox', { name: 'On Press script' })).toBeVisible());
 
   // An empty slot shows the strip and an empty script box at once (owner issue 13); its preview tab replaces the last one.
   await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
@@ -44,7 +45,7 @@ it('follows the selection: a hint with no key, the path row, strip and script fo
   expect(editorTabs()).toHaveLength(1);
   expect(within(editor()).getByRole('textbox', { name: 'Key name' })).toBeVisible();
   expect(within(editor()).getByRole('switch', { name: 'Allow abort' })).toBeDisabled();
-  expect(within(editor()).getByRole('textbox', { name: 'On Press script' })).toHaveTextContent('');
+  await waitFor(() => expect(within(editor()).getByRole('textbox', { name: 'On Press script' })).toHaveTextContent(''));
 });
 
 it('opens the profile settings from the path row; Dim unused keys clears the key selection there', async () => {
