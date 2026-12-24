@@ -29,6 +29,8 @@ It picks the groups from the files changed since `origin/master` (as a hook: sin
 
 pytest runs with `--dist worksteal` (`pyproject.toml`): with the xdist default, one worker got most of the slow Git tests and the others waited for it. The tests do not wait for the disk (`no_disk_flush` in `tests/conftest.py`), except with `DUCKYPAD_HW_TESTS=1`.
 
+The heavy steps (pytest, Vitest, Playwright, clippy, `cargo test`) of all worktrees of a clone run one at a time, through `tools/in_turn.py`: two full suites at once each take several times as long, and on Windows can fail because no new process starts. A step that waits says so, and after 20 minutes it runs anyway. A push can wait for its turn longer than a coding agent's time limit for one command, so agents run it in the background. GitHub closes an SSH connection that is idle for minutes, and then the checks pass but nothing is pushed: `git config core.sshCommand "ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=60"` keeps it open. To run a full suite by hand, take a turn too: `uv run python tools/in_turn.py python -m pytest -n auto -m "not slow"`.
+
 No Python lint config (such as ruff settings) is in the repo, because the clean-python gate checks every Python edit.
 
 ## Beads workflow on Windows
