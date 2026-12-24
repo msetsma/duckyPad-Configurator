@@ -264,6 +264,7 @@ class SystemGit:
                 _run(folder, 'add', '--all', '--', '.')
             finally:  # it can stage a part and then fail
                 added = _staged(folder)
+            # Text that a pre-commit hook adds here was not in the password warning.  # dpc-ck1
             _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
         except GitError:
             try:
