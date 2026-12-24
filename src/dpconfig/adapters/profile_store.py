@@ -106,6 +106,22 @@ class LoadedTree:
     report: LoadReport = field(default_factory=LoadReport)
     files: DiskFiles = field(default_factory=dict)
 
+    def require_profile_list(self, root_path: str) -> None:
+        """Raise ``ProfileLoadError`` when no profile loaded because ``profile_info.txt`` is missing (dpc-3tz).
+
+        Opened as an empty tree, a new profile named like a folder on disk would be saved over that folder.
+        """
+        unlisted = [item.path for item in self.report.skipped if item.reason is SkipReason.UNLISTED_PROFILE]
+        info_path = Path(root_path) / profile_info_dot_txt
+        if self.profiles or not unlisted or info_path.exists():
+            return
+        raise ProfileLoadError(
+            f'{profile_info_dot_txt}, the list of profiles, is missing:\n\n{info_path}\n\n'
+            'The profile folders are still there. Put the file back from a backup or an earlier Git commit, '
+            'or write it in a text editor with a number and a name on each line, one line per profile folder, '
+            f'such as:\n\n1 {unlisted[0][len(profile_reader.NAMED_PREFIX) :] or "Name"}\n\nThen try again.'
+        )
+
 
 def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bool = True) -> str:
     """Keep printable ASCII (minus filename-unsafe characters), squeeze spaces, cut and strip.

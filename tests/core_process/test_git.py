@@ -455,6 +455,10 @@ def _break_listing(folder: Path) -> None:
     (folder / LISTING / 'keep').write_text('', encoding='utf-8')
 
 
+def _remove_listing(folder: Path) -> None:
+    (folder / LISTING).unlink()
+
+
 def _break_record(folder: Path) -> None:
     record = folder / 'pad.json'
     text = record.read_text(encoding='utf-8')
@@ -482,7 +486,9 @@ def _pull_damage(pad: Rig, folder: Path, tmp_path: Path, damage: Callable[[Path]
     assert pad.asked[-1][:2] == ('showwarning', git_flow.RELOAD_TITLE)
 
 
-@pytest.mark.parametrize(('damage', 'named'), [(_break_listing, LISTING), (_break_record, 'pad.json')])
+@pytest.mark.parametrize(
+    ('damage', 'named'), [(_break_listing, LISTING), (_remove_listing, LISTING), (_break_record, 'pad.json')]
+)
 def test_after_a_pull_that_breaks_the_open_copy_deploy_and_connect_say_why_and_write_nothing(
     rig: Rig, tmp_path: Path, make_peer: Callable[..., Peer], damage: Callable[[Path], None], named: str
 ) -> None:
