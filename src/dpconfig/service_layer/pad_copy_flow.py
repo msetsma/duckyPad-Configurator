@@ -14,8 +14,9 @@ compiles and none of Save's refusals run, so a pad that would not Save still ope
 copy. A copy case A made and could not fill is removed again. An unlinked copy picked for the pad is
 linked (its folder renamed, the serial written) only once Connect opens it or fills it. A copy whose files
 do not load, or whose ``pad.json`` is missing or unreadable, stops Connect with a message before ``ask_diff``,
-and is left as it is. So does the open copy when it was not linked yet and could be this pad's: ``unlinked``
-no longer lists it, and Connect would make a second copy beside it.
+and is left as it is. The files of the open copy stop it only in case D, while its saved model is known: the
+other cases do not read them. An open copy with a broken ``pad.json`` that was not linked yet and could be this
+pad's stops Connect too: ``unlinked`` no longer lists it, and Connect would make a second copy beside it.
 
 The copy that is open already keeps its model and its unsaved edits, unless a pull changed its files and they
 did not load (``Session.saved`` None): Connect then loads it again. Opening another copy, or replacing
@@ -63,8 +64,12 @@ __all__ = [
 COPY_ERROR_TITLE = 'Pad copy'
 _BROKEN_COPY_TEXT = (
     'The pad copy on this computer did not load, so Connect stopped. No profiles were changed.\n\n{error}\n\n'
-    'Fix the files, then Connect again. Or, to start over from the duckyPad, move this folder somewhere else, '
+    '{repair}Fix the files, then Connect again. Or, to start over from the duckyPad, move this folder somewhere else, '
     'then Connect to make a new copy:\n\n{folder}'
+)
+_TRY_SAVE_TEXT = (
+    'This pad copy is open in the app, so try Save first: '
+    'it writes your profiles and unsaved edits over files that do not load.\n\n'
 )
 _PAD_SAVE_FAILED = 'The duckyPad profiles could not be written into its copy. Nothing else changed.'
 
@@ -208,8 +213,8 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     ports.grid.update_profile_display()
 
 
-def _broken(copy: PadCopy, error: object) -> PadCopyError:
-    return PadCopyError(_BROKEN_COPY_TEXT.format(error=error, folder=copy.folder))
+def _broken(copy: PadCopy, error: object, repair: str = '') -> PadCopyError:
+    return PadCopyError(_BROKEN_COPY_TEXT.format(error=error, repair=repair, folder=copy.folder))
 
 
 def _record_of(copy: PadCopy) -> PadRecord:
@@ -218,14 +223,16 @@ def _record_of(copy: PadCopy) -> PadRecord:
     return copy.record
 
 
-def _load_copy(ports: PadCopyPorts, copy: PadCopy, model: PadModel) -> LoadedTree:
+def _load_copy(session: Session, ports: PadCopyPorts, copy: PadCopy, model: PadModel) -> LoadedTree:
     """The copy's files as they are on disk now; ``PadCopyError`` when they do not load."""
     try:
         loaded = ports.connect.deps.load_tree(str(copy.folder), is_dir_for_dp24=model == 'pro')
         loaded.require_profile_list(str(copy.folder))
     except (ProfileLoadError, OSError) as e:
         console.exception('connect: %s did not load: %s', copy.folder.name, e)
-        raise _broken(copy, e) from e
+        is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
+        repair = _TRY_SAVE_TEXT if is_open and session.saved is not None else ''
+        raise _broken(copy, e, repair) from e
     return loaded
 
 
@@ -240,14 +247,11 @@ def _copy_snapshot(session: Session, ports: PadCopyPorts, copy: PadCopy, model: 
     is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
     if is_open and isinstance(session.saved, ModelSnapshot):
         return session.saved
-    return _snapshot_of(_load_copy(ports, copy, model))
+    return _snapshot_of(_load_copy(session, ports, copy, model))
 
 
-def _diff_on_disk(
-    ports: PadCopyPorts, copy: PadCopy, model: PadModel, pad: ModelDigest, last: LastDeploy | None
-) -> Diff:
+def _diff_on_disk(loaded: LoadedTree, pad: ModelDigest, last: LastDeploy | None) -> Diff:
     """Case D's lists from the copy's files now, since those are what the pad's profiles would replace (dpc-sxx)."""
-    loaded = _load_copy(ports, copy, model)
     diff = connect_diff(pad, digest_snapshot(_snapshot_of(loaded)), last)
     return replace(diff, not_loaded=tuple(item.path for item in loaded.report.skipped))
 
@@ -420,7 +424,8 @@ def _open_pad(session: Session, ports: PadCopyPorts, pad: _Pad) -> None:
     case = connect_case(p_digest, c_digest, last)
     console.info('connect: %s is %s', copy.folder.name, case.value)
     if case is ConnectCase.PAD_CHANGED:
-        _case_d(session, ports, pad, copy, _diff_on_disk(ports, copy, pad.model, p_digest, last))
+        loaded = _load_copy(session, ports, copy, pad.model)
+        _case_d(session, ports, pad, copy, _diff_on_disk(loaded, p_digest, last))
         return
     if _open_after_connect(session, ports, copy, pad, ask=True):
         session.pad_changed = False
