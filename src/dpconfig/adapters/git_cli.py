@@ -39,6 +39,7 @@ _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started fr
 _PATHS_PER_CALL = 100  # Windows limits the length of a command line
 _SCRIPT_FILES = (':(top,icase,glob)**/key*.txt', ':(top,icase,glob)**/user_header.txt')
 _WHOLE_FILES = '--unified=1000000'  # more lines than a script has
+_PUSH_MARK = ' (push)'  # after a push address in "git remote --verbose"
 _REPO_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX')
 
 
@@ -142,6 +143,17 @@ def _differing(folder: str) -> frozenset[str]:
     return frozenset(_run(folder, '--no-optional-locks', 'diff', *flags, '--', '.').split('\0'))
 
 
+def _push_urls(folder: str) -> dict[str, list[str]]:
+    """Each remote's name, and the addresses a push to it goes to; Git reads the name as the address when it has none."""
+    urls: dict[str, list[str]] = {}
+    for line in _run(folder, 'remote', '--verbose').splitlines():
+        name, _, address = line.partition('\t')
+        pushes = urls.setdefault(name, [])
+        if address.endswith(_PUSH_MARK):
+            pushes.append(address.removesuffix(_PUSH_MARK))
+    return {name: pushes or [name] for name, pushes in urls.items()}
+
+
 def _refresh_same(folder: str) -> None:
     """Make Git see that the files Save wrote with other line endings only are unchanged: a merge refuses to replace them.
 
@@ -243,17 +255,20 @@ class SystemGit:
             '--ignore-submodules=dirty',
             '-z',
         )
-        state = parse_status(_run(folder, '--no-optional-locks', 'status', *flags, '--', '.'), root, _differing(folder))
+        output = _run(folder, '--no-optional-locks', 'status', *flags, '--', '.')
+        # Each Git command is a slow start on Windows, so this one runs only when "differing" can change the answer.
+        only_on_disk = any(record.startswith('1 .M ') for record in output.split('\0'))
+        state = parse_status(output, root, _differing(folder) if only_on_disk else frozenset())
         if not state.changed and not _run(folder, 'ls-files', '--', '.'):
             raise GitError(_NO_FILES.format(root=root))
-        remotes = _run(folder, 'remote').split()
+        remotes = _push_urls(folder)
         # Git's own answer from the config: guessing here could publish a private branch to a public remote.
         ref = f'refs/heads/{state.branch}'
         own = _run(folder, 'for-each-ref', '--format=%(push:remotename)', ref).strip() if state.branch else ''
         if own in {'', '.'}:  # "." is a branch that tracks a local one
             own = next((name for name in ('origin', *remotes) if name in remotes), '')
         # The config can also give a URL in place of a name.
-        urls = _run(folder, 'remote', 'get-url', '--push', '--all', own).splitlines() if own in remotes else [own]
+        urls = remotes.get(own, [own])
         return replace(
             state,
             last_commit=_run(folder, 'log', '-1', '--no-show-signature', '--format=%h %s').strip()
