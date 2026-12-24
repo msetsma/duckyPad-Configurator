@@ -26,6 +26,7 @@ It picks the groups from the files changed since `origin/master` (as a hook: sin
 - `bash tools/pre-push --all` runs every group above.
 - `bash tools/pre-push --release` runs every group plus the big suites: the `slow` pytest sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), Playwright with the fake backend (`pnpm e2e`) and the light and dark screenshots (`pnpm shots --app`).
 - As a hook, set `PREPUSH=all` or `PREPUSH=release`.
+- A group (Python, app or Rust) that passed on exactly the same files in the last day, in any worktree of the clone, is not run again: a push right after `bash tools/pre-push` is quick. Any change to a file that Git does not ignore, committed or not, runs it again, and so do `--all` and `--release`.
 
 pytest runs with `--dist worksteal` (`pyproject.toml`): with the xdist default, one worker got most of the slow Git tests and the others waited for it. The tests do not wait for the disk (`no_disk_flush` in `tests/conftest.py`), except with `DUCKYPAD_HW_TESTS=1`.
 

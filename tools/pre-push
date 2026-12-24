@@ -9,6 +9,8 @@
 #   bash tools/pre-push --release  every group, plus the slow sweeps, Playwright and the screenshots
 #
 # As a hook, set PREPUSH=all or PREPUSH=release for the same choices.
+#
+# A group that passed on exactly these files in the last day is not run again; --all and --release run it.
 set -euo pipefail
 
 mode="${PREPUSH:-changed}"
@@ -71,22 +73,59 @@ fi
 # Git gives a hook GIT_DIR: a test that runs git in its own folder would then write to this repository.
 unset $(git rev-parse --local-env-vars)
 
+# The files as they are now, committed or not, as the id of a Git tree; .gitignore leaves out the rest.
+files_id() {
+    local index id
+    index="$(mktemp)"
+    cp "$(git rev-parse --git-path index)" "$index"
+    id="$(export GIT_INDEX_FILE="$index"
+        git -c core.hooksPath=/dev/null -c core.safecrlf=false add --all && git write-tree)" || id=''
+    rm -f "$index"
+    echo "$id"
+}
+
+# What a result depends on besides the files: the system, and the settings that choose or change tests.
+settings_id() {
+    { uname -sm; env | sed -n '/^DUCKYPAD_IN_TURN=/d; /^DUCKYPAD_/p; /^PYTEST_ADDOPTS=/p' | sort; } | git hash-object --stdin
+}
+
+passed_dir="$(git rev-parse --path-format=absolute --git-common-dir)/duckypad-pre-push-passed"
+files="$(files_id)"
+settings="$(settings_id)"
+
+already_passed() { # group
+    [ "$mode" = changed ] && [ -n "$files" ] \
+        && [ -n "$(find "$passed_dir/$files-$settings-$1" -mmin -1440 2>/dev/null)" ] \
+        && echo "pre-push: $1 passed on these files in the last day; not run again (--all runs it)"
+}
+
+record_pass() { # group; not when a file changed during the run
+    if [ -n "$files" ] && [ "$(files_id)" = "$files" ]; then
+        mkdir -p "$passed_dir"
+        find "$passed_dir" -type f -mmin +1440 -delete
+        : > "$passed_dir/$files-$settings-$1"
+    fi
+}
+
 # One heavy check at a time over all worktrees of this clone: see tools/in_turn.py.
 in_turn="$PWD/tools/in_turn.py"
 
 slow_filter=(-m 'not slow')
 [ "$mode" = release ] && slow_filter=()
 
-if [ "$run_python" = 1 ]; then
+if [ "$run_python" = 1 ] && already_passed python; then
+    :
+elif [ "$run_python" = 1 ]; then
     echo 'pre-push: Python'
     uv run --locked python "$in_turn" python -m pytest -n auto ${slow_filter[@]+"${slow_filter[@]}"} # bash 3.2 (macOS) safe
+    record_pass python
 elif [ "$run_docs" = 1 ]; then
     echo 'pre-push: docs checks only'
     uv run --locked python -m pytest -q tests/test_doc_symbols.py tests/test_docs_index.py \
         tests/test_code_doc_paths.py tests/test_line_endings.py
 fi
 
-if [ "$run_app" = 1 ]; then
+if [ "$run_app" = 1 ] && ! already_passed app; then
     echo 'pre-push: app'
     (
         cd app
@@ -105,9 +144,10 @@ if [ "$run_app" = 1 ]; then
             "${package_manager[@]}" shots --app
         fi
     )
+    record_pass app
 fi
 
-if [ "$run_rust" = 1 ]; then
+if [ "$run_rust" = 1 ] && ! already_passed rust; then
     echo 'pre-push: Rust'
     (
         cd app/src-tauri
@@ -115,4 +155,5 @@ if [ "$run_rust" = 1 ]; then
         uv run --no-project python "$in_turn" cargo clippy --locked --all-targets -- -D warnings
         uv run --no-project python "$in_turn" cargo test --locked --lib
     )
+    record_pass rust
 fi
