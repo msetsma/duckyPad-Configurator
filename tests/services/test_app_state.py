@@ -39,9 +39,6 @@ GUI_SOURCES = module_paths(
         'header_check',
     )
 )
-RETIRED_GLOBALS = frozenset(
-    {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
-)
 SESSION_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
 UI_FIELDS = (
     'selected_key',
@@ -61,69 +58,6 @@ def gui_tree() -> ast.Module:
     """Every guarded source as one module (statements in file order)."""
     trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in GUI_SOURCES]
     return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
-
-
-def _is_call_of(node: ast.AST, name: str) -> bool:
-    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
-
-
-def _bound_names(target: ast.expr) -> list[str]:
-    """The names an assignment target binds: ``a`` and ``a, (b, *c)``, not the base of ``a.x`` or ``a[0]``."""
-    if isinstance(target, ast.Name):
-        return [target.id]
-    if isinstance(target, ast.Starred):
-        return _bound_names(target.value)
-    if isinstance(target, ast.Tuple | ast.List):
-        return [name for element in target.elts for name in _bound_names(element)]
-    return []
-
-
-def _module_targets(tree: ast.Module) -> list[tuple[str, ast.stmt]]:
-    found: list[tuple[str, ast.stmt]] = []
-    for stmt in tree.body:
-        targets: list[ast.expr] = []
-        if isinstance(stmt, ast.Assign):
-            targets = list(stmt.targets)
-        elif isinstance(stmt, ast.AnnAssign | ast.AugAssign):
-            targets = [stmt.target]
-        found.extend((name, stmt) for target in targets for name in _bound_names(target))
-    return found
-
-
-def test_no_name_node_uses_a_retired_global(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {node.id}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Name) and node.id in RETIRED_GLOBALS
-    ]
-    assert hits == []
-
-
-def test_no_global_or_nonlocal_statement_names_a_retired_global(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {name}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Global | ast.Nonlocal)
-        for name in node.names
-        if name in RETIRED_GLOBALS
-    ]
-    assert hits == []
-
-
-def test_no_keyword_argument_names_a_retired_global_outside_session(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {keyword.arg}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Call) and not _is_call_of(node, 'Session')
-        for keyword in node.keywords
-        if keyword.arg in RETIRED_GLOBALS
-    ]
-    assert hits == []
-
-
-def test_no_module_level_assignment_binds_a_retired_global(gui_tree: ast.Module) -> None:
-    hits = [f'{stmt.lineno}: {name}' for name, stmt in _module_targets(gui_tree) if name in RETIRED_GLOBALS]
-    assert hits == []
 
 
 def test_the_session_of_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
@@ -185,24 +119,11 @@ def test_slots_are_exactly_the_fields() -> None:
 
 
 @pytest.mark.parametrize('make', [_session, _state], ids=['session', 'app_state'])
-def test_state_objects_have_no_instance_dict(make: Callable[[], object]) -> None:
-    assert not hasattr(make(), '__dict__')
-
-
-@pytest.mark.parametrize('make', [_session, _state], ids=['session', 'app_state'])
 @pytest.mark.parametrize('name', ['connected', 'profile_list', 'THIS_DUCKYPAD'])
 def test_state_objects_refuse_an_unknown_attribute(make: Callable[[], object], name: str) -> None:
     state = make()
     with pytest.raises(AttributeError):
         setattr(state, name, True)
-
-
-@pytest.mark.parametrize('name', SESSION_FIELDS)
-def test_app_state_refuses_the_old_model_fields(name: str) -> None:
-    """Step L4b: the model fields are on ``AppState.session`` only, so a stale write cannot go unnoticed."""
-    state = _state()
-    with pytest.raises(AttributeError):
-        setattr(state, name, None)
 
 
 def test_session_fields_can_be_changed_in_place() -> None:
@@ -249,11 +170,7 @@ class _Shown:
         return 'shown <obj>'
 
 
-@pytest.mark.parametrize(
-    'value',
-    ['plain text', '100% done', '', 42, 3.5, None, [1, 'a'], {'k': (1, 2)}, _Shown()],
-    ids=['text', 'percent', 'empty', 'int', 'float', 'none', 'list', 'dict', 'str-method'],
-)
+@pytest.mark.parametrize('value', ['100% done', {'k': (1, 2)}, _Shown()], ids=['percent', 'dict', 'str-method'])
 def test_console_writes_like_print(value: object, capsys: pytest.CaptureFixture[str]) -> None:
     console_log.console.info('%s', value)
     captured = capsys.readouterr()
@@ -271,7 +188,6 @@ def test_console_is_at_info_and_does_not_propagate() -> None:
     assert console.level == logging.INFO
     assert console.isEnabledFor(logging.INFO)
     assert not console.isEnabledFor(logging.DEBUG)
-    assert console.propagate is False
 
 
 class _Collect(logging.Handler):

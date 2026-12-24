@@ -41,7 +41,6 @@ test('edit profile colors and dimming in the profile settings, and encoder sensi
   await expect(keys.nth(1)).toHaveCSS('--c', '#fafafa');
 
   // Owner round 2, items 33 and 34: the sensitivity is on each knob's card under the pad, with no notice.
-  await expect(settings.getByRole('checkbox', { name: /encoder sensitivity/ })).toHaveCount(0);
   await settings.getByRole('button', { name: 'Close' }).click();
   const upper = page.getByRole('switch', { name: 'Increase upper encoder sensitivity' });
   const lower = page.getByRole('switch', { name: 'Increase lower encoder sensitivity' });

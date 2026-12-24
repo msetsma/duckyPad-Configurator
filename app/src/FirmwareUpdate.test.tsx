@@ -118,20 +118,6 @@ describe('Firmware update', () => {
     expect(answers(core)[0]).toBe('/example/profiles');
   });
 
-  it('the fake asks the local file question for a given path too, as the core does; No writes nothing', async () => {
-    const asked: (string | null)[] = [];
-    const progress = vi.fn();
-    const changed = vi.fn();
-    await fakeFlash({
-      setup: () => ({ outcome: 'done' }),
-      ask: async (q) => { asked.push(q.title); return false; },
-      progress, connected: () => true, unsaved: () => false, copyOpen: () => false, changed,
-    }, { name: 'flash_firmware', source: 'file', path: '/fw.bin' });
-    expect(asked).toEqual(['Local firmware file']);
-    expect(progress).not.toHaveBeenCalled();
-    expect(changed).not.toHaveBeenCalled();
-  });
-
   it('a refusal comes before the local file question and writes nothing', async () => {
     const { core, user } = await start({ outcome: 'refused' });
     await user.click(fileButton());

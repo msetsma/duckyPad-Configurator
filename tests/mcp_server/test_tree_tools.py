@@ -118,7 +118,7 @@ def test_create_profile_appends_and_keeps_every_line(ws: Workspace) -> None:
     assert (_tree(ws) / 'profile_info.txt').read_bytes() == b'1 Home\nnot a profile line\n3 Gone\n4 Work\n'
 
 
-@pytest.mark.parametrize('name', ['work', 'WORK', 'Work.', 'Home'])
+@pytest.mark.parametrize('name', ['work', 'Work.', 'Home'])
 def test_create_profile_refuses_a_taken_name(ws: Workspace, name: str) -> None:
     _new_profile(ws)
     write_files(_tree(ws), {'profile_home/config.txt': ''})

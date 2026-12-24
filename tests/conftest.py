@@ -9,6 +9,7 @@ the real user's backups.
 import os
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,18 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if 'hardware' in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(scope='session', autouse=True)
+def no_disk_flush() -> Iterator[None]:
+    """``os.fsync`` returns at once: no test can see a power cut, and waiting for the disk was a main cost.
+
+    Runs on a real pad keep the flush. A test about the flush patches ``os.fsync`` itself.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        if os.environ.get('DUCKYPAD_HW_TESTS') != '1':
+            patch.setattr(os, 'fsync', lambda fd: None)
+        yield
 
 
 @pytest.fixture

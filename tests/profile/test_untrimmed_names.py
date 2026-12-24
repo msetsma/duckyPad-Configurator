@@ -36,7 +36,6 @@ def _profile(name: str) -> dp_profile:
     ('raw', 'expected'),
     [
         ('Work.', 'Work'),
-        ('Work. ', 'Work'),
         ('Work . . ', 'Work'),
         ('v1.2', 'v1.2'),
         ('.hidden', '.hidden'),

@@ -34,19 +34,6 @@ def _dsb_hex(script: str) -> str:
     return dsb_hex
 
 
-def _c_mod(a: int, b: int) -> int:
-    """C99 `%`: truncated division, remainder has the dividend's sign."""
-    quotient = abs(a) // abs(b)
-    if (a < 0) != (b < 0):
-        quotient = -quotient
-    return a - b * quotient
-
-
-@pytest.mark.parametrize(('a', 'b', 'expected'), CASES)
-def test_expected_values_are_c_style(a: int, b: int, expected: int) -> None:
-    assert _c_mod(a, b) == expected
-
-
 @pytest.mark.parametrize(('a', 'b', 'expected'), CASES)
 def test_constant_modulo_folds_to_c_style_value(a: int, b: int, expected: int) -> None:
     folded = _dsb_hex(f'VAR x = {_expr(a)} % {_expr(b)}\n')

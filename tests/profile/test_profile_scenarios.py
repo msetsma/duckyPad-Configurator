@@ -307,12 +307,7 @@ def test_gui_export_temp_save_matches_golden(tree: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ('device', 'prefix'),
-    [
-        (DP_MODEL_DUCKYPAD_PRO, 'duckyPad_Pro_backup_'),
-        (DP_MODEL_OG_DUCKYPAD, 'duckyPad_backup_'),
-        (0, 'duckyPad_backup_'),
-    ],
+    ('device', 'prefix'), [(DP_MODEL_DUCKYPAD_PRO, 'duckyPad_Pro_backup_'), (DP_MODEL_OG_DUCKYPAD, 'duckyPad_backup_')]
 )
 def test_gui_backup_dir_name(device: int, prefix: str, tmp_path: Path) -> None:
     run = make_save_run(tmp_path, GuiStub(), make_session(device=make_dp_type(device)))

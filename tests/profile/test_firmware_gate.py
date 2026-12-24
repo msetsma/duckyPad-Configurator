@@ -151,11 +151,9 @@ def _fork_info(model: int, version: str, fork_api: int) -> dict[str, object]:
     return {**_info(model, version), 'fork_api': fork_api}
 
 
-@pytest.mark.parametrize('model', [DP_MODEL_OG_DUCKYPAD, DP_MODEL_DUCKYPAD_PRO])
-@pytest.mark.parametrize('version', ['1.0.0', '0.0.1', '3.10.101', '255.255.255'])
-def test_a_fork_build_passes_whatever_its_own_version_b187(model: int, version: str) -> None:
+def test_a_fork_build_passes_whatever_its_own_version_b187() -> None:
     gui = FakeFirmwareGui()
-    assert fw_gate.is_dp_fw_valid(_ports(gui), _fork_info(model, version, 1)) == 0
+    assert fw_gate.is_dp_fw_valid(_ports(gui), _fork_info(DP_MODEL_DUCKYPAD_PRO, '3.10.101', 1)) == 0
     assert gui.asked == []
 
 

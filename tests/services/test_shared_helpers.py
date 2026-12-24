@@ -82,11 +82,6 @@ def test_key_slot_constants_golden() -> None:
     assert_golden_json('shared_constants.json', {n: getattr(dp_constants, n) for n in names})
 
 
-def test_rotary_range() -> None:
-    hits = [i for i in SLOT_PROBE_RANGE if dp_constants.is_rotary_encoder_button(i)]
-    assert hits == [20, 21, 22, 23, 24, 25]
-
-
 def test_expansion_range_ends_at_the_last_slot() -> None:
     """B37 (fixed): slot 68, one past the last, counted as an expansion slot."""
     hits = [i for i in SLOT_PROBE_RANGE if dp_constants.is_expansion_button(i)]

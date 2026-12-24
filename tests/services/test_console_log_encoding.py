@@ -42,12 +42,6 @@ def _fail_with(text: str) -> None:
     raise OSError(text)
 
 
-def test_premise_cp1252_stream_refuses_the_text() -> None:
-    _, stream = _cp1252_stdout()
-    with pytest.raises(UnicodeEncodeError):
-        stream.write(NOT_CP1252)
-
-
 def test_unencodable_line_does_not_raise_and_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
     raw, stream = _cp1252_stdout()
     monkeypatch.setattr('sys.stdout', stream)

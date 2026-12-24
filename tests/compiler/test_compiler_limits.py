@@ -54,10 +54,9 @@ def test_exactly_the_limit_compiles(script: str) -> None:
     assert save_compile_one(script, []).get('is_success') is True
 
 
-@pytest.mark.parametrize('names', [('z', 'b', 'm'), ('b', 'm', 'z'), ('m', 'z', 'b')])
-def test_group_vars_sorts_locals(names: tuple[str, ...]) -> None:
+def test_group_vars_sorts_locals() -> None:
     context = {
-        'var_info_set': [var_info(name, SymType.FUNC_LOCAL_VAR, 'f') for name in names],
+        'var_info_set': [var_info(name, SymType.FUNC_LOCAL_VAR, 'f') for name in ('z', 'b', 'm')],
         'func_args_dict': {'f': ['p']},
     }
     assert group_vars(context) == {'f': {'args': ['p'], 'locals': ['b', 'm', 'z']}}

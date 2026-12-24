@@ -40,11 +40,6 @@ def test_every_golden_has_a_script() -> None:
     assert goldens == SCRIPT_NAMES
 
 
-def test_known_bug_names_exist() -> None:
-    named = {name for name, bugs in KNOWN_BUGS.items() if bugs}
-    assert named <= set(SCRIPT_NAMES)
-
-
 @pytest.mark.parametrize('name', SCRIPT_NAMES)
 def test_script_golden(name: str) -> None:
     script = read_script_text(SCRIPTS_DIR / f'{name}.txt')

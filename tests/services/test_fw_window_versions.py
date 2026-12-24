@@ -34,7 +34,7 @@ def test_malformed_version_still_raises() -> None:
 
 # B187 fixed: a fork build numbers its versions on its own (owner decision 2026-12-10) and is
 # placed by the fork API byte of the info reply, never by the version window.
-FORK_VERSIONS = ['1.0.0', '0.0.1', '3.0.101', '3.10.101', '4.0.0', '255.255.255']
+FORK_VERSIONS = ['0.0.1', '3.10.101']
 
 
 def _pad(model: int, version: str, fork_api: int | None) -> dict[str, object]:

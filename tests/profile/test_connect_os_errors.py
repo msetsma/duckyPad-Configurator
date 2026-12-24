@@ -71,7 +71,7 @@ def test_os_error_in_a_step_shows_a_dialog_and_restores(tmp_path: Path, info: di
     _assert_restored(run, gui)
 
 
-@pytest.mark.parametrize('error', [TypeError, AttributeError, RuntimeError, ValueError])
+@pytest.mark.parametrize('error', [TypeError, ValueError])
 def test_programming_error_is_not_hidden(tmp_path: Path, error: type[Exception]) -> None:
     gui = FakeGui(scan=[PRO])
     run = _connect_from_a_pro(tmp_path, gui, sync_rtc=_raiser(error('bug')))

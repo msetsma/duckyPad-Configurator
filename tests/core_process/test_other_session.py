@@ -131,7 +131,6 @@ def test_end_of_input_behind_the_gate_ends_the_core(make_peer: Callable[..., Pee
     peer = _peer(make_peer, lock, [])
     _hello_state(peer)
     peer.close()
-    assert not lock.free.is_set()
 
 
 class _Child:

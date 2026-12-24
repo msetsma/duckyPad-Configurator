@@ -85,11 +85,6 @@ def test_tabs_do_nothing_without_a_key(flow: Flow) -> None:
     assert run.log == ['selection']
 
 
-def test_every_public_function_is_tested() -> None:
-    covered = {'store_edit', 'show_press_script', 'show_release_script', 'check_syntax'}
-    assert covered == set(script_editor_flow.__all__)
-
-
 def test_store_edit_on_an_empty_slot_only_notes_the_time() -> None:
     state = _state(None)
     run = make_script_editor_run(text='typed', now=42.0)

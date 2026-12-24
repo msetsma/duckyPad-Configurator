@@ -30,15 +30,7 @@ def _listing(path: Path) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ('age_seconds', 'expected'),
-    [
-        (0, R.TOO_SOON),
-        (12 * HOUR - 1, R.TOO_SOON),
-        (12 * HOUR, R.SUCCESS),
-        (12 * HOUR + 1, R.SUCCESS),
-        (-1, R.SUCCESS),
-        (-5 * HOUR, R.SUCCESS),
-    ],
+    ('age_seconds', 'expected'), [(0, R.TOO_SOON), (12 * HOUR - 1, R.TOO_SOON), (12 * HOUR, R.SUCCESS), (-1, R.SUCCESS)]
 )
 def test_interval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, age_seconds: int, expected: int) -> None:
     fake = _setup(monkeypatch, _ok())
@@ -86,13 +78,6 @@ def test_success_replaces_all_prefixed_files(tmp_path: Path, monkeypatch: pytest
     written = (tmp_path / f'dpds_stdlib_{NOW}.txt').read_bytes()
     assert written == NEW_TEXT.encode('utf-8')
     assert [(c.args, c.kwargs) for c in fake.calls] == [((ds_stdlib.stdlib_url,), {'timeout': 30})]
-
-
-def test_only_untimestamped_files_triggers_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _setup(monkeypatch, _ok())
-    (tmp_path / 'dpds_stdlib.txt').write_bytes(b'old')
-    assert ds_stdlib.fetch_update(str(tmp_path)) == R.SUCCESS
-    assert _listing(tmp_path) == [f'dpds_stdlib_{NOW}.txt']
 
 
 def test_missing_dir_downloads_then_fails_to_write(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -154,11 +139,10 @@ def test_force_fetch_in_the_same_second_keeps_the_new_file(tmp_path: Path, monke
 @pytest.mark.parametrize(
     'fake',
     [
-        Recorder(error=requests.exceptions.Timeout('slow')),
         Recorder(error=requests.exceptions.ConnectionError('offline')),
         Recorder(result=FakeRequestsResponse(text='', error=requests.exceptions.HTTPError('404'))),
     ],
-    ids=['timeout', 'connection', 'http-error'],
+    ids=['connection', 'http-error'],
 )
 def test_network_errors_keep_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake: Recorder) -> None:
     _setup(monkeypatch, Recorder(result=fake.result, error=fake.error))

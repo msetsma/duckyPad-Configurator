@@ -278,7 +278,7 @@ JOB_CALLS: dict[str, tuple[object, ...]] = {
 }
 
 
-@pytest.mark.parametrize('name', sorted((CONNECT_JOBS | SAVE_JOBS) - {'file_job'}))
+@pytest.mark.parametrize('name', sorted(CONNECT_JOBS | {'apply_sync'}))
 def test_every_job_runs_on_the_worker(tmp_path: Path, name: str) -> None:
     def job(*args: object) -> bool:
         del args

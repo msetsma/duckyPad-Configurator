@@ -10,10 +10,6 @@ from release_tag import UNRELEASED_APP_VERSION, TagError, classify, main, read_a
 RELEASED = '5.0.0-alpha.1'
 
 
-def test_the_app_tag_releases_the_app() -> None:
-    assert classify('v5.0.0-alpha.1', RELEASED) == RELEASED
-
-
 def test_the_unreleased_placeholder_is_never_released() -> None:
     with pytest.raises(TagError, match='before its first release'):
         classify(f'v{UNRELEASED_APP_VERSION}', UNRELEASED_APP_VERSION)

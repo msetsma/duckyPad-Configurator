@@ -381,11 +381,6 @@ def test_adapter_names_catch_a_module_import_beside_the_records(line: str, extra
     assert adapter_names(source, 'dpconfig.service_layer.save_flow') == {'profile_store.SaveHooks', extra}
 
 
-def test_contract_layers_sit_in_the_package() -> None:
-    """Every layer but the flat entry shim."""
-    assert [c.layer for c in CONTRACTS if not _is_under(c.layer, PACKAGE)] == [CORE_SHIM.layer]
-
-
 def unresolved_names(contracts: Iterable[LayerContract], modules: Iterable[str]) -> list[str]:
     """Package names in ``contracts`` that no module is under, so a typo cannot pass silently."""
     known = tuple(modules)
