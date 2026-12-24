@@ -21,7 +21,7 @@ from typing import Protocol
 from dpconfig.adapters import text_io
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.domain_errors import GitError, GitLockedError
-from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores, without_secrets
+from dpconfig.domain.git_status import GitStatus, is_script, parse_patch, parse_status, with_ignores, without_secrets
 
 
 __all__ = ['GitCli', 'SystemGit']
@@ -37,6 +37,8 @@ _INDEX_WAITS_S = (0.05, 0.1, 0.2, 0.3, 0.4)  # another program holds the index o
 _NETWORK_TIMEOUT_S = 180  # long enough to sign in to GitHub in the window Git opens
 _MAC_GITS = ('/opt/homebrew/bin/git', '/usr/local/bin/git')  # an app started from Finder does not have these on PATH
 _PATHS_PER_CALL = 100  # Windows limits the length of a command line
+_SCRIPT_FILES = (':(top,icase,glob)**/key*.txt', ':(top,icase,glob)**/user_header.txt')
+_WHOLE_FILES = '--unified=1000000'  # more lines than a script has
 _REPO_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX')
 
 
@@ -47,6 +49,7 @@ class GitCli(Protocol):
     def init(self, folder: str) -> None: ...
     def scripts(self, status: GitStatus) -> Mapping[str, str]: ...
     def commit(self, folder: str, message: str) -> None: ...
+    def committed_scripts(self, folder: str, before: str | None) -> tuple[tuple[str, ...], Mapping[str, str]]: ...
     def push(self, folder: str, publish_to: str | None) -> None: ...
     def fetch(self, folder: str) -> None: ...
     def upstream_commit(self, folder: str) -> str: ...
@@ -94,6 +97,10 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
 
 
 def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
+    return _run_bytes(folder, *args, timeout=timeout).decode('utf-8', 'replace')
+
+
+def _run_bytes(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> bytes:
     """Git's output. It goes to files, not pipes: a helper Git leaves behind would keep a pipe open past the timeout."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
@@ -117,9 +124,10 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
             raise GitError(_STOPPED.format(timeout=timeout) + _LOCK_HINT) from e
         out.seek(0)
         err.seek(0)
-        output, errors = (stream.read().decode('utf-8', 'replace') for stream in (out, err))
+        output, errors = out.read(), err.read()
     if code != 0:
-        raise GitError(without_secrets(errors.strip() or output.strip()) or f'git {args[0]} failed ({code}).')
+        said = (errors.strip() or output.strip()).decode('utf-8', 'replace')
+        raise GitError(without_secrets(said) or f'git {args[0]} failed ({code}).')
     return output
 
 
@@ -254,7 +262,7 @@ class SystemGit:
         return replace(
             state,
             last_commit=_run(folder, 'log', '-1', '--no-show-signature', '--format=%h %s').strip()
-            if state.has_commits
+            if state.head
             else None,
             remote=own or None,
             remote_urls=tuple(url for url in urls if url),
@@ -282,7 +290,6 @@ class SystemGit:
                 _run(folder, 'add', '--all', '--', '.')
             finally:  # it can stage a part and then fail
                 added = _staged(folder)
-            # Text that a pre-commit hook adds here was not in the password warning.  # dpc-ck1
             _run(folder, 'commit', '--quiet', '-m', message, '--', '.', timeout=_HOOK_TIMEOUT_S)
         except GitError:
             try:
@@ -290,6 +297,20 @@ class SystemGit:
             except (OSError, GitError) as e:
                 console.warning('git: the index could not be put back: %s', e)
             raise
+
+    def committed_scripts(self, folder: str, before: str | None) -> tuple[tuple[str, ...], Mapping[str, str]]:
+        """The scripts that differ between the commit ``before`` and HEAD, in the whole repository: old and new text."""
+        config = ('-c', 'core.quotePath=false', '-c', 'diff.suppressBlankEmpty=false')
+        flags = ('-r', '--patch', '--text', '--no-renames', '--no-ext-diff', '--no-textconv', _WHOLE_FILES)
+        commits = (before, 'HEAD') if before else ('--root', '--no-commit-id', 'HEAD')
+        patch = _run_bytes(folder, *config, 'diff-tree', *flags, *commits, '--', *_SCRIPT_FILES)
+        # Line by line: one old script in another encoding must not change how the others read.
+        try:
+            text = '\n'.join(text_io.decode(line) for line in patch.split(b'\n'))
+        except UnicodeDecodeError as e:
+            raise GitError(f'A script is not readable as text: {e}') from e
+        before_texts, after = parse_patch(text)
+        return before_texts, {path: text for path, text in after.items() if is_script(path)}
 
     def push(self, folder: str, publish_to: str | None) -> None:
         """Push; ``publish_to`` names the remote of a branch that has no upstream yet."""

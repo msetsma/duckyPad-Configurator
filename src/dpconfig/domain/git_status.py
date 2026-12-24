@@ -1,7 +1,7 @@
 """What the Git card knows of a profile folder's repository, from the text Git prints (F5, dpc-x91)."""
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 
@@ -9,9 +9,11 @@ __all__ = [
     'GitStatus',
     'is_script',
     'listed',
+    'parse_patch',
     'parse_status',
     'parse_url',
     'typed_text_lines',
+    'unseen_text_lines',
     'with_ignores',
     'without_secrets',
 ]
@@ -23,6 +25,9 @@ _URL_QUERY = re.compile(r"(://[^\s'\"?#]*)[?#][^\s'\"]*")
 _URL_TOKEN = re.compile(r"([?&#][\w-]*(?:token|secret|password|key|sig|signature)=)[^&\s'\"]*", re.IGNORECASE)
 _SCRIPT = re.compile(r'(?:key\d+(?:-release)?|user_header)\.txt$', re.IGNORECASE)
 _TYPES_TEXT = re.compile(r'\s*(?:STRING|DEFINE)', re.IGNORECASE)
+_OPENS_BLOCK = re.compile(r'\s*STRING(?:LN)?_BLOCK\b', re.IGNORECASE)
+_ENDS_BLOCK = re.compile(r'\s*END_STRING(?:LN)?\b', re.IGNORECASE)
+_PATCH_PATH = re.compile(r'^\+\+\+ "?b/(.*?)"?\t?$', re.MULTILINE)
 _MAX_LISTED = 10
 _PATH_FIELD = {'1': 8, 'u': 10}  # the field of a "git status --porcelain=v2" record that holds the path
 
@@ -33,16 +38,17 @@ class GitStatus:
 
     ``upstream`` is the remote branch only while Git can compare with it; ``remote`` is where a push goes:
     a remote's name, or a URL when the config gives one; ``remote_urls`` holds every address of it.
+    ``head`` is the id of the commit checked out, None before the first one.
     """
 
     root: str
+    head: str | None = None
     branch: str | None = None
     upstream: str | None = None
     ahead: int = 0
     behind: int = 0
     changed: tuple[str, ...] = ()
     conflicts: bool = False
-    has_commits: bool = True
     last_commit: str | None = None
     remote: str | None = None
     remote_urls: tuple[str, ...] = ()
@@ -72,16 +78,17 @@ def parse_status(output: str, root: str, differing: Collection[str]) -> GitStatu
             conflicts = conflicts or tag == 'u'
     branch = headers.get('branch.head')
     counts = headers.get('branch.ab')
+    head = headers.get('branch.oid')
     ahead, behind = (counts or '+0 -0').split()
     return GitStatus(
         root=root,
+        head=None if head == '(initial)' else head,
         branch=None if branch == '(detached)' else branch,
         upstream=headers.get('branch.upstream') if counts else None,
         ahead=abs(int(ahead)),
         behind=abs(int(behind)),
         changed=tuple(sorted(changed)),
         conflicts=conflicts,
-        has_commits=headers.get('branch.oid') != '(initial)',
     )
 
 
@@ -114,6 +121,43 @@ def typed_text_lines(scripts: Mapping[str, str]) -> tuple[str, ...]:
         for path, text in sorted(scripts.items())
         for number, line in enumerate(text.splitlines(), 1)
         if _TYPES_TEXT.match(line)
+    )
+
+
+def parse_patch(patch: str) -> tuple[tuple[str, ...], Mapping[str, str]]:
+    """The old text of each file in a patch that shows whole files, and the new text by path."""
+    before: list[str] = []
+    after: dict[str, str] = {}
+    for part in re.split(r'^diff --git ', patch, flags=re.MULTILINE)[1:]:
+        header, _, body = part.partition('\n@@ ')
+        lines = body.split('\n')[1:]
+        before.append('\n'.join(line[1:] for line in lines if line.startswith((' ', '-'))))
+        path = _PATCH_PATH.search(header)
+        if path:  # a deleted file has none
+            name = re.sub(r'\\(["\\])', r'\1', path.group(1))  # Git escapes a quote and a backslash
+            after[name] = '\n'.join(line[1:] for line in lines if line.startswith((' ', '+')))
+    return tuple(before), after
+
+
+def _typed(text: str) -> Iterator[tuple[int, str]]:
+    """The number and text of each line that types or defines text, with the lines inside a ``STRING_BLOCK``."""
+    in_block = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if in_block and _ENDS_BLOCK.match(line):
+            in_block = False
+        elif line.strip() and (in_block or _TYPES_TEXT.match(line)):
+            yield number, line.strip()
+            in_block = in_block or _OPENS_BLOCK.match(line) is not None
+
+
+def unseen_text_lines(scripts: Mapping[str, str], known: Iterable[str]) -> tuple[str, ...]:
+    """``path, line N`` of each line whose typed text is in none of the ``known`` scripts, wherever it stands there."""
+    seen = {line for text in known for _number, line in _typed(text)}
+    return tuple(
+        f'{path}, line {number}'
+        for path, text in sorted(scripts.items())
+        for number, line in _typed(text)
+        if line not in seen
     )
 
 

@@ -287,7 +287,7 @@ def test_status_text() -> None:
     assert (status.branch, status.ahead, status.behind) == (None, 2, 3)
     assert status.changed == ('new file.txt', 'profile_My Pad/key1.txt')
     unborn = parse_status('# branch.oid (initial)\0# branch.head main\0', '/r', ())
-    assert replace(unborn, root='') == replace(unborn, root='', has_commits=False, branch='main')
+    assert replace(unborn, root='') == replace(unborn, root='', branch='main')
 
 
 def test_typed_text_and_ignores() -> None:
