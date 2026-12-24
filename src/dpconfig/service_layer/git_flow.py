@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from dpconfig.adapters.git_cli import GitCli
-from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.domain_errors import GitError, GitLockedError
 from dpconfig.domain.git_status import GitStatus, listed, parse_url, typed_text_lines, without_secrets
 from dpconfig.domain.model_fit import model_name
 from dpconfig.service_layer.session import Session
@@ -30,6 +30,16 @@ CHANGED_TEXT = 'The scripts changed while this question was open.'
 CONFLICTS_TEXT = 'This folder has merge conflicts. Finish the merge in Git, then open the folder again.'
 NO_UPSTREAM_TEXT = 'Git cannot compare this branch with a branch on the remote, so nothing was pulled.'
 PARTLY_TEXT = 'Some files were already replaced, so the app loaded the folder again.'
+HALF_PULLED_TEXT = 'Git refuses to pull again until these files are as they were before the pull:'
+STASH_TEXT = (
+    'Open a terminal in the profile folder and run the command below. '
+    'It sets all uncommitted changes in the repository aside in a Git stash.'
+    '\ngit stash push --include-untracked'
+)
+DISCARD_TEXT = (
+    'In your Git program, discard the changes to only the files listed above. '
+    'The other changed files are your own: leave them as they are.'
+)
 NO_CHANGES_TEXT = 'Nothing to commit'
 PULL_TITLE = 'Pull these changes?'
 DIVERGED_TITLE = 'Both sides have new commits'
@@ -61,8 +71,9 @@ def layout_name(session: Session) -> str:
     return model_name(session.device.device_type)
 
 
-def _look(session: Session, ports: GitPorts) -> GitStatus:
-    status = ports.file_job(lambda: ports.git.status(session.root_path))
+def _look(session: Session, ports: GitPorts, folder: str = '') -> GitStatus:
+    """The status of ``folder``, or of the open folder."""
+    status = ports.file_job(lambda: ports.git.status(folder or session.root_path))
     if status is None:
         raise GitError('This folder is not a Git repository.')
     return status
@@ -176,22 +187,48 @@ def pull(session: Session, ports: GitPorts) -> None:
         ports.status.set('Nothing pulled')
         return
     ports.status.set('Pulling...')
+    before = _look(session, ports, status.root)  # a pull also replaces files outside the open folder
     try:
         ports.file_job(lambda: ports.git.fast_forward(session.root_path, commit_id))
     except GitError as e:
         # A file another program holds open can stop Git half way, with some files replaced already.
-        if not _unchanged(session, ports, status):
-            raise GitError(f'{e}\n\n{PARTLY_TEXT}' if _reload(ports) else str(e)) from e
-        raise
+        after = _look_again(session, ports, status.root)
+        if after and replace(after, last_commit=None) == replace(before, last_commit=None):
+            raise
+        said = _stopped_text(e, before, after, incoming) if after else str(e)
+        raise GitError(f'{said}\n\n{PARTLY_TEXT}' if _reload(ports) else said) from e
     if _reload(ports):
         ports.status.set(f'Pulled {len(incoming)} changed file(s)')
 
 
-def _unchanged(session: Session, ports: GitPorts, before: GitStatus) -> bool:
+def _look_again(session: Session, ports: GitPorts, root: str) -> GitStatus | None:
     try:
-        return replace(_look(session, ports), last_commit=None) == replace(before, last_commit=None)
+        return _look(session, ports, root)
     except GitError:
-        return False  # Git cannot tell, so the files on disk may differ
+        return None  # Git cannot tell, so the files on disk may differ
+
+
+def _stopped_text(error: GitError, before: GitStatus, after: GitStatus, incoming: tuple[str, ...]) -> str:
+    """What Git said, then the steps back to where a pull works, in the order that they work.
+
+    No file name goes into a command: a shell runs ``$(...)`` in a name that came from the remote.
+    """
+    new = set(after.changed) - set(before.changed)
+    replaced = tuple(name for name in incoming if name in new or name.removesuffix(' (deleted)') in new)
+    if not replaced:
+        return str(error)
+    only_the_pulls = len(replaced) == len(after.changed)
+    names = listed(replaced) if only_the_pulls else '\n'.join(replaced)  # the user must tell them from their own
+    locked = isinstance(error, GitLockedError)
+    steps = (
+        *((f'If no other Git program is running, delete this file:\n{error.lock}',) if locked else ()),
+        'Close every program that has files of this folder open.',
+        STASH_TEXT if only_the_pulls else DISCARD_TEXT,
+        'Press Pull again.',
+    )
+    numbered = (f'{number}. {step}' for number, step in enumerate(steps, 1))
+    reason = error.reason if locked else str(error)
+    return '\n\n'.join((reason, f'{HALF_PULLED_TEXT}\n{names}', *numbered))
 
 
 def _reload(ports: GitPorts) -> bool:

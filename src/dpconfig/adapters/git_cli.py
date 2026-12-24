@@ -20,7 +20,7 @@ from typing import Protocol
 
 from dpconfig.adapters import text_io
 from dpconfig.adapters.console_log import console
-from dpconfig.domain.domain_errors import GitError
+from dpconfig.domain.domain_errors import GitError, GitLockedError
 from dpconfig.domain.git_status import GitStatus, is_script, parse_status, with_ignores, without_secrets
 
 
@@ -28,10 +28,8 @@ __all__ = ['GitCli', 'SystemGit']
 
 NOT_INSTALLED = 'Git is not installed. Install it from git-scm.com, then press Refresh.'
 _NO_FILES = 'Git has no files in this folder: it is empty, or the repository at {root} ignores it.'
-_STOPPED = (
-    'Git took longer than {timeout} seconds, so the app stopped it. '
-    'If Git now says that index.lock exists, delete that file in the .git folder.'
-)
+_STOPPED = 'Git took longer than {timeout} seconds, so the app stopped it.'
+_LOCK_HINT = ' If Git now says that index.lock exists, delete that file in the .git folder.'
 _LOCAL_TIMEOUT_S = 60
 _HOOK_TIMEOUT_S = 180  # a commit or merge can run hooks, or wait for the passphrase of a signing key
 _KILL_WAIT_S = 5
@@ -116,7 +114,7 @@ def _run(folder: str, *args: str, timeout: int = _LOCAL_TIMEOUT_S) -> str:
             code = process.wait(timeout)
         except subprocess.TimeoutExpired as e:
             _stop(process)
-            raise GitError(_STOPPED.format(timeout=timeout)) from e
+            raise GitError(_STOPPED.format(timeout=timeout) + _LOCK_HINT) from e
         out.seek(0)
         err.seek(0)
         output, errors = (stream.read().decode('utf-8', 'replace') for stream in (out, err))
@@ -313,5 +311,11 @@ class SystemGit:
         )
 
     def fast_forward(self, folder: str, commit: str) -> None:
-        _refresh_same(folder)
-        _run(folder, 'merge', '--ff-only', commit, timeout=_HOOK_TIMEOUT_S)
+        lock = _index_and_head(folder)[0].with_name('index.lock')
+        try:
+            _refresh_same(folder)
+            _run(folder, 'merge', '--ff-only', commit, timeout=_HOOK_TIMEOUT_S)
+        except GitError as e:
+            if lock.exists():
+                raise GitLockedError(str(e).removesuffix(_LOCK_HINT), str(lock)) from e
+            raise

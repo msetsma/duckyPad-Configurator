@@ -19,6 +19,7 @@ __all__ = [
     'EjectUnconfirmedError',
     'FolderTakenError',
     'GitError',
+    'GitLockedError',
     'HidRequestError',
     'MirrorUpdateError',
     'NameTakenError',
@@ -39,6 +40,14 @@ class DuckypadError(Exception):
 
 class GitError(DuckypadError):
     """Git refused or could not run; the text is what Git said."""
+
+
+class GitLockedError(GitError):
+    """Git failed, and the lock file ``lock`` stops every later change; ``reason`` is what Git said."""
+
+    def __init__(self, reason: str, lock: str) -> None:
+        self.reason, self.lock = reason, lock
+        super().__init__(f'{reason}\n\nIf no other Git program is running, delete this file, then try again:\n{lock}')
 
 
 class CompileError(DuckypadError):
