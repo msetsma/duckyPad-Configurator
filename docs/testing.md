@@ -16,8 +16,8 @@ It picks the groups from the files changed since `origin/master` (as a hook: sin
 
 | Changed | Checks |
 |---|---|
-| `*.md`, `docs/` only | the docs tests (`test_doc_symbols.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`), a few seconds |
-| `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `tools/` | pytest with `-n auto -m "not slow"`, about a minute |
+| `*.md`, `docs/`, `.beads/`, `.claude/`, `.codex/` only | the docs tests (`test_doc_symbols.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`), a few seconds |
+| `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `tools/`, `.github/` | pytest with `-n auto -m "not slow"`, about a minute |
 | `src/dpconfig/entrypoints/core_process/`, `tests/core_process/` | pytest and the app checks (the page's types and the fake follow the core's protocol) |
 | `app/` but `app/src-tauri/` | `pnpm typecheck`, `depcruise` and `test` (Vitest) |
 | `app/src-tauri/` | `cargo fmt --check`, `clippy`, `cargo test --lib` |
