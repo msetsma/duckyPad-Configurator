@@ -111,7 +111,7 @@ class LoadedTree:
 
         Opened as an empty tree, a new profile named like a folder on disk would be saved over that folder.
         """
-        unlisted = [item.path for item in self.report.skipped if item.reason is SkipReason.UNLISTED_PROFILE]
+        unlisted = sorted(self.report.unlisted_folders)
         info_path = Path(root_path) / profile_info_dot_txt
         if self.profiles or not unlisted or info_path.exists():
             return

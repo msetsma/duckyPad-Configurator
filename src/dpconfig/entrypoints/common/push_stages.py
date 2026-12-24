@@ -496,7 +496,7 @@ def write(target: PushTarget) -> None:
     session = target.session
     target.adapters.load_stdlib(session)
     console.info('pushing %d profiles from %s to %s', len(session.profiles), target.request.folder, session.root_path)
-    save_flow.save_click(session, _save_ports(target), profile_name=target.request.profile)
+    save_flow.save_click(session, _save_ports(target), profile_name=target.request.profile, is_push=True)
 
 
 def push(request: PushRequest, adapters: PushAdapters, ui: PushUi) -> None:
