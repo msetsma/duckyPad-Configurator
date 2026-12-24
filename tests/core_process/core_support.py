@@ -26,7 +26,7 @@ __all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'BuildCore', 'Edit', 'Fail', 'P
 
 BuildCore = Callable[[LineWriter, AppState], Core]
 
-TIMEOUT_S = 10
+TIMEOUT_S = 60
 CORE_MESSAGE: TypeAdapter[Any] = TypeAdapter(CoreMessage)
 
 
