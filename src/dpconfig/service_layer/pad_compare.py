@@ -64,12 +64,14 @@ class DeployLine:
 @dataclass(frozen=True)
 class Diff:
     """Case D's lists (§3): in both and changed on the pad since L, only on the pad, only in the copy, and in
-    both and changed in the copy since L. Every profile counts as changed when L is unknown."""
+    both and changed in the copy since L. Every profile counts as changed when L is unknown.
+    ``not_loaded``: the copy's files and folders that its load left out, so no list has them (dpc-sxx)."""
 
     changed_on_pad: tuple[str, ...]
     only_on_pad: tuple[str, ...]
     only_in_copy: tuple[str, ...]
     changed_in_copy: tuple[str, ...]
+    not_loaded: tuple[str, ...] = ()
 
 
 def is_known(last: LastDeploy | None) -> bool:

@@ -7,7 +7,7 @@ touches no editor, so a Connect that loads nothing changes nothing. A pad then o
 - P equals C (B) or L (C, the copy ahead): the copy opens.
 - Otherwise (D) ``ask_diff`` asks; "Use the duckyPad's profiles" writes P into the copy (the copy's old
   state goes to the backups first) and sets L to P; "Keep my copy" opens the copy and marks the pad
-  changed; Cancel changes nothing.
+  changed; Cancel changes nothing. The question names the copy's files that its load left out (dpc-sxx).
 
 Filling the copy from P (cases A and D) is a plain tree write and a local sync, not a Save: nothing
 compiles and none of Save's refusals run, so a pad that would not Save still opens, to be fixed in its
@@ -32,12 +32,12 @@ from enum import StrEnum
 from pathlib import Path
 
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.pad_copy_store import PAD_FILE, PadCopy, PadCopyStore, PadModel, PadRecord, deployed
-from dpconfig.adapters.profile_store import SaveTarget
+from dpconfig.adapters.pad_copy_store import PAD_FILE, LastDeploy, PadCopy, PadCopyStore, PadModel, PadRecord, deployed
+from dpconfig.adapters.profile_store import LoadedTree, SaveTarget
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DuckypadError, PadCopyError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.domain.model_digest import digest_snapshot
+from dpconfig.domain.model_digest import ModelDigest, digest_snapshot
 from dpconfig.service_layer import connect_flow, save_flow
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.model_snapshot import ModelSnapshot, take_snapshot
@@ -218,23 +218,38 @@ def _record_of(copy: PadCopy) -> PadRecord:
     return copy.record
 
 
-def _copy_snapshot(session: Session, ports: PadCopyPorts, copy: PadCopy, model: PadModel) -> ModelSnapshot:
-    """C: the copy as saved; the open copy's ``saved`` when it is this one, else read from disk.
-
-    Raises ``PadCopyError`` when its files do not load.
-    """
-    is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
-    if is_open and isinstance(session.saved, ModelSnapshot):
-        return session.saved
+def _load_copy(ports: PadCopyPorts, copy: PadCopy, model: PadModel) -> LoadedTree:
+    """The copy's files as they are on disk now; ``PadCopyError`` when they do not load."""
     try:
         loaded = ports.connect.deps.load_tree(str(copy.folder), is_dir_for_dp24=model == 'pro')
         loaded.require_profile_list(str(copy.folder))
     except (ProfileLoadError, OSError) as e:
         console.exception('connect: %s did not load: %s', copy.folder.name, e)
         raise _broken(copy, e) from e
+    return loaded
+
+
+def _snapshot_of(loaded: LoadedTree) -> ModelSnapshot:
     settings = dp_global_settings()
     settings.user_header_line_list = loaded.user_header
     return take_snapshot(loaded.profiles, settings)
+
+
+def _copy_snapshot(session: Session, ports: PadCopyPorts, copy: PadCopy, model: PadModel) -> ModelSnapshot:
+    """C: the copy as saved; the open copy's ``saved`` when it is this one, else read from disk (``_load_copy``)."""
+    is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
+    if is_open and isinstance(session.saved, ModelSnapshot):
+        return session.saved
+    return _snapshot_of(_load_copy(ports, copy, model))
+
+
+def _diff_on_disk(
+    ports: PadCopyPorts, copy: PadCopy, model: PadModel, pad: ModelDigest, last: LastDeploy | None
+) -> Diff:
+    """Case D's lists from the copy's files now, since those are what the pad's profiles would replace (dpc-sxx)."""
+    loaded = _load_copy(ports, copy, model)
+    diff = connect_diff(pad, digest_snapshot(_snapshot_of(loaded)), last)
+    return replace(diff, not_loaded=tuple(item.path for item in loaded.report.skipped))
 
 
 def _copy_session(scratch: Session, copy: PadCopy) -> Session:
@@ -405,7 +420,7 @@ def _open_pad(session: Session, ports: PadCopyPorts, pad: _Pad) -> None:
     case = connect_case(p_digest, c_digest, last)
     console.info('connect: %s is %s', copy.folder.name, case.value)
     if case is ConnectCase.PAD_CHANGED:
-        _case_d(session, ports, pad, copy, connect_diff(p_digest, c_digest, last))
+        _case_d(session, ports, pad, copy, _diff_on_disk(ports, copy, pad.model, p_digest, last))
         return
     if _open_after_connect(session, ports, copy, pad, ask=True):
         session.pad_changed = False
