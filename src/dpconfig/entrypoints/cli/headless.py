@@ -120,12 +120,6 @@ class HeadlessGrid:
     def enable_buttons(self) -> None:
         self.editable = True
 
-    def show_relf(self) -> None:
-        """No encoder panel to show."""
-
-    def hide_relf(self) -> None:
-        """No encoder panel to hide."""
-
     def select_first_profile(self) -> None:
         """No profile list."""
 

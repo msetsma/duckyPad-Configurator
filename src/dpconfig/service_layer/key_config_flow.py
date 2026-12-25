@@ -44,7 +44,7 @@ def _key_at(state: AppState, profile_index: int, slot: int) -> dp_key | None:
 
 
 def rename_key(state: AppState, ports: KeyConfigPorts) -> None:
-    """The key name box changed: name the selected key, or create a key in an empty slot; then redraw."""
+    """The key name box changed: name the selected key, or create a key in an empty slot."""
     selected = _selected_slot(state, ports)
     if selected is None:
         return
@@ -65,17 +65,15 @@ def rename_key(state: AppState, ports: KeyConfigPorts) -> None:
         state.session.profiles[profile_index].keylist[slot] = new_key
         ports.renumber_keys()
         ports.reselect_key()
-    ports.redraw_keys(profile_index)
 
 
 def remove_key(state: AppState, ports: KeyConfigPorts) -> None:
-    """The "Remove Key" button: empty the selected slot, redraw, then click the slot again."""
+    """The "Remove Key" button: empty the selected slot, then click the slot again."""
     selected = _selected_slot(state, ports)
     if selected is None:
         return
     profile_index, slot = selected
     state.session.profiles[profile_index].keylist[slot] = None
-    ports.redraw_keys(profile_index)
     ports.reselect_key()
 
 
@@ -83,8 +81,8 @@ def pick_key_color(state: AppState, ports: KeyConfigPorts) -> None:
     """A click on the key colour swatch: pick the selected key's colour; it becomes the last colour.
 
     The picker opens on the key's colour, or on the profile's background colour
-    when the key has none. An empty slot opens no picker but is still redrawn
-    and clicked again; a cancelled pick changes and redraws nothing.
+    when the key has none. An empty slot opens no picker but is still clicked
+    again; a cancelled pick changes nothing.
     """
     selected = _selected_slot(state, ports)
     if selected is None:
@@ -99,7 +97,6 @@ def pick_key_color(state: AppState, ports: KeyConfigPorts) -> None:
             return
         state.last_rgb = result
         key.color = result
-    ports.redraw_keys(profile_index)
     ports.reselect_key()
 
 
@@ -116,7 +113,6 @@ def set_custom_color(state: AppState, ports: KeyConfigPorts) -> None:
         key.color = state.last_rgb
     else:
         key.color = None
-    ports.redraw_keys(profile_index)
     ports.reselect_key()
 
 

@@ -41,7 +41,7 @@ function withFace(key: KeyView, profile: ProfileView): KeyView {
 export class FakeKeySettings {
   constructor(private readonly last: LastColor) {}
 
-  /** `select_key`: a key with its own colour makes that colour the last colour (`_show_key`). */
+  /** `select_key`: a key with its own colour makes that colour the last colour (`click_key`). */
   select(profile: ProfileView, slot: number): void {
     const color = profile.keys.find((key) => key.slot === slot)?.color;
     if (color) this.last.lastColor = color;

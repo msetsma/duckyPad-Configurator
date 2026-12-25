@@ -274,14 +274,6 @@ class CoreGrid:
         """The edit controls on."""
         self._editor.view.editable = True
 
-    def show_relf(self) -> None:
-        """``key_grid_flow.show_model``: ``State.device_model`` tells the UI the rest."""
-        key_grid_flow.show_model(self._editor.app, self._editor.grid_ports())
-
-    def hide_relf(self) -> None:
-        """``key_grid_flow.show_model``: ``State.device_model`` tells the UI the rest."""
-        key_grid_flow.show_model(self._editor.app, self._editor.grid_ports())
-
     def select_first_profile(self) -> None:
         """Select row 0; an empty list selects nothing."""
         self._editor.view.profile = 0 if self._editor.app.session.profiles else None

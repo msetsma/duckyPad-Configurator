@@ -115,12 +115,6 @@ def test_bad_values_raise_the_old_value_error(env: Mapping[str, str], message: s
     assert str(raised.value) == message
 
 
-def test_scale_px_truncates_toward_zero() -> None:
-    assert app_config.scale_px(25, 1.15) == 28
-    assert app_config.scale_px(7, 1.5) == 10
-    assert app_config.scale_px(-7, 1.5) == -10
-
-
 def test_window_is_exactly_3_0_0_to_3_10_0() -> None:
     expected = fw_window.FwWindow('3.0.0', '3.10.0')
     assert fw_window.window_for(DP_MODEL_DUCKYPAD_PRO) == expected

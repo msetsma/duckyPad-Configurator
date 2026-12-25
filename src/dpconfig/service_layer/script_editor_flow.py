@@ -1,4 +1,4 @@
-"""The Scripts frame's logic (step 7.9c): store an edit, the On Press / On Release tabs, the live check.
+"""The Scripts frame's logic (step 7.9c): store an edit, the live check.
 
 Each function takes the GUI state (``app_state.AppState``) and one
 ``ui_ports.ScriptEditorPorts`` record; the core process builds that record on
@@ -17,17 +17,12 @@ from typing import cast
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.service_layer import compile_service, syntax_check
-from dpconfig.service_layer.app_state import AppState, has_selected_key
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
-from dpconfig.service_layer.ui_text import edit_header_button_name, script_text_for
+from dpconfig.service_layer.ui_text import edit_header_button_name
 
 
-__all__ = ['check_syntax', 'show_press_script', 'show_release_script', 'store_edit']
-
-
-def _is_key_selected(state: AppState, ports: ScriptEditorPorts) -> bool:
-    """The GUI's ``is_key_selected`` rule (``app_state.has_selected_key``) over the profile list port."""
-    return has_selected_key(state, ports.profiles.selection())
+__all__ = ['check_syntax', 'store_edit']
 
 
 def _selected_key(state: AppState, ports: ScriptEditorPorts) -> dp_key | None:
@@ -40,10 +35,7 @@ def _selected_key(state: AppState, ports: ScriptEditorPorts) -> dp_key | None:
 
 
 def store_edit(state: AppState, ports: ScriptEditorPorts) -> None:
-    """The script box changed: note the time, store the box in the shown script, recolour On Release."""
-    if not _is_key_selected(state, ports):
-        return
-    state.editor = replace(state.editor, last_edit=ports.clock())
+    """The script box changed: store the box in the shown script."""
     key = _selected_key(state, ports)
     if key is None:
         return
@@ -52,29 +44,10 @@ def store_edit(state: AppState, ports: ScriptEditorPorts) -> None:
         key.script_on_release = '' if is_blank_script(current_text) else current_text
     else:
         key.script = current_text
-    ports.view.mark_release_tab(has_script=not is_blank_script(key.script_on_release))
-
-
-def show_press_script(state: AppState, ports: ScriptEditorPorts) -> None:
-    """The On Press tab: show the key's press script (no notice, no syntax check)."""
-    key = _selected_key(state, ports)
-    if key is None:
-        return
-    ports.view.show_text(script_text_for(key, on_release=False))
-
-
-def show_release_script(state: AppState, ports: ScriptEditorPorts) -> None:
-    """The On Release tab: show the key's release script."""
-    key = _selected_key(state, ports)
-    if key is None:
-        return
-    ports.view.show_text(script_text_for(key, on_release=True))
 
 
 def check_syntax(state: AppState, ports: ScriptEditorPorts, *, force: bool = False) -> None:
     """Compile the shown script and show the result; skipped when the listing is the one checked last (unless forced)."""
-    if not _is_key_selected(state, ports):
-        return
     key = _selected_key(state, ports)
     if key is None:
         return

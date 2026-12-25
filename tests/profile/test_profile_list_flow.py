@@ -194,26 +194,26 @@ def test_remove_a_middle_row_selects_the_next() -> None:
     ports, log, view, _ = _ports(state, [1], FakeProfileDialogs(yes_no=[True]))
     profile_list_flow.remove_selected(state, ports)
     assert _names(state) == ['Coding', 'Gaming']
-    assert log == ['selection', 'askyesno_warning', 'refresh', 'reselect(1, 2)', 'refresh', 'selection']
+    assert log == ['selection', 'askyesno_warning', 'refresh', 'reselect(1, 2)', 'refresh']
     assert view.selected == [1]
 
 
-def test_remove_the_last_row_clears_the_keys() -> None:
+def test_remove_the_last_row_selects_none() -> None:
     state = _state()
     ports, log, view, _ = _ports(state, [2], FakeProfileDialogs(yes_no=[True]))
     profile_list_flow.remove_selected(state, ports)
     assert _names(state) == ['Coding', 'Media']
     assert log[:2] == ['selection', 'askyesno_warning']
-    assert log[2:] == ['refresh', 'reselect(2, 2)', 'refresh', 'selection', 'clear_keys']
+    assert log[2:] == ['refresh', 'reselect(2, 2)', 'refresh']
     assert view.selected == []
 
 
-def test_remove_the_only_profile_clears_the_keys() -> None:
+def test_remove_the_only_profile_leaves_none() -> None:
     state = _state(['Only'])
     ports, log, _, _ = _ports(state, [0], FakeProfileDialogs(yes_no=[True]))
     profile_list_flow.remove_selected(state, ports)
     assert state.session.profiles == []
-    assert log[-1] == 'clear_keys'
+    assert log[-1] == 'refresh'
 
 
 def test_duplicate_inserts_a_deep_copy_after_the_selection() -> None:

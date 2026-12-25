@@ -86,12 +86,6 @@ class RecordingGui:
     def enable_buttons(self) -> None:
         self.calls.append('enable_buttons')
 
-    def show_relf(self) -> None:
-        self.calls.append('show_relf')
-
-    def hide_relf(self) -> None:
-        self.calls.append('hide_relf')
-
     def select_first_profile(self) -> None:
         self.calls.append('select:0')
 

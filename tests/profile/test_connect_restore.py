@@ -5,8 +5,8 @@ record to "unknown, local folder" before it scans. A cancelled or failed
 Connect used to leave that reset in place with the old profiles still loaded,
 so Save used the 2020 key layout and a plain folder sync on what may be a
 mounted Pro drive. Now every exit that loads no new tree restores the device
-type, connection type, device info, root folder path and status text, and the
-encoder panel, from before Connect was clicked.
+type, connection type, device info, root folder path and status text from
+before Connect was clicked.
 
 Since step 7.6 this runs the real ``connect_flow`` (``connect_button_click``,
 its helpers and ``select_root_folder``) over the port fakes in
@@ -26,7 +26,7 @@ from profile_support import TREES, load_tree, make_setting, model_snapshot
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceTimeoutError
-from dpconfig.service_layer import connect_flow, connect_state
+from dpconfig.service_layer import connect_flow
 
 
 LOCAL_DIR = 2
@@ -72,10 +72,6 @@ def _target(glue: ConnectRun) -> tuple[object, ...]:
     return (device.device_type, device.connection_type, device.info_dict, state.root_path)
 
 
-def _relf_calls(gui: FakeGui) -> list[str]:
-    return [c for c in gui.calls if c.endswith('_relf')]
-
-
 def _assert_loaded_like_load_tree(glue: ConnectRun, root: Path, *, is_dir_for_dp24: bool) -> None:
     """Profiles and user header equal a plain load of ``root`` with that model's key layout."""
     profiles, setting = load_tree(root, is_dir_for_dp24)
@@ -88,7 +84,6 @@ def _assert_restored(glue: ConnectRun, gui: FakeGui) -> None:
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, OLD_INFO, OLD_PATH)
     assert gui.display == OLD_DISPLAY
     assert session_of(glue).profiles == ['old profiles']
-    assert gui.calls[-1] == 'show_relf'
     assert 'enable_buttons' not in gui.calls
 
 
@@ -155,7 +150,6 @@ def test_pro_connect_targets_the_drive(tmp_path: Path) -> None:
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, PRO_INFO, str(drive))
     assert 'enable_buttons' in gui.calls
     assert 'picker' not in gui.calls
-    assert _relf_calls(gui) == ['show_relf']
     assert session_of(glue).settings.user_header_line_list != []
     _assert_loaded_like_load_tree(glue, drive, is_dir_for_dp24=True)
 
@@ -167,15 +161,7 @@ def test_dp20_connect_targets_the_hid_dump(tmp_path: Path) -> None:
     assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, HIDMSG, DP20_INFO, str(TREES / 'dp20_typical'))
     assert 'enable_buttons' in gui.calls
     assert 'picker' not in gui.calls
-    assert _relf_calls(gui) == ['hide_relf']
     _assert_loaded_like_load_tree(glue, TREES / 'dp20_typical', is_dir_for_dp24=False)
-
-
-@pytest.mark.parametrize(
-    ('device_type', 'visible'), [(DP_MODEL_DUCKYPAD_PRO, True), (DP_MODEL_OG_DUCKYPAD, False), (UNKNOWN, True)]
-)
-def test_rotary_panel_hidden_only_for_2020(device_type: int, visible: bool) -> None:
-    assert connect_state.rotary_panel_visible(device_type) is visible
 
 
 def test_folder_load_records_what_it_skipped(tmp_path: Path) -> None:
@@ -231,7 +217,6 @@ def test_folder_picked_after_failed_scan_becomes_the_new_target(tmp_path: Path, 
     assert gui.display == 'Selected: ' + folder
     assert 'enable_buttons' in gui.calls
     assert 'instructions' not in gui.calls
-    assert _relf_calls(gui) == ['show_relf']
 
 
 def test_scan_failed_mac_yes_opens_the_instructions(tmp_path: Path) -> None:
@@ -242,13 +227,12 @@ def test_scan_failed_mac_yes_opens_the_instructions(tmp_path: Path) -> None:
 
 
 def test_folder_load_asks_the_model_questions_then_refreshes(tmp_path: Path) -> None:
-    """The not-found and model prompts' text, the encoder panel of a Pro folder, then the refresh order."""
+    """The not-found and model prompts' text, then the refresh order."""
     folder = str(TREES / 'pro_typical')
     gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True])
     glue = _connect(tmp_path, gui)
     assert gui.asked == [NOT_FOUND_TEXT, MADE_FROM_TEXT]
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, None, folder)
-    assert _relf_calls(gui) == ['show_relf']
     assert gui.calls[-5:] == ['ui_reset', 'display', 'enable_buttons', 'select:0', 'display']
 
 
@@ -267,14 +251,12 @@ def test_device_that_loads_nothing_says_why(tmp_path: Path, make_gui: Callable[[
     _assert_restored(glue, gui)
 
 
-def test_failed_connect_hides_the_encoder_panel_again_for_a_2020_target(tmp_path: Path) -> None:
-    """The Pro load shows the panel before the storage wait; restoring a 2020 target hides it again."""
+def test_failed_connect_to_a_pro_restores_a_2020_target(tmp_path: Path) -> None:
     gui = FakeGui(scan=[PRO_INFO], drive=None)
     previous = _previous_device()
     previous.device_type = DP_MODEL_OG_DUCKYPAD
     glue = _prepare(tmp_path, gui)
     session_of(glue).device = previous
     glue.connect_button_click()
-    assert _relf_calls(gui) == ['show_relf', 'hide_relf']
     assert session_of(glue).device.device_type == DP_MODEL_OG_DUCKYPAD
     assert gui.display == OLD_DISPLAY

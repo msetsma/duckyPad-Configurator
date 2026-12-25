@@ -15,7 +15,7 @@ fakes. Nothing here imports a UI toolkit.
 """
 
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -54,23 +54,17 @@ __all__ = [
     'KeyGridPorts',
     'KeyGridView',
     'KeyNameLimit',
-    'KeyPanelView',
     'LoadTree',
     'OkCancelDialogs',
     'ProfileDialogs',
     'ProfileListPorts',
     'ProfileListView',
-    'ProfileLook',
-    'ProfilePanelView',
     'ProfileSelection',
     'SaveDeps',
     'SaveDialogs',
     'SavePorts',
     'ScriptEditorPorts',
     'ScriptEditorView',
-    'ScriptPanelView',
-    'SessionView',
-    'SlotBox',
     'StatusLine',
     'UpdateLabelView',
 ]
@@ -159,14 +153,6 @@ class GridView(Protocol):
 
     def enable_buttons(self) -> None:
         """Enable the edit controls."""
-        ...
-
-    def show_relf(self) -> None:
-        """Show the rotary-encoder and expansion panels and every onboard slot (a Pro or an unknown model)."""
-        ...
-
-    def hide_relf(self) -> None:
-        """Show the 2020 stand-ins for the encoder and expansion panels and only the 2020's onboard slots (B13)."""
         ...
 
     def select_first_profile(self) -> None:
@@ -368,7 +354,6 @@ class ProfileListPorts:
     view: ProfileListView
     dialogs: ProfileDialogs
     refresh: Callable[[], object]
-    clear_keys: Callable[[], object]
 
 
 class ProfileSelection(Protocol):
@@ -390,14 +375,6 @@ class ScriptEditorView(Protocol):
         """The script box's whole text, always ending with one extra line break."""
         ...
 
-    def show_text(self, text: str) -> None:
-        """Clear the script box, then insert ``text`` at its start."""
-        ...
-
-    def mark_release_tab(self, *, has_script: bool) -> None:
-        """Colour the On Release tab: the success colour when the key has a release script, the text colour if not."""
-        ...
-
     def clear_error(self) -> None:
         """Remove the error highlight from every line of the script box."""
         ...
@@ -417,7 +394,6 @@ class ScriptEditorPorts:
 
     view: ScriptEditorView
     profiles: ProfileSelection
-    clock: Callable[[], float]
 
 
 class KeyConfigView(Protocol):
@@ -452,15 +428,13 @@ class ColorPicker(Protocol):
 class KeyConfigPorts:
     """Everything the key config talks to besides the session state.
 
-    ``redraw_keys`` redraws the key grid for a profile index, ``renumber_keys``
-    renumbers the selected profile's keys and ``reselect_key`` clicks the
-    selected key again (which refreshes the Key Config and Scripts frames).
+    ``renumber_keys`` renumbers the selected profile's keys and ``reselect_key``
+    clicks the selected key again.
     """
 
     view: KeyConfigView
     profiles: ProfileSelection
     dialogs: ColorPicker
-    redraw_keys: Callable[[int], object]
     renumber_keys: Callable[[], object]
     reselect_key: Callable[[], object]
 
@@ -473,207 +447,29 @@ class KeyNameLimit(Enum):
     DP20 = 'dp20'
 
 
-@dataclass(frozen=True)
-class SlotBox:
-    """A key slot's area on the screen, in root coordinates."""
-
-    left: int
-    right: int
-    top: int
-    bottom: int
-
-
-@dataclass(frozen=True)
-class ProfileLook:
-    """What the Profiles frame shows for the selected profile: two colours (``#rrggbb``) and two boxes."""
-
-    bg_color: str
-    kd_checked: bool
-    kd_color: str
-    dim_unused: bool
-
-
 class KeyGridView(Protocol):
-    """The key slots (onboard, rotary encoder, spare, expansion: ``key_slots.SLOT_ORDER``), Rotate and the module name."""
-
-    def reset_relief(self) -> None:
-        """Give every slot the plain look: a solid border of 1."""
-        ...
-
-    def press(self, slot: int, border: int) -> None:
-        """Show ``slot`` sunken with a border of ``border``."""
-        ...
-
-    def place_keys(self, *, landscape: bool) -> None:
-        """Place the 20 onboard slots in the portrait or the landscape grid."""
-        ...
-
-    def hide_keys(self, slots: Sequence[int]) -> None:
-        """Take the onboard ``slots`` out of the grid (B13: the slots a duckyPad 2020 does not have)."""
-        ...
-
-    def draw(self, slot: int, *, text: str, background: str, foreground: str | None = None) -> None:
-        """Set a slot's background and text, and its text colour unless ``foreground`` is None."""
-        ...
-
-    def mark_target(self, slot: int, text: str) -> None:
-        """Show ``slot`` as a drag's drop target: ``text`` in black on white, a border of 4."""
-        ...
-
-    def slot_boxes(self) -> Iterable[SlotBox]:
-        """Each slot's area, in slot order; measured lazily, so a search can stop early."""
-        ...
-
-    def landscape_checked(self) -> bool:
-        """Whether Rotate is checked."""
-        ...
-
-    def show_landscape(self, *, checked: bool) -> None:
-        """Check or uncheck Rotate."""
-        ...
-
-    def show_module(self, text: str) -> None:
-        """Show ``text`` as the expansion module's name."""
-        ...
-
-    def hide_channels(self) -> None:
-        """Take every expansion slot out of its frame and give it the plain look."""
-        ...
-
-    def place_channels(self, first_slot: int) -> None:
-        """Place the 8 expansion slots from ``first_slot`` on as channels 1 to 8."""
-        ...
-
-
-class ProfilePanelView(Protocol):
-    """The Profiles frame as a profile refresh sees it."""
+    """The editor's view state a key click, a refresh and a reset read and change."""
 
     def selection(self) -> tuple[int, ...]:
-        """The selected rows; empty when none is selected."""
-        ...
-
-    def show_names(self, names: Sequence[str]) -> None:
-        """Show ``names`` as the list's rows."""
-        ...
-
-    def show_profile(self, look: ProfileLook) -> None:
-        """Show the background swatch, the list, the key-down box and swatch, and "Dim Unused Keys"."""
-        ...
-
-    def show_halfsteps(self, *, upper: bool, lower: bool) -> None:
-        """Check or uncheck the two half-step boxes."""
-        ...
-
-    def paint_swatches(self, color: str) -> None:
-        """Paint the background and the key-down swatch ``color``."""
-        ...
-
-    def hide_list(self) -> None:
-        """Take the profile list off the frame (a refresh with a selection puts it back)."""
-        ...
-
-
-class KeyPanelView(Protocol):
-    """The Key Config widgets a key click and a refresh drive."""
-
-    def enable_name(self) -> None:
-        """Let the user type in the key name box."""
-        ...
-
-    def disable_name(self) -> None:
-        """Stop typing in the key name box (a disabled box also ignores ``clear_name``)."""
-        ...
-
-    def clear_name(self) -> None:
-        """Empty the key name box."""
-        ...
-
-    def show_name(self, text: str) -> None:
-        """Insert ``text`` at the start of the key name box."""
-        ...
-
-    def show_name_limit(self, limit: KeyNameLimit) -> None:
-        """Show the key-name limit of the layout or model."""
-        ...
-
-    def show_key_color(self, color: str) -> None:
-        """Paint the key colour swatch ``color``."""
-        ...
-
-    def clear_options(self) -> None:
-        """Uncheck "Custom Key Color", then disable it and the abort and no-repeat boxes."""
-        ...
-
-    def enable_options(self) -> None:
-        """Enable "Custom Key Color" and the abort and no-repeat boxes."""
-        ...
-
-    def show_options(self, *, custom_color: bool, color: str, allow_abort: bool, dont_repeat: bool) -> None:
-        """Check "Custom Key Color", paint the swatch ``color``, then check the abort and no-repeat boxes."""
-        ...
-
-
-class ScriptPanelView(Protocol):
-    """The Scripts frame, its tabs and the "Select a key" hint, as a key click and a refresh drive them."""
-
-    def on_release(self) -> bool:
-        """Whether the On Release tab is chosen."""
+        """The selected profile rows; empty when none is selected."""
         ...
 
     def choose_press_tab(self) -> None:
-        """Choose the On Press tab (its variable only; no tab handler runs)."""
-        ...
-
-    def show_scripts(self) -> None:
-        """Show the Scripts frame instead of the hint."""
-        ...
-
-    def hide_scripts(self) -> None:
-        """Show the hint instead of the Scripts frame."""
-        ...
-
-    def show_text(self, text: str) -> None:
-        """Clear the script box, then insert ``text`` at its start."""
-        ...
-
-    def clear_text(self) -> None:
-        """Empty the script box."""
-        ...
-
-    def mark_release_tab(self, *, has_script: bool) -> None:
-        """Colour the On Release tab: the success colour when the key has a release script, the text colour if not."""
+        """Choose the On Press tab."""
         ...
 
     def clear_status(self) -> None:
-        """Empty the syntax label (in the success colour)."""
+        """Forget the shown syntax check."""
         ...
-
-
-class SessionView(Protocol):
-    """The edit controls a reset disables."""
 
     def disable_controls(self) -> None:
-        """Disable the profile buttons, Save, the four profile boxes, Rotate, Remove Key and the key name box."""
-        ...
-
-    def disable_transfer(self) -> None:
-        """Disable Import and Export."""
+        """Refuse edits until the next load."""
         ...
 
 
 @dataclass(frozen=True)
 class KeyGridPorts:
-    """Everything the key grid and the refreshes that span the frames talk to besides the session state.
+    """Everything the key grid talks to besides the session state; ``check_syntax`` re-checks the shown script."""
 
-    ``check_syntax`` re-checks the shown script, ``scale`` is the UI scale and
-    ``default_color`` the default button colour (an unset swatch, a dimmed key).
-    """
-
-    grid: KeyGridView
-    profiles: ProfilePanelView
-    keys: KeyPanelView
-    scripts: ScriptPanelView
-    session: SessionView
+    view: KeyGridView
     check_syntax: Callable[[], object]
-    scale: float
-    default_color: str

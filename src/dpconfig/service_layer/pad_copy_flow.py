@@ -97,12 +97,6 @@ class ScratchGrid:  # gate: mutable: tracks whether the scratch load ended well
     def enable_buttons(self) -> None:
         self.editable = True
 
-    def show_relf(self) -> None:
-        """Nothing shows the scratch model."""
-
-    def hide_relf(self) -> None:
-        """Nothing shows the scratch model."""
-
     def select_first_profile(self) -> None:
         """Nothing shows the scratch model."""
 
@@ -203,10 +197,6 @@ def _adopt(session: Session, ports: ConnectPorts, scratch: Session) -> None:
     session.open_copy(None)
     ports.status.set('Selected: ' + scratch.root_path)
     ports.grid.ui_reset()
-    if session.device.device_type == session.device.dp20:
-        ports.grid.hide_relf()
-    else:
-        ports.grid.show_relf()
     ports.grid.update_profile_display()
     ports.grid.enable_buttons()
     ports.grid.select_first_profile()

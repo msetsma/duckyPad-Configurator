@@ -216,7 +216,7 @@ class SelectKey(Record):
 class MoveKey(Record):
     """Drag the key in ``source`` onto ``destination`` (both in ``State.visible_slots``): the two slots swap.
 
-    ``destination`` is then selected (``key_grid_flow.start_drag`` and ``release_drag``).
+    ``destination`` is then selected (``key_grid_flow.move_key``).
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -345,7 +345,7 @@ class SetDontRepeat(Record):
 
 
 class SelectTab(Record):
-    """The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
+    """The On Press or On Release tab.
 
     It runs no check: send ``check_script`` after it to check the shown script.
     """

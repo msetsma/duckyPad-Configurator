@@ -10,7 +10,6 @@ Each handler runs on the core's flow thread and calls a flow function
 of ``protocol.State``. Both are re-exported here.
 """
 
-import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
@@ -89,7 +88,6 @@ NOTHING_TO_UNDO_TEXT = 'nothing to undo'
 NOTHING_TO_REDO_TEXT = 'nothing to redo'
 NO_EMPTY_SLOT_TEXT = 'no empty key slot to duplicate into'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
-_NO_COLOR = ''  # the default button colour: the core draws nothing
 
 
 class InvalidCommandError(Exception):
@@ -242,9 +240,7 @@ class Editor:
         key_grid_flow.select_profile(self.app, ports)
         if row is None:
             return
-        if where.page:
-            self.app.expansion_page = where.page
-            key_grid_flow.show_page(self.app, ports)
+        self.app.expansion_page = where.page
         if where.slot is not None and where.slot in key_grid_flow.shown_slots(self.app):
             key_grid_flow.click_key(self.app, ports, where.slot)
             if where.tab is ScriptTab.RELEASE and profiles[row].keylist[where.slot] is not None:
@@ -255,26 +251,13 @@ class Editor:
     def _ui(self, given: CommandInput = NO_INPUT) -> CommandView:
         return CommandView(self.view, self.app, self._dialogs, given)
 
-    def grid_ports(self, given: CommandInput = NO_INPUT) -> KeyGridPorts:
-        ui = self._ui(given)
-        return KeyGridPorts(
-            grid=ui,
-            profiles=ui,
-            keys=ui,
-            scripts=ui,
-            session=ui,
-            check_syntax=self._check_syntax,
-            scale=1.0,
-            default_color=_NO_COLOR,
-        )
+    def grid_ports(self) -> KeyGridPorts:
+        return KeyGridPorts(view=self._ui(), check_syntax=self._check_syntax)
 
     def profile_ports(self, given: CommandInput = NO_INPUT) -> ProfileListPorts:
         ui = self._ui(given)
         return ProfileListPorts(
-            view=ui,
-            dialogs=ui,
-            refresh=lambda: key_grid_flow.refresh_profile(self.app, self.grid_ports()),
-            clear_keys=lambda: key_grid_flow.clear_keys(self.app, self.grid_ports()),
+            view=ui, dialogs=ui, refresh=lambda: key_grid_flow.refresh_profile(self.app, self.grid_ports())
         )
 
     def _key_ports(self, given: CommandInput = NO_INPUT) -> KeyConfigPorts:
@@ -283,14 +266,13 @@ class Editor:
             view=ui,
             profiles=ui,
             dialogs=ui,
-            redraw_keys=lambda index: key_grid_flow.redraw_keys(self.app, self.grid_ports(), index),
             renumber_keys=lambda: key_grid_flow.renumber_keys(self.app, self.grid_ports()),
             reselect_key=self._reselect_key,
         )
 
     def _script_ports(self, given: CommandInput = NO_INPUT) -> ScriptEditorPorts:
         ui = self._ui(given)
-        return ScriptEditorPorts(view=ui, profiles=ui, clock=time.time)
+        return ScriptEditorPorts(view=ui, profiles=ui)
 
     def _reselect_key(self) -> None:
         """Click the selected key again; the flows call it only with a key selected."""
@@ -375,7 +357,7 @@ class Editor:
         profile_list_flow.set_halfstep(self.app, self.profile_ports(given))
 
     def _set_landscape(self, command: SetLandscape) -> None:
-        key_grid_flow.rotate(self.app, self.grid_ports(CommandInput(checked=command.value)))
+        key_grid_flow.rotate(self.app, self.grid_ports(), landscape=command.value)
 
     # --- the key grid -----------------------------------------------------------
 
@@ -384,12 +366,8 @@ class Editor:
 
     def _move_key(self, command: MoveKey) -> None:
         """A drag: the key in ``source`` swaps with ``destination``'s and the destination is selected."""
-        self._drag(self._slot(command.source), self._slot(command.destination))
-
-    def _drag(self, source: int, destination: int) -> None:
-        ports = self.grid_ports(CommandInput(destination=destination))
-        key_grid_flow.start_drag(self.app, ports, source, 0, 0)
-        key_grid_flow.release_drag(self.app, ports)
+        source, destination = self._slot(command.source), self._slot(command.destination)
+        key_grid_flow.move_key(self.app, self.grid_ports(), source, destination)
 
     def _turn_page(self, command: TurnPage) -> None:
         turn = key_grid_flow.next_page if command.direction == 'next' else key_grid_flow.previous_page
@@ -479,12 +457,7 @@ class Editor:
     # --- the script editor and the header ---------------------------------------
 
     def _select_tab(self, command: SelectTab) -> None:
-        """Set the shown tab, then run the tab's handler."""
         self.view.tab = ScriptTab(command.tab)
-        show = (
-            script_editor_flow.show_release_script if command.tab == 'release' else script_editor_flow.show_press_script
-        )
-        show(self.app, self._script_ports())
 
     def _store_script(self, command: StoreScript) -> None:
         self._typed_for(command.profile, command.slot, ScriptTab(command.tab))

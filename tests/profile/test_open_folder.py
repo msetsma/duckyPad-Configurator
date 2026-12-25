@@ -34,10 +34,6 @@ def _connected(*, edited: bool) -> Session:
     return state
 
 
-def _relf_calls(gui: FakeGui) -> list[str]:
-    return [call for call in gui.calls if call.endswith('_relf')]
-
-
 def _no_scan() -> None:
     raise AssertionError('open_folder never scans')
 
@@ -80,12 +76,12 @@ def test_unsaved_changes_ask_first_and_no_changes_nothing(tmp_path: Path) -> Non
 
 
 def test_a_folder_that_fails_to_load_keeps_the_target(tmp_path: Path) -> None:
-    """The error, then the previous target and its encoder panel back (B6)."""
+    """The error, then the previous target back (B6)."""
     state = _connected(edited=False)
     gui = FakeGui(yes_no=[True])
     missing = str(tmp_path / 'missing')
     connect_flow.open_folder(state, make_connect_run(tmp_path, gui, state, scan=_no_scan).ports, missing)
-    assert [call.split(':')[0] for call in gui.calls] == ['show_relf', 'error', 'show_relf']
+    assert [call.split(':')[0] for call in gui.calls] == ['error']
     assert state.root_path == 'E:/'
     assert state.device.connection_type == state.device.usbmsc
 
@@ -129,12 +125,11 @@ def test_any_other_folder_asks_which_model_made_it(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(('answer', 'tree'), [(True, 'pro_typical'), (False, 'dp20_typical')], ids=['pro', 'dp20'])
 def test_the_folder_is_used_as_the_model_it_was_made_for(tmp_path: Path, answer: bool, tree: str) -> None:
-    """dpc-7yv: no "use on" question; the target is the model the files are for, and the encoder panel matches."""
+    """dpc-7yv: no "use on" question; the target is the model the files are for."""
     state = _connected(edited=False)
     gui = FakeGui(yes_no=[answer])
     connect_flow.open_folder(state, make_connect_run(tmp_path, gui, state, scan=_no_scan).ports, str(TREES / tree))
     assert state.device.device_type == (state.device.dp24 if answer else state.device.dp20)
-    assert _relf_calls(gui)[-1] == ('show_relf' if answer else 'hide_relf')
 
 
 def test_a_pro_folder_answered_as_a_2020_is_refused_and_keeps_the_target(tmp_path: Path) -> None:

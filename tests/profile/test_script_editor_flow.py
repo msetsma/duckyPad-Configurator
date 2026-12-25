@@ -1,10 +1,8 @@
 """Step 7.9c: ``script_editor_flow``, the Scripts frame's logic over fake ports.
 
 The bodies were moved 1:1 from the original GUI script; these tests pin each
-handler's guards, the one-time notice and its text, what an edit stores (B48),
-the On Release colour rule, the order of reads and draws, and the live check's
-memo, highlight and label. The syntax check compiles for real. The tab handlers do nothing without a
-selected profile or key (B67, fixed).
+handler's guards, what an edit stores (B48), the order of reads and draws, and
+the live check's memo, highlight and label. The syntax check compiles for real.
 """
 
 from collections.abc import Callable
@@ -62,40 +60,15 @@ def test_guarded_handlers_do_nothing_without_a_key(flow: Flow) -> None:
     assert state.editor == EditorState()
 
 
-@pytest.mark.parametrize(
-    'flow', [script_editor_flow.show_press_script, script_editor_flow.show_release_script], ids=['press', 'release']
-)
-def test_tabs_do_nothing_without_a_profile(flow: Flow) -> None:
-    """B67 (fixed): this raised ``IndexError``."""
-    run = make_script_editor_run(selected=())
-    state = _state(_key('STRING a'))
-    flow(state, run.ports)
-    assert run.log == ['selection']
-
-
-@pytest.mark.parametrize(
-    'flow', [script_editor_flow.show_press_script, script_editor_flow.show_release_script], ids=['press', 'release']
-)
-def test_tabs_do_nothing_without_a_key(flow: Flow) -> None:
-    """B67 (fixed): this raised ``TypeError``."""
-    state = _state(_key('STRING a'))
-    state.selected_key = None
-    run = make_script_editor_run()
-    flow(state, run.ports)
-    assert run.log == ['selection']
-
-
 def test_every_public_function_is_tested() -> None:
-    covered = {'store_edit', 'show_press_script', 'show_release_script', 'check_syntax'}
+    covered = {'store_edit', 'check_syntax'}
     assert covered == set(script_editor_flow.__all__)
 
 
-def test_store_edit_on_an_empty_slot_only_notes_the_time() -> None:
-    state = _state(None)
-    run = make_script_editor_run(text='typed', now=42.0)
-    script_editor_flow.store_edit(state, run.ports)
-    assert state.editor == EditorState(last_edit=42.0)
-    assert run.log == ['selection', 'clock', 'selection']
+def test_store_edit_on_an_empty_slot_does_nothing() -> None:
+    run = make_script_editor_run(text='typed')
+    script_editor_flow.store_edit(_state(None), run.ports)
+    assert run.log == ['selection']
 
 
 @pytest.mark.parametrize(
@@ -108,11 +81,11 @@ def test_store_edit_on_press_stores_the_box_with_tks_line_break(box: str, stored
     state = _state(key)
     old_listing = ('a',)
     state.editor = EditorState(last_listing=old_listing)
-    run = make_script_editor_run(text=box, now=7.5)
+    run = make_script_editor_run(text=box)
     script_editor_flow.store_edit(state, run.ports)
     assert (key.script, key.script_on_release) == (stored, 'kept')
-    assert state.editor == EditorState(last_edit=7.5, last_listing=old_listing)
-    assert run.log == ['selection', 'clock', 'selection', 'text', 'on_release', 'mark_release_tab(True)']
+    assert state.editor == EditorState(last_listing=old_listing)
+    assert run.log == ['selection', 'text', 'on_release']
 
 
 @pytest.mark.parametrize(
@@ -128,71 +101,27 @@ def test_store_edit_on_release_stores_blank_as_empty_b48(box: str, stored: str) 
     assert (key.script, key.script_on_release) == ('press', stored)
 
 
-@pytest.mark.parametrize('release_before', ['', 'STRING old'])
-@pytest.mark.parametrize(('box', 'marked'), [('', False), (' \t\n', False), ('x', True), ('STRING hi', True)])
-def test_store_edit_marks_on_release_from_the_text_just_stored(release_before: str, box: str, marked: bool) -> None:
-    """B86 (fixed): the colour came from the release script stored before the edit, so it lagged one edit."""
-    run = make_script_editor_run(text=box, release_tab=True)
-    script_editor_flow.store_edit(_state(_key('press', release_before)), run.ports)
-    assert run.log[-1] == f'mark_release_tab({marked})'
-
-
-@pytest.mark.parametrize(('release', 'marked'), [('', False), ('\n\n', False), ('x', True)])
-def test_a_press_edit_marks_on_release_from_the_release_script(release: str, marked: bool) -> None:
-    """B86 (fixed): a blank release script (B48) does not mark the tab, a one-character one does."""
-    run = make_script_editor_run(text='STRING hi')
-    script_editor_flow.store_edit(_state(_key('press', release)), run.ports)
-    assert run.log[-1] == f'mark_release_tab({marked})'
-
-
-def test_press_tab_shows_the_trimmed_press_script() -> None:
-    state = _state(_key('  \tSTRING a\nSTRING b\r\n\n', 'release'))
-    run = make_script_editor_run(text='was here')
-    script_editor_flow.show_press_script(state, run.ports)
-    assert run.view.box == ['STRING a\nSTRING b']
-    assert run.log == ['selection', "show_text('STRING a\\nSTRING b')"]
-
-
-def test_release_tab_shows_the_release_script_without_a_notice() -> None:
-    state = _state(_key('press', ' STRING bye\n'))
-    run = make_script_editor_run()
-    script_editor_flow.show_release_script(state, run.ports)
-    assert run.log == ['selection', "show_text('STRING bye')"]
-
-
-@pytest.mark.parametrize(
-    'flow', [script_editor_flow.show_press_script, script_editor_flow.show_release_script], ids=['press', 'release']
-)
-def test_tabs_on_an_empty_slot_show_nothing(flow: Flow) -> None:
-    state = _state(None)
-    run = make_script_editor_run(text='was here')
-    flow(state, run.ports)
-    assert run.log == ['selection']
-    assert run.view.box == ['was here']
-
-
 def test_check_on_an_empty_slot_does_nothing() -> None:
     state = _state(None)
     run = make_script_editor_run()
     script_editor_flow.check_syntax(state, run.ports)
-    assert run.log == ['selection', 'selection']
+    assert run.log == ['selection']
     assert state.editor == EditorState()
 
 
 def test_check_ok_shows_the_ok_text_and_remembers_the_listing() -> None:
     state = _state(_key('STRING hi\n', 'BAD LINE'))
-    state.editor = EditorState(last_edit=5.0)
     run = make_script_editor_run()
     script_editor_flow.check_syntax(state, run.ports)
-    assert state.editor == EditorState(last_edit=5.0, last_listing=('STRING hi', ''))
-    assert run.log == ['selection', 'selection', 'on_release', 'clear_error', f'show_status({OK_TEXT!r}, ok=True)']
+    assert state.editor == EditorState(last_listing=('STRING hi', ''))
+    assert run.log == ['selection', 'on_release', 'clear_error', f'show_status({OK_TEXT!r}, ok=True)']
 
 
 def test_check_error_marks_the_line_then_shows_red_text() -> None:
     state = _state(_key('STRING hi\nBLAH_BLAH 1'))
     run = make_script_editor_run()
     script_editor_flow.check_syntax(state, run.ports)
-    assert run.log[3:] == [
+    assert run.log[2:] == [
         'clear_error',
         'highlight_error(2)',
         "show_status('Unknown command or invalid syntax', ok=False)",
@@ -204,7 +133,7 @@ def test_check_header_error_marks_no_line() -> None:
     state = _state(_key('USE_UH\nSTRING a'), settings=settings)
     run = make_script_editor_run()
     script_editor_flow.check_syntax(state, run.ports)
-    assert run.log[3:] == ['clear_error', 'show_status(\'Errors in USE_UH\\nClick "Edit Headers" Button.\', ok=False)']
+    assert run.log[2:] == ['clear_error', 'show_status(\'Errors in USE_UH\\nClick "Edit Headers" Button.\', ok=False)']
 
 
 def test_check_on_the_release_tab_compiles_the_release_script() -> None:
@@ -220,7 +149,7 @@ def test_check_skips_the_listing_it_checked_last_unless_forced() -> None:
     state.editor = EditorState(last_listing=('STRING hi',))
     run = make_script_editor_run()
     script_editor_flow.check_syntax(state, run.ports)
-    assert run.log == ['selection', 'selection', 'on_release']
+    assert run.log == ['selection', 'on_release']
     forced = make_script_editor_run()
     script_editor_flow.check_syntax(state, forced.ports, force=True)
     assert forced.log[-1] == f'show_status({OK_TEXT!r}, ok=True)'
