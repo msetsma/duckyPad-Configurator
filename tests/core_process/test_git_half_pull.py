@@ -5,6 +5,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from time import sleep
 
 import pytest
 
@@ -34,6 +35,19 @@ def _stop_the_next_pull_half_way(monkeypatch: pytest.MonkeyPatch, after: Callabl
         raise GitError('unable to unlink')
 
     monkeypatch.setattr(SystemGit, 'fast_forward', half)
+
+
+def _start_the_time_limit_when(monkeypatch: pytest.MonkeyPatch, limit: int, appears: Path) -> None:
+    """On a busy computer Git can need longer than ``limit`` before it writes its first file."""
+    wait = subprocess.Popen.wait
+
+    def later(process: subprocess.Popen[bytes], timeout: float | None = None) -> int:
+        while timeout == limit and not appears.exists() and process.poll() is None:
+            sleep(0.05)
+        return wait(process, timeout)
+
+    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', limit)
+    monkeypatch.setattr(subprocess.Popen, 'wait', later)
 
 
 def _shown_command(said: str) -> str:
@@ -171,7 +185,7 @@ def test_the_steps_after_a_pull_past_the_time_limit(rig: Rig, other: Path, monke
     _git(other, 'add', '--all')
     _publish(other)
     _git(target, 'config', 'filter.slow.smudge', 'sleep 30')
-    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
+    _start_the_time_limit_when(monkeypatch, 3, target / 'a first.bin')
     rig.asked.clear()
     rig.ok({'name': 'git_pull'})
     said = str(rig.asked[-1][2])
