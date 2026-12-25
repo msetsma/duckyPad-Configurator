@@ -360,7 +360,7 @@ export interface SetDimUnused {
   readonly value: boolean;
 }
 
-/** Both half-step boxes of the selected profile (``set_halfstep``); the first one asks a one-time ``showinfo``. */
+/** Both half-step boxes of the selected profile (``set_halfstep``). */
 export interface SetHalfstep {
   readonly name: 'set_halfstep';
   readonly upper: boolean;

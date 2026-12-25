@@ -102,6 +102,10 @@ def test_key_button_text_without_a_name_or_a_second_line() -> None:
     assert ui_text.key_button_text(' x ', None) == 'x'
 
 
+def test_key_button_text_cleans_both_lines() -> None:
+    assert ui_text.key_button_text(' x ', 'abcdefghij') == 'x\nabcdefg'
+
+
 def test_b68_key_name_text_is_blank_for_a_key_without_a_name() -> None:
     """B68: a key with no ``z<N>`` line has name None; its title and encoder label show ``''``."""
     assert ui_text.key_name_text(None) == ''
@@ -121,6 +125,8 @@ def test_adapt_color_threshold() -> None:
     assert ui_text.adapt_color((144, 144, 144)) == 'white'
     assert ui_text.adapt_color((200, 100, 250)) == 'black'
     assert ui_text.adapt_color((255, 0, 0)) == 'white'
+    assert ui_text.adapt_color((0, 255, 0)) == 'black'
+    assert ui_text.adapt_color((145, 145, 145)) == 'white'
 
 
 INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'ABCD1234', 'fw_version': '3.2.0'}

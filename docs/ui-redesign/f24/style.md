@@ -51,7 +51,7 @@ From [tokens.css](../../../app/src/styles/tokens.css).
 Shaped after Material Design 3 (base, semantic and component tiers). [data.ts](../../../app/src/themes/data.ts) holds each theme's palette and how its colours map onto the roles; [build.ts](../../../app/src/themes/build.ts) writes the CSS from it.
 
 1. **Base**: each theme's own palette, under the theme's own names and values, copied from its source (`--p-base`, `--p-mauve`, `--p-bg-dim` ...). Nothing in this tier is invented.
-2. **Semantic**: the roles a screen speaks in, per theme and scheme. Each role names one palette colour, or a tint of two of them (`color-mix`) where the theme has no colour for it: the selection fill (the accent over the editor, 16 % dark and 12 % light, unless the theme has a selection colour), its hover, and the error and warning banners. A role a theme leaves out takes the default in `themes.mjs`.
+2. **Semantic**: the roles a screen speaks in, per theme and scheme. Each role names one palette colour, or a tint of two of them (`color-mix`) where the theme has no colour for it: the selection fill (the accent over the editor, 16 % dark and 12 % light, unless the theme has a selection colour), its hover, and the error and warning banners. A role a theme leaves out takes the default in [build.ts](../../../app/src/themes/build.ts).
 
    | Role | What it is for |
    |---|---|

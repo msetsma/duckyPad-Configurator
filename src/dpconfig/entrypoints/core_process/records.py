@@ -186,7 +186,7 @@ class SetDimUnused(Record):
 
 
 class SetHalfstep(Record):
-    """Both half-step boxes of the selected profile (``set_halfstep``); the first one asks a one-time ``showinfo``."""
+    """Both half-step boxes of the selected profile (``set_halfstep``)."""
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['set_halfstep'] = 'set_halfstep'

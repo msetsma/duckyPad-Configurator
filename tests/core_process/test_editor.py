@@ -495,6 +495,14 @@ def test_the_header_is_stored_and_checked(make_ui: Callable[..., Ui]) -> None:
 BOX_TEXTS = ('CONTROL v', 'CONTROL v\n', 'CONTROL v\n\n', '  \tCONTROL v', 'STRING a\nSTRING b', '', ' \n ')
 
 
+def test_b86_a_blank_release_script_does_not_count_as_one(make_ui: Callable[..., Ui]) -> None:
+    """B86: a loaded release script of only spaces and line breaks is no script."""
+    ui = make_ui()
+    ui.key(0).script_on_release = ' \n\n '
+    ui.ok('select_key', slot=0)
+    assert ui.slots()[0]['has_release_script'] is False
+
+
 @pytest.mark.parametrize('release', [False, True], ids=['press', 'release'])
 @pytest.mark.parametrize('box', BOX_TEXTS)
 def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_the_flow_does(
