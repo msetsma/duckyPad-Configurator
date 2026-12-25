@@ -101,7 +101,7 @@ class ProfileView(Record):
     """The selected profile: its settings and every slot that holds a key.
 
     ``kd_color`` None means the custom key-down colour is off. An empty slot is drawn in
-    ``bg_color``, or in the UI's own dim colour when ``dim_unused`` (``key_grid_flow.redraw_keys``).
+    ``bg_color``, or in the UI's own dim colour when ``dim_unused``.
     """
 
     name: str

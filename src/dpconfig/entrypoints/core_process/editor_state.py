@@ -78,7 +78,7 @@ def _profile_view(app: AppState, profile: dp_profile) -> ProfileView:
 
 
 def _key_editor(app: AppState, view: EditorView, profile: dp_profile) -> KeyEditor | None:
-    """The selected slot as the Key Config and Scripts panes show it (``key_grid_flow._show_key``)."""
+    """The selected slot as the Key Config and Scripts panes show it."""
     slot = app.selected_key
     if slot is None:
         return None

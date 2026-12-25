@@ -2,8 +2,7 @@
 
 ``FakeScriptView`` keeps the script box text (``text()`` adds a
 trailing line break, as a multi-line text box returns) and the chosen tab.
-``make_script_editor_run`` wires it, a fixed profile selection, a fixed clock
-and a recording ``show_info`` into ``ui_ports.ScriptEditorPorts``; every call
+``make_script_editor_run`` wires it and a fixed profile selection into ``ui_ports.ScriptEditorPorts``; every call
 goes to one ordered log, so a test sees the order of reads, dialogs and draws.
 """
 
@@ -31,13 +30,6 @@ class FakeScriptView:
     def text(self) -> str:
         self.calls.append('text')
         return self.box[0] + '\n'
-
-    def show_text(self, text: str) -> None:
-        self.calls.append(f'show_text({text!r})')
-        self.box[0] = text
-
-    def mark_release_tab(self, *, has_script: bool) -> None:
-        self.calls.append(f'mark_release_tab({has_script})')
 
     def clear_error(self) -> None:
         self.calls.append('clear_error')
@@ -71,15 +63,11 @@ class ScriptEditorRun:
 
 
 def make_script_editor_run(
-    *, text: str = '', release_tab: bool = False, selected: Sequence[int] = (0,), now: float = 123.5
+    *, text: str = '', release_tab: bool = False, selected: Sequence[int] = (0,)
 ) -> ScriptEditorRun:
-    """Ports over a box holding ``text``, the tab, the profile rows ``selected`` and a clock fixed at ``now``."""
+    """Ports over a box holding ``text``, the tab and the profile rows ``selected``."""
     view = FakeScriptView(release_tab=release_tab, box=[text])
     log = view.calls
 
-    def clock() -> float:
-        log.append('clock')
-        return now
-
-    ports = ScriptEditorPorts(view=view, profiles=FakeProfiles(tuple(selected), log), clock=clock)
+    ports = ScriptEditorPorts(view=view, profiles=FakeProfiles(tuple(selected), log))
     return ScriptEditorRun(ports=ports, view=view, log=log)

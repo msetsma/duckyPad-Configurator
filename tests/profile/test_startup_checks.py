@@ -57,7 +57,7 @@ def _cache(lib_dir: Path, text: str, stamp: int) -> None:
 
 def _checked_state() -> AppState:
     state = make_app_state()
-    state.editor = replace(state.editor, last_edit=5.0, last_listing=LISTING)
+    state.editor = replace(state.editor, last_listing=LISTING)
     return state
 
 
@@ -82,7 +82,7 @@ def test_cached_stdlib_is_loaded_before_the_fetch_ends(tmp_path: Path, monkeypat
     startup_checks.finish_stdlib_fetch(state, status)
     assert status.texts == ['/old', startup_checks.STDLIB_WAIT_STATUS, '/old']
     assert state.session.settings.stdlib_line_list == FETCHED.splitlines()
-    assert (state.editor.last_edit, state.editor.last_listing) == (5.0, ())
+    assert state.editor.last_listing == ()
     assert seen == [(str(tmp_path), ds_stdlib.STARTUP_FETCH_TIMEOUT_S)]
 
 

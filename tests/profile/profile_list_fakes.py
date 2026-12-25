@@ -4,7 +4,7 @@
 the end selects nothing) and the four option boxes. ``FakeProfileDialogs``
 answers from per-method queues and records every call. ``make_profile_list_ports``
 wires both into ``ui_ports.ProfileListPorts`` and returns one ordered log of the
-view calls, ``refresh`` and ``clear_keys``.
+view calls and ``refresh``.
 """
 
 from dataclasses import dataclass, field
@@ -80,18 +80,15 @@ class FakeProfileDialogs:
 def make_profile_list_ports(view: FakeProfileView, dialogs: FakeProfileDialogs) -> tuple[ProfileListPorts, list[str]]:
     """The ports over ``view`` (which holds the state) and ``dialogs``.
 
-    The list logs the view calls, the dialogs, ``refresh`` and ``clear_keys``, in order.
+    The list logs the view calls, the dialogs and ``refresh``, in order.
     """
     log = view.calls
 
     def refresh() -> None:
         log.append('refresh')
 
-    def clear_keys() -> None:
-        log.append('clear_keys')
-
     shared = _SharedLog(log, dialogs)
-    return ProfileListPorts(view=view, dialogs=shared, refresh=refresh, clear_keys=clear_keys), log
+    return ProfileListPorts(view=view, dialogs=shared, refresh=refresh), log
 
 
 @dataclass(frozen=True)

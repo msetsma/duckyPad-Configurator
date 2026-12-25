@@ -1,7 +1,7 @@
 """Step 7.9d: ``key_config_flow``, the Key Config frame's logic over fake ports.
 
 The bodies were moved 1:1 from the original GUI script; these tests pin each
-handler's guards, the order of selection reads, dialogs and redraws, what a
+handler's guards, the order of selection reads, dialogs and callbacks, what a
 rename stores (also a new key in an empty slot), the colour picker's initial
 colour and title, the ``last_rgb`` coupling, the stored option values and the
 console output.
@@ -102,14 +102,14 @@ def test_every_public_function_is_tested() -> None:
     assert covered == set(key_config_flow.__all__)
 
 
-def test_rename_names_the_selected_key_then_redraws() -> None:
+def test_rename_names_the_selected_key() -> None:
     key = _key()
     state = _state(key)
     run = make_key_config_run(FakeKeyConfigView(name='Hello'))
     key_config_flow.rename_key(state, run.ports)
     assert (key.name, key.name_line2) == ('Hello', '')
     assert _slot(state) is key
-    assert run.log == ['selection', 'selection', 'name_text', 'redraw_keys(0)']
+    assert run.log == ['selection', 'selection', 'name_text']
 
 
 @pytest.mark.parametrize(
@@ -139,7 +139,7 @@ def test_rename_on_an_empty_slot_creates_a_key_renumbers_and_clicks_it() -> None
     assert isinstance(new_key, dp_key)
     assert (new_key.name, new_key.name_line2) == ('New', 'Key')
     assert (new_key.index, new_key.color, new_key.script, new_key.allow_abort) == (None, None, '', False)
-    assert run.log == ['selection', 'selection', 'name_text', 'renumber_keys', 'reselect_key', 'redraw_keys(0)']
+    assert run.log == ['selection', 'selection', 'name_text', 'renumber_keys', 'reselect_key']
 
 
 @pytest.mark.parametrize('line2', ['Keep', 'LongerThan7', '', None])
@@ -170,16 +170,15 @@ def test_rename_uses_the_selected_profile() -> None:
     keys = [profile.keylist[SLOT] for profile in state.session.profiles]
     names = [key.name for key in keys if isinstance(key, dp_key)]
     assert names == ['One', 'Changed']
-    assert run.log[-1] == 'redraw_keys(1)'
 
 
 @pytest.mark.parametrize('key', [_key(), None], ids=['key', 'empty-slot'])
-def test_remove_empties_the_slot_redraws_then_clicks_it(key: dp_key | None) -> None:
+def test_remove_empties_the_slot_then_clicks_it(key: dp_key | None) -> None:
     state = _state(key)
     run = make_key_config_run()
     key_config_flow.remove_key(state, run.ports)
     assert _slot(state) is None
-    assert run.log == ['selection', 'selection', 'redraw_keys(0)', 'reselect_key']
+    assert run.log == ['selection', 'selection', 'reselect_key']
 
 
 @pytest.mark.parametrize(('color', 'initial'), [((1, 2, 3), (1, 2, 3)), (None, BG)], ids=['own', 'background'])
@@ -193,10 +192,10 @@ def test_pick_opens_on_the_key_colour_or_the_background(
     assert run.picker.calls == [(initial, 'Key color for Hello')]
     assert key.color == (7, 8, 9)
     assert state.last_rgb == (7, 8, 9)
-    assert run.log == ['selection', 'selection', 'pick_color', 'redraw_keys(0)', 'reselect_key']
+    assert run.log == ['selection', 'selection', 'pick_color', 'reselect_key']
 
 
-def test_cancelled_pick_changes_and_redraws_nothing() -> None:
+def test_cancelled_pick_changes_nothing() -> None:
     key = _key(color=(1, 2, 3))
     state = _state(key)
     run = make_key_config_run(colors=[None])
@@ -205,12 +204,12 @@ def test_cancelled_pick_changes_and_redraws_nothing() -> None:
     assert run.log == ['selection', 'selection', 'pick_color']
 
 
-def test_pick_on_an_empty_slot_opens_no_picker_but_redraws_and_clicks() -> None:
+def test_pick_on_an_empty_slot_opens_no_picker_but_clicks() -> None:
     state = _state(None)
     run = make_key_config_run()
     key_config_flow.pick_key_color(state, run.ports)
     assert (_slot(state), state.last_rgb) == (None, INITIAL_LAST_RGB)
-    assert run.log == ['selection', 'selection', 'redraw_keys(0)', 'reselect_key']
+    assert run.log == ['selection', 'selection', 'reselect_key']
 
 
 def test_b68_pick_for_a_key_without_a_name_uses_an_empty_name() -> None:
@@ -224,7 +223,7 @@ def test_b68_pick_for_a_key_without_a_name_uses_an_empty_name() -> None:
     key_config_flow.pick_key_color(state, run.ports)
     assert run.picker.calls == [(BG, 'Key color for ')]
     assert (key.color, state.last_rgb, key.name) == ((7, 8, 9), (7, 8, 9), None)
-    assert run.log == ['selection', 'selection', 'pick_color', 'redraw_keys(0)', 'reselect_key']
+    assert run.log == ['selection', 'selection', 'pick_color', 'reselect_key']
 
 
 def test_custom_color_checked_applies_the_last_colour() -> None:
@@ -234,7 +233,7 @@ def test_custom_color_checked_applies_the_last_colour() -> None:
     run = make_key_config_run(FakeKeyConfigView(custom_color=1))
     key_config_flow.set_custom_color(state, run.ports)
     assert key.color is state.last_rgb
-    assert run.log == ['selection', 'selection', 'custom_color_checked', 'redraw_keys(0)', 'reselect_key']
+    assert run.log == ['selection', 'selection', 'custom_color_checked', 'reselect_key']
 
 
 def test_custom_color_unchecked_clears_the_colour() -> None:
@@ -244,7 +243,7 @@ def test_custom_color_unchecked_clears_the_colour() -> None:
     key_config_flow.set_custom_color(state, run.ports)
     assert key.color is None
     assert state.last_rgb == INITIAL_LAST_RGB
-    assert run.log[-2:] == ['redraw_keys(0)', 'reselect_key']
+    assert run.log[-1] == 'reselect_key'
 
 
 def test_a_picked_colour_is_what_custom_color_applies_later() -> None:

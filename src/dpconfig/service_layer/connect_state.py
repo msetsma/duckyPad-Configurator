@@ -21,7 +21,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import NotConnectedError
 
 
@@ -32,7 +31,6 @@ __all__ = [
     'apply_connection',
     'capture_connection',
     'connected_info',
-    'rotary_panel_visible',
 ]
 
 NOT_CONNECTED_TEXT = 'No duckyPad is connected.'
@@ -82,12 +80,3 @@ def connected_info(device: DeviceRecord) -> Mapping[str, Any]:
     if device.info_dict is None:
         raise NotConnectedError(NOT_CONNECTED_TEXT)
     return device.info_dict
-
-
-def rotary_panel_visible(device_type: int) -> bool:
-    """True when the GUI shows the encoder/expansion panel for ``device_type``.
-
-    Only a 2020 hides it: the panel starts visible, a Pro or a Pro-targeted
-    folder shows it, and a 2020 or 2020-targeted folder hides it.
-    """
-    return device_type != DP_MODEL_OG_DUCKYPAD

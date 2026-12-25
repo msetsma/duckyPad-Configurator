@@ -5,7 +5,7 @@ line break, as a multi-line text box returns) and the three option boxes, as
 integer values. ``make_key_config_run`` wires it, a fixed profile
 selection, a colour picker that answers from a queue and the three refresh
 callbacks into ``ui_ports.KeyConfigPorts``; every call goes to one ordered log,
-so a test sees the order of reads, dialogs and redraws.
+so a test sees the order of reads, dialogs and callbacks.
 """
 
 from collections.abc import Sequence
@@ -89,9 +89,6 @@ def make_key_config_run(
     log = fake_view.calls
     picker = FakeColorPicker(list(colors), log)
 
-    def redraw_keys(profile_index: int) -> None:
-        log.append(f'redraw_keys({profile_index})')
-
     def renumber_keys() -> None:
         log.append('renumber_keys')
 
@@ -102,7 +99,6 @@ def make_key_config_run(
         view=fake_view,
         profiles=FakeSelection(tuple(selected), log),
         dialogs=picker,
-        redraw_keys=redraw_keys,
         renumber_keys=renumber_keys,
         reselect_key=reselect_key,
     )

@@ -12,7 +12,6 @@ from dpconfig.domain import key_slots
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.key_layout import get_appropriate_key_index
-from dpconfig.service_layer.connect_state import rotary_panel_visible
 
 
 UNKNOWN_MODEL = DuckyPadDevice().unknown
@@ -39,12 +38,6 @@ def test_dp20_shows_exactly_the_slots_save_keeps() -> None:
         slot for slot in range(MAX_KEY_COUNT) if get_appropriate_key_index(slot + 1, DP_MODEL_OG_DUCKYPAD) is not None
     )
     assert key_slots.visible_slots(DP_MODEL_OG_DUCKYPAD) == kept
-
-
-@pytest.mark.parametrize('model', MODELS)
-def test_rotary_slots_follow_the_encoder_panel(model: int) -> None:
-    shown = key_slots.visible_slots(model) & ROTARY_SLOTS
-    assert shown == (ROTARY_SLOTS if rotary_panel_visible(model) else frozenset())
 
 
 def test_visible_slots_are_immutable() -> None:

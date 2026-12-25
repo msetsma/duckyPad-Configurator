@@ -80,8 +80,7 @@ def visible_slots(model: int) -> frozenset[int]:
     key is shown that Save would drop. Every other model, including a Pro and
     an unknown device, shows every placed slot as before: the 20 grid keys, the
     6 rotary-encoder slots and the 32 expansion channels. The 10 spare pads are
-    never shown. The 2020 rule matches ``connect_state.rotary_panel_visible``:
-    only a 2020 hides anything.
+    never shown. Only a 2020 hides anything.
     """
     if model == DP_MODEL_OG_DUCKYPAD:
         return _DP20_SLOTS

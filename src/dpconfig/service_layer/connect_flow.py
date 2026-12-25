@@ -61,14 +61,9 @@ _MIRROR_HINT = (
 )
 
 
-def _use_model(state: Session, ports: ConnectPorts, *, is_pro: bool) -> None:
-    """Make the target a Pro or a 2020, and show or hide the encoder panel to match."""
-    if is_pro:
-        state.device.device_type = state.device.dp24
-        ports.grid.show_relf()
-    else:
-        state.device.device_type = state.device.dp20
-        ports.grid.hide_relf()
+def _use_model(state: Session, *, is_pro: bool) -> None:
+    """Make the target a Pro or a 2020."""
+    state.device.device_type = state.device.dp24 if is_pro else state.device.dp20
 
 
 def _target_for(state: Session, ports: ConnectPorts, root_path: str) -> FolderSign | None:
@@ -86,7 +81,7 @@ def _target_for(state: Session, ports: ConnectPorts, root_path: str) -> FolderSi
         is_pro = sign.model == state.device.dp24 if sign is not None else None
         if is_pro is None:
             is_pro = ports.dialogs.askyesno(message=_MADE_FROM_TEXT, buttons=_MADE_FROM_BUTTONS)
-        _use_model(state, ports, is_pro=is_pro)
+        _use_model(state, is_pro=is_pro)
     elif sign is not None and sign.model != target:
         instead = f'Use it with a {model_fit.model_name(sign.model)}.'
         raise ProfileLoadError(sign.refusal(root_path, target, instead))
@@ -201,10 +196,6 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
 def _restore_connection(state: Session, ports: ConnectPorts, previous: connect_state.ConnectionState) -> None:
     connect_state.apply_connection(state.device, previous)
     ports.status.set(previous.root_folder_display)
-    if connect_state.rotary_panel_visible(previous.device_type):
-        ports.grid.show_relf()
-    else:
-        ports.grid.hide_relf()
 
 
 def may_replace_model(ports: ConnectPorts) -> bool:
@@ -263,7 +254,7 @@ def _load_as(root_path: str, *, is_pro: bool) -> Callable[[Session, ConnectPorts
 
     def load(state: Session, ports: ConnectPorts) -> bool:
         _forget_device(state)
-        _use_model(state, ports, is_pro=is_pro)
+        _use_model(state, is_pro=is_pro)
         return select_root_folder(state, ports, root_path)
 
     return load
@@ -335,7 +326,6 @@ def _pick_duckypad(ports: ConnectPorts, all_dp_info_list: Sequence[DeviceInfo]) 
 
 
 def _load_pro(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo) -> bool:
-    ports.grid.show_relf()
     duckypad_drive_path = ports.deps.msc_drive(user_selected_dp)
     if duckypad_drive_path is None:
         ports.dialogs.showinfo('Oops', _STORAGE_TIMEOUT_TEXT)
@@ -347,7 +337,6 @@ def _load_pro(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo)
 
 
 def _load_dp20(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo) -> bool:
-    ports.grid.hide_relf()
     deps = ports.deps
     if deps.dump_sd(user_selected_dp['hid_path'], deps.hid_dump_path, deps.backup_path, deps.progress) is False:
         ports.dialogs.showerror('Error', _EMPTY_HID_TEXT)

@@ -1,4 +1,4 @@
-"""Settings the GUI reads from the environment at startup, and the UI scale helpers.
+"""Settings the GUI reads from the environment at startup.
 
 ``AppConfig.from_env`` converts the values exactly as the GUI always has
 (``float`` for the scale, ``int`` for the timeout), so a bad value raises the
@@ -29,7 +29,6 @@ __all__ = [
     'AppConfig',
     'default_library_root',
     'parse_backup_keep',
-    'scale_px',
 ]
 
 ENV_UI_SCALE = 'DUCKYPAD_UI_SCALE'
@@ -80,8 +79,3 @@ def parse_backup_keep(text: str | None) -> int:
         console.warning('%s=%r is not a whole number >= 1; keeping %d', ENV_BACKUP_KEEP, text, DEFAULT_BACKUP_KEEP)
         return DEFAULT_BACKUP_KEEP
     return keep
-
-
-def scale_px(size: float, scale: float) -> int:
-    """``size`` times ``scale``, truncated toward zero by ``int()`` like the GUI's ``scaled_size``."""
-    return int(size * scale)

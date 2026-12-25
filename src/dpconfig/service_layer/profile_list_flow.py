@@ -107,7 +107,10 @@ def add_profile(state: AppState, ports: ProfileListPorts) -> None:
 
 
 def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
-    """The X button: ask, remove the selected profile, select the row that took its place; No changes nothing."""
+    """The X button: ask, remove the selected profile, select the row that took its place; No changes nothing.
+
+    Removing the last row leaves nothing selected.
+    """
     selection = ports.view.selection()
     if not selection:
         return
@@ -116,9 +119,6 @@ def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
         return
     state.session.profiles.pop(selection[0])
     _reselect(state, ports, selection[0])
-    # Selecting past the end (last row removed) leaves nothing selected.
-    if not state.session.profiles or not ports.view.selection():
-        ports.clear_keys()
 
 
 def duplicate_selected(state: AppState, ports: ProfileListPorts) -> None:

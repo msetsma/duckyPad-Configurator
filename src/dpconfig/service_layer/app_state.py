@@ -7,8 +7,7 @@ hand the extracted glue one ``AppState`` and read the result back from it.
 The model is one required ``session.Session`` (step L4b: device, settings,
 profiles, folder, load report), never replaced by another one. The UI fields
 start at the values the GUI's old globals had: no key selected, violet as the
-last picked colour, no drag, expansion module 0, no one-time notice shown and
-an editor that was never edited or checked, and onboard slots not placed yet.
+last picked colour, expansion module 0 and an editor that was never checked.
 ``operation`` names the running Connect, Save, Import or Export (step 8.1, B11); None when none runs.
 ``jobs`` runs its blocking calls on a worker, one at a time (step 8.3).
 ``background`` runs the startup network calls on daemon threads (step 8.5, B20).
@@ -24,50 +23,28 @@ from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.worker import JobRunner
 
 
-__all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'has_one_line_labels', 'has_selected_key']
+__all__ = ['INITIAL_LAST_RGB', 'AppState', 'EditorState', 'has_one_line_labels', 'has_selected_key']
 
 INITIAL_LAST_RGB: Rgb = (238, 130, 238)
 
 
 @dataclass(frozen=True)
-class DragState:
-    """The key slots of a drag in progress: where it started and the slot under the pointer."""
-
-    source: int | None = None
-    destination: int | None = None
-
-
-@dataclass(frozen=True)
 class EditorState:
-    """The script editor's timer: when the box last changed, and the listing the last syntax check compiled."""
+    """The live check's memo: the listing the last syntax check compiled."""
 
-    last_edit: float = 0.0
     last_listing: tuple[str, ...] = ()
 
 
 class AppState:
     """The session model and the UI state that goes with it."""
 
-    __slots__ = (
-        'background',
-        'drag',
-        'editor',
-        'expansion_page',
-        'jobs',
-        'keys_landscape',
-        'last_rgb',
-        'operation',
-        'selected_key',
-        'session',
-    )
+    __slots__ = ('background', 'editor', 'expansion_page', 'jobs', 'last_rgb', 'operation', 'selected_key', 'session')
 
     def __init__(self, *, session: Session) -> None:
         self.session = session
         self.selected_key: int | None = None
         self.last_rgb: Rgb = INITIAL_LAST_RGB
-        self.drag = DragState()
         self.expansion_page = 0
-        self.keys_landscape: bool | None = None
         self.editor = EditorState()
         self.operation: str | None = None
         self.jobs = JobRunner()
@@ -81,12 +58,9 @@ def has_one_line_labels(state: AppState) -> bool:
 
 
 def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:
-    """A profile row is selected and a key slot is chosen: the guard of the key and script handlers.
+    """A profile row is selected and a key slot is chosen: the guard of ``key_config_flow``'s handlers (step 7.9d).
 
     ``profile_selection`` is the profile list's selection.
-    The one rule behind ``script_editor_flow`` (step 7.9c), ``key_config_flow``
-    (step 7.9d) and ``key_grid_flow.rotate`` (step 7.9e, which replaced the GUI's
-    ``is_key_selected``).
     """
     if len(profile_selection) <= 0:
         return False

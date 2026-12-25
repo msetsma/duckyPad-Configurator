@@ -1,20 +1,16 @@
-"""Step 7.5a: the GUI keeps its state in one ``AppState``, and prints through ``console``.
+"""``AppState`` and the ``session.Session`` that holds its model, and ``console_log.console``.
 
-The AST guard reads the flows in ``GUI_SOURCES`` as text, without
-importing them: no code names a retired model global. The unit tests pin
-``AppState`` and, since step L4b, the ``session.Session`` that holds its model
-(slots, keyword-only required fields) and ``console_log.console``
-(writes like ``print``, leaves the root logger alone).
+Both have slots and keyword-only required fields. ``console`` writes like ``print`` and leaves the
+root logger alone.
 """
 
-import ast
 import logging
 import subprocess
 import sys
 from collections.abc import Callable
 
 import pytest
-from src_paths import SRC, module_paths
+from src_paths import SRC
 
 from dpconfig.adapters import console_log
 from dpconfig.domain.device_model import DuckyPadDevice
@@ -24,50 +20,8 @@ from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
 
-GUI_SOURCES = module_paths(
-    (
-        'connect_flow',
-        'save_flow',
-        'fw_gate',
-        'profile_list_flow',
-        'script_editor_flow',
-        'key_config_flow',
-        'key_grid_flow',
-        'close_flow',
-        'device_wiring',
-        'export_flow',
-        'header_check',
-    )
-)
 SESSION_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
-UI_FIELDS = (
-    'selected_key',
-    'last_rgb',
-    'drag',
-    'expansion_page',
-    'keys_landscape',
-    'editor',
-    'operation',
-    'jobs',
-    'background',
-)
-
-
-@pytest.fixture(scope='module')
-def gui_tree() -> ast.Module:
-    """Every guarded source as one module (statements in file order)."""
-    trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in GUI_SOURCES]
-    return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
-
-
-def test_the_session_of_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
-    """Step L4b: Connect and Save get ``APP_STATE.session``, so a second ``Session`` would split the model."""
-    hits = [
-        node.lineno
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Attribute) and node.attr == 'session' and isinstance(node.ctx, ast.Store | ast.Del)
-    ]
-    assert hits == []
+UI_FIELDS = ('selected_key', 'last_rgb', 'expansion_page', 'editor', 'operation', 'jobs', 'background')
 
 
 def _fields() -> dict[str, object]:

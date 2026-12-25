@@ -49,7 +49,7 @@ export function runGridCommand(
     case 'move_key': {
       const { source, destination } = command;
       if (!shown(source) || !shown(destination)) return null;
-      // `start_drag` forgets a drag from an empty slot, or onto its own slot.
+      // `move_key` ignores a drag from an empty slot, or onto its own slot.
       if (source === destination || !profile.keys.some((key) => key.slot === source)) return select(profile, selected);
       const swapped = (slot: number) => (slot === source ? destination : slot === destination ? source : slot);
       const keys = profile.keys

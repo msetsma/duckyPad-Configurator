@@ -360,7 +360,7 @@ export interface SetDimUnused {
   readonly value: boolean;
 }
 
-/** Both half-step boxes of the selected profile (``set_halfstep``); the first one asks a one-time ``showinfo``. */
+/** Both half-step boxes of the selected profile (``set_halfstep``). */
 export interface SetHalfstep {
   readonly name: 'set_halfstep';
   readonly upper: boolean;
@@ -386,7 +386,7 @@ export interface SelectKey {
 /**
  * Drag the key in ``source`` onto ``destination`` (both in ``State.visible_slots``): the two slots swap.
  *
- * ``destination`` is then selected (``key_grid_flow.start_drag`` and ``release_drag``).
+ * ``destination`` is then selected (``key_grid_flow.move_key``).
  */
 export interface MoveKey {
   readonly name: 'move_key';
@@ -535,7 +535,7 @@ export interface SetDontRepeat {
 }
 
 /**
- * The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
+ * The On Press or On Release tab.
  *
  * It runs no check: send ``check_script`` after it to check the shown script.
  */
@@ -1006,7 +1006,7 @@ export interface ProfileSummary {
  * The selected profile: its settings and every slot that holds a key.
  *
  * ``kd_color`` None means the custom key-down colour is off. An empty slot is drawn in
- * ``bg_color``, or in the UI's own dim colour when ``dim_unused`` (``key_grid_flow.redraw_keys``).
+ * ``bg_color``, or in the UI's own dim colour when ``dim_unused``.
  */
 export interface ProfileView {
   readonly name: string;

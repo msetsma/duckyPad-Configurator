@@ -461,6 +461,15 @@ def test_a_drag_swaps_two_slots_and_selects_the_destination(make_ui: Callable[..
     assert ui.cmd('move_key', source=2, destination=44)['error']['code'] == 'invalid'  # module 2 is not shown
 
 
+@pytest.mark.parametrize('hidden', [3, 20, 36], ids=['column-4', 'encoder', 'expansion'])
+def test_b13_a_drag_on_a_2020_does_not_drop_on_a_slot_it_lacks(make_ui: Callable[..., Ui], hidden: int) -> None:
+    """B13 (fixed in step 7.11): before, a key dragged there was lost on Save."""
+    ui = make_ui(pro=False)
+    before = ui.slots()
+    assert ui.cmd('move_key', source=min(before), destination=hidden)['error']['code'] == 'invalid'
+    assert ui.slots() == before
+
+
 def test_pages_turn_and_wrap(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     assert set(range(36, 44)) <= set(ui.state['visible_slots'])
@@ -484,6 +493,14 @@ def test_the_header_is_stored_and_checked(make_ui: Callable[..., Ui]) -> None:
 
 # What a text box shows; CodeMirror delivers it as it is, the fakes' box adds one line break.
 BOX_TEXTS = ('CONTROL v', 'CONTROL v\n', 'CONTROL v\n\n', '  \tCONTROL v', 'STRING a\nSTRING b', '', ' \n ')
+
+
+def test_b86_a_blank_release_script_does_not_count_as_one(make_ui: Callable[..., Ui]) -> None:
+    """B86: a loaded release script of only spaces and line breaks is no script."""
+    ui = make_ui()
+    ui.key(0).script_on_release = ' \n\n '
+    ui.ok('select_key', slot=0)
+    assert ui.slots()[0]['has_release_script'] is False
 
 
 @pytest.mark.parametrize('release', [False, True], ids=['press', 'release'])

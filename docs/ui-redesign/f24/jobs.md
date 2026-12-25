@@ -4,7 +4,7 @@ This page lists the jobs the new layout must serve, ranked by how often the owne
 
 ## How the numbers are measured
 
-The task script `app/shots/tasks.spec.ts` drives each job in the new app against the fake backend. Run it from `app/` with `pnpm shots --tasks`. It writes `app/shots-out/tasks.md` and `tasks.json`.
+A task script drove each job in the app of that time against the fake backend. It was removed with the layout it measured; it is in history: `git show d9571e3a:app/shots/tasks.spec.ts`.
 
 - **Clicks** and **key presses** are the input the job takes from its start state. Typing counts one press per character. A shortcut such as `Ctrl+End` counts as one press.
 - **Scrolls** counts the controls whose centre was off screen or covered when the job had to click them.
@@ -67,7 +67,7 @@ The median moved by up to 0.5 ms between the two runs, about 1%. A single run ca
 - Update firmware takes one click, but that button sits next to Save. The target moves it to the device view.
 - The other jobs already take few clicks. Their targets keep today's count, so a redesign must not make them worse.
 
-## What the task script does not measure
+## What the task script did not measure
 
 - Taste and clarity. The owner judges those at the D3 gates.
 - Facts of the layout that are not a job: today Open folder and Connect each appear twice on the empty screen, and Update firmware and Flash a file sit next to Save in the status bar. J13, J14 and J18 carry targets for them.
@@ -84,4 +84,4 @@ The median moved by up to 0.5 ms between the two runs, about 1%. A single run ca
 
 ## Targets from F8's design (2026-12-15)
 
-F8's design ([plan-f8-offline-save-deploy.md](../../archive/plan-f8-offline-save-deploy.md#what-f24-gets-from-this-design)) set J2 to 1 click and added J19, Deploy, at 2 clicks. `tasks.spec.ts` keeps today's J2 steps and gets J19 in F8's step S4, which adds Deploy to the app: until then the app has no Deploy to drive.
+F8's design ([plan-f8-offline-save-deploy.md](../../archive/plan-f8-offline-save-deploy.md#what-f24-gets-from-this-design)) set J2 to 1 click and added J19, Deploy, at 2 clicks. F8's step S4 added Deploy to the app.
