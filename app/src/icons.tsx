@@ -1,5 +1,5 @@
 // F18 R2: the app's one icon set, inline SVG on a 16 px grid, stroked in the current text colour. The shapes come
-// from the direction D mockup (docs/ui-redesign/mockups/d-mixed.html); keycap icons belong to the pad render (R4).
+// from F18's mockup D; keycap icons belong to the pad render (R4).
 import type { ReactNode } from 'react';
 
 const SHAPES = {

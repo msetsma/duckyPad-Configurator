@@ -1,4 +1,4 @@
-// F24: the theme generator, ported from the D3 prototype (docs/ui-redesign/f24/proto/themes.mjs). It writes the CSS of
+// F24: the theme generator, ported from the D3 prototype. It writes the CSS of
 // two of the three token tiers for one theme and scheme; `styles/tokens.css` holds the third.
 //   base       each theme's own palette, under its own names (--p-*), copied from the theme's source.
 //   semantic   the roles a screen speaks in (--bg-pane, --text-muted, --accent ...), each a base colour or a tint

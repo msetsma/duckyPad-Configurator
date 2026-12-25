@@ -1,4 +1,4 @@
-// F24: the published themes, ported from the D3 prototype (docs/ui-redesign/f24/proto/themes.data.mjs; owner request
+// F24: the published themes, ported from the D3 prototype (owner request
 // 2026-12-15: popular themes and their official light versions, none made up). `p` is the base tier: the theme's own
 // colour names and values, exactly as the source gives them. `r` maps the app's semantic roles onto those names; a role
 // may be ['mix', a, b, percent of a] for a tint of two of the theme's colours (selection fills, error banners). Roles

@@ -228,7 +228,7 @@ With `should_print=True`, `_make_dsb` writes `pgmlst0_preprocessed.txt`, `pgmlst
 | File | Responsibility |
 |---|---|
 | `duckypad_core.py` | The entry file of the core's frozen build (section 1.2). `.github/workflows/app-package.yml` freezes it with PyInstaller on each OS, and the app's release bundles it under `core/`. The release version is the new app's (`app/package.json`, `tools/release/release_tag.py`). |
-| `requirements.txt` | The dependencies (unpinned except `duckstack-compiler`) for pip users: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `certifi`, `mcp>=2.3,<3`, `pydantic>=2.12,<3`, `duckstack-compiler` (a commit URL), `pywin32; sys_platform == "win32"` (B23). The same list is `[project].dependencies` in `../pyproject.toml`, which uv locks in `../uv.lock`; the dev group is `import-linter`, `packaging`, `pytest` and `pytest-xdist`. `tests/test_requirements.py` keeps the two lists equal. |
+| `../pyproject.toml` | The dependencies (`[project].dependencies`, unpinned except `duckstack-compiler`), locked in `../uv.lock`; `pywin32` is for Windows only (B23). The dev group is `import-linter`, `packaging`, `pytest` and `pytest-xdist`. `tests/test_requirements.py` checks the markers and the compiler pin. |
 | `../resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper (no MD5 cache). Not imported. It imports each name from its owning module (the `HID_*` names from `hid_transport`, `profile_info_dot_txt` from `dpconfig.domain.dp_constants`). |
 
 ## 2. Dependency graph

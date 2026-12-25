@@ -52,7 +52,7 @@ D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14
 
 ### Status on 2026-12-15
 
-F8's design is merged (#251), so D3 started. The first half is written: `app/shots/export-fixture.mjs` and the two layouts in [proto/](../ui-redesign/f24/proto/README.md), Explorer and Pad navigator, both on direction A with direction D's rooms and F8's status bar. J2 and the new J19 (Deploy) have their targets in [jobs.md](../ui-redesign/f24/jobs.md). B1 still waits for F8's code (S1 to S4).
+F8's design is merged (#251), so D3 started. The first half is written: `app/shots/export-fixture.mjs` and the two layouts in `proto/` (now in history: `git show d9571e3a:docs/ui-redesign/f24/proto/README.md`), Explorer and Pad navigator, both on direction A with direction D's rooms and F8's status bar. J2 and the new J19 (Deploy) have their targets in [jobs.md](../ui-redesign/f24/jobs.md). B1 still waits for F8's code (S1 to S4).
 
 Owner gate 1 (2026-12-15): the owner picked the **Pad navigator** and asked for these changes, now in the prototype: the pad drawn as the hardware (portrait by default, the knobs and the square OLED in the case's right column, as the app draws it; Rotate turns it), a collapsible Problems panel under the editor, splitters to resize the panes, and the Explorer's editor tabs with split editor groups, as a code editor has. The Explorer's text tree is removed. Next: the style and themes.
 
@@ -81,7 +81,7 @@ Each B step brings its jobs to their [jobs.md](../ui-redesign/f24/jobs.md) targe
 - [x] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`, `docs/ui-redesign/f24/style.md`.
 - [x] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
 - [x] Change: read the layout guides in [guides.md](../ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
-- [x] Owner gate 1: the owner uses both and picks one layout (the Pad navigator, 2026-12-15; changes in [proto/README.md](../ui-redesign/f24/proto/README.md)).
+- [x] Owner gate 1: the owner uses both and picks one layout (the Pad navigator, 2026-12-15; changes in `git show d9571e3a:docs/ui-redesign/f24/proto/README.md`).
 - [x] Change: read the style guides in [guides.md](../ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3 (the themes became published ones at the owner's request). Every style meets the polish bar.
 - [x] Owner gate 2: the owner picks the style and the themes that ship. Picked 2026-12-15: Soft; every theme, Catppuccin Mocha the default; no contrast rule; pills and cards kept; the pad tinted by the theme ([style.md](../ui-redesign/f24/style.md)).
 - [x] Result: the prototype page, and `style.md` with the type scale, spacing, radius, motion and every token in each theme.
