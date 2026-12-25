@@ -16,6 +16,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import TypeAdapter
 
+from core_process.app_data_guard import require_temp_app_data
 from dpconfig.entrypoints.core_process.core import Core, Handler, new_app_state
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL, CommandKind, CoreMessage, Record
 from dpconfig.entrypoints.core_process.transport import LineWriter
@@ -23,6 +24,8 @@ from dpconfig.service_layer.app_state import AppState
 
 
 __all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'BuildCore', 'Edit', 'Fail', 'Peer', 'Slow']
+
+require_temp_app_data()
 
 BuildCore = Callable[[LineWriter, AppState], Core]
 

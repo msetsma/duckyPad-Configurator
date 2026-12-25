@@ -14,6 +14,8 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+from app_data_guard import require_temp_app_data
+
 from dpconfig.adapters import ds_stdlib
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.adapters.shared import ext_lib_path
@@ -49,6 +51,7 @@ def _slow_save_deps(real: operations.Adapters, ui: device_wiring.SaveUi, keep: i
     return replace(deps, apply_sync=slow)
 
 
+require_temp_app_data()
 out = transport.claim_stdout()
 app_bootstrap.configure_process()
 real = operations.Adapters.real(AppConfig.from_env(os.environ))
