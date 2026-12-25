@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
+from core_process.git_time_limit import run_out_once_there
 from core_process.test_flush_close_transfer import Rig
 from core_process.test_git import KEY, _git, git_settings, other, rig
 from core_process.test_git_commit import _hook, _write
-from dpconfig.adapters import git_cli
 from dpconfig.adapters.git_cli import SystemGit
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.service_layer import git_flow
@@ -139,11 +139,12 @@ def test_names_and_text_do_not_depend_on_the_users_git_config(rig: Rig, folder: 
 
 
 def test_a_commit_made_before_the_time_limit_is_checked_too(
-    rig: Rig, folder: Path, monkeypatch: pytest.MonkeyPatch
+    rig: Rig, folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    started = tmp_path / 'started'
     _hook(folder, ADD_SECRET)
-    _hook(folder, 'sleep 20', 'post-commit')
-    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
+    _hook(folder, f'touch "{started.as_posix()}"; sleep 20', 'post-commit')
+    run_out_once_there(monkeypatch, started)
     (text,) = _commit(rig)
     assert f'{KEY}, line 2' in text
     assert rig.asked[-1][:2] == ('showerror', 'Git says')
