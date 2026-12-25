@@ -259,34 +259,49 @@ def test_pad_unplugged_while_its_profile_list_is_read(hid_bus: FakeHidBus, savin
     saving.fails(DeviceUnreachableError, hid_bus)
 
 
-def test_stopped_save_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    """Stop at every request, replug on another path, save again (B119): the card check refuses only an unknown list."""
+def _stops_then_finishes(hid_bus: FakeHidBus, root: Path, budget: int, *, is_last_run: bool) -> bool:
+    """Stop a Save at request ``budget``, replug on another path, save again (B119); False when it needed fewer."""
     old, new = CASES['rename_and_edit']
+    saving = Saving(root)
+    reset_tree(saving.mirror, old)
+    reset_tree(root / 'backup', new)
+    fw = _pad(old)
+    hid_bus.interfaces.clear()
+    hid_bus.firmware.clear()
+    hid_bus.add_device(b'old', fw)
+    fw.budget, fw.is_last_run = budget, is_last_run
+    try:
+        saving.run()
+    except DeviceError:
+        hid_bus.interfaces.clear()
+        hid_bus.firmware.clear()
+        hid_bus.add_device(b'new', fw)
+        fw.restart()
+        if stopped_save.is_placeholder(saving.mirror / INFO):
+            with pytest.raises(DeviceChangedError):
+                saving.run()
+            hid_bus.interfaces.clear()
+            hid_bus.add_device(b'old', fw)
+        saving.run()
+        assert fw.sd.files == new
+        return True
+    return False
+
+
+@pytest.mark.parametrize('is_last_run', [False, True], ids=['not_run', 'answer_lost'])
+@pytest.mark.parametrize('budget', [5, 15])
+def test_stopped_save_is_finished_on_a_new_path(
+    hid_bus: FakeHidBus, tmp_path: Path, budget: int, is_last_run: bool
+) -> None:
+    """The card check refuses only an unknown list."""
+    assert _stops_then_finishes(hid_bus, tmp_path, budget, is_last_run=is_last_run)
+
+
+@pytest.mark.slow
+def test_save_stopped_at_any_request_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: Path) -> None:
     for budget in range(1, 200):
         for is_last_run in (False, True):
-            saving = Saving(tmp_path)
-            reset_tree(saving.mirror, old)
-            reset_tree(tmp_path / 'backup', new)
-            fw = _pad(old)
-            hid_bus.interfaces.clear()
-            hid_bus.firmware.clear()
-            hid_bus.add_device(b'old', fw)
-            fw.budget, fw.is_last_run = budget, is_last_run
-            try:
-                saving.run()
-            except DeviceError:
-                hid_bus.interfaces.clear()
-                hid_bus.firmware.clear()
-                hid_bus.add_device(b'new', fw)
-                fw.restart()
-                if stopped_save.is_placeholder(saving.mirror / INFO):
-                    with pytest.raises(DeviceChangedError):
-                        saving.run()
-                    hid_bus.interfaces.clear()
-                    hid_bus.add_device(b'old', fw)
-                saving.run()
-                assert fw.sd.files == new
-            else:
+            if not _stops_then_finishes(hid_bus, tmp_path, budget, is_last_run=is_last_run):
                 assert budget > 20
                 return
     pytest.fail('the Save never finished')

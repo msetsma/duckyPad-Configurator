@@ -166,6 +166,7 @@ def test_key_of_a_stopped_2020_save_is_removed(
     pytest.fail('the Save never finished')
 
 
+@pytest.mark.slow  # one stop, at every request, stays in the fast run: the test above
 def test_key_of_a_2020_save_stopped_twice_is_removed(hid_bus: FakeHidBus, tmp_path: Path) -> None:
     for first in range(100):
         for second in range(first + 6):
