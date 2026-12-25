@@ -18,6 +18,8 @@ from pathlib import Path
 from time import sleep
 from typing import Protocol
 
+import psutil
+
 from dpconfig.adapters import text_io
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.domain_errors import GitError, GitLockedError
@@ -80,12 +82,24 @@ def _program() -> str:
     return program
 
 
+def _end_tree(process: psutil.Process) -> None:
+    """End a process before its children: Git goes on, and can finish a merge, when its filter ends first (dpc-l3g)."""
+    children: list[psutil.Process] = []
+    with suppress(psutil.Error):
+        process.suspend()  # it starts nothing after its children are listed
+    with suppress(psutil.Error):
+        children = process.children()
+    with suppress(psutil.Error):
+        process.kill()
+    for child in children:
+        _end_tree(child)
+
+
 def _stop(process: subprocess.Popen[bytes]) -> None:
     """End Git and what it started: ``git.exe`` on Windows is often a launcher, with the real Git as its child."""
     if sys.platform == 'win32':
-        taskkill = ['taskkill', '/T', '/F', '/PID', str(process.pid)]
-        with suppress(OSError):
-            subprocess.run(taskkill, capture_output=True, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
+        with suppress(psutil.Error):
+            _end_tree(psutil.Process(process.pid))
     else:
         with suppress(OSError):  # it may have ended by itself just now
             os.killpg(process.pid, signal.SIGTERM)  # Git removes its lock files on this one
