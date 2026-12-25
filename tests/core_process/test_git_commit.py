@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from core_process.git_time_limit import run_out_once_there
 from core_process.test_flush_close_transfer import Rig
 from core_process.test_git import KEY, _git, git_settings, other, rig
 from dpconfig.adapters import git_cli
@@ -402,10 +403,13 @@ def test_a_locked_index_stops_the_commit_and_keeps_the_lock(repo: Path) -> None:
     assert _git(repo, 'log', '--format=%s') == 'First'
 
 
-def test_a_time_limit_after_the_commit_leaves_a_clean_status(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _hook(repo, 'sleep 20', 'post-commit')
+def test_a_time_limit_after_the_commit_leaves_a_clean_status(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = tmp_path / 'started'
+    _hook(repo, f'touch "{started.as_posix()}"; sleep 20', 'post-commit')
     _write(repo / 'a.txt', 'two\n')
-    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
+    run_out_once_there(monkeypatch, started)
     with pytest.raises(GitError, match='longer than 3 seconds'):
         SystemGit().commit(str(repo), 'Second')
     assert _git(repo, 'log', '-1', '--format=%s') == 'Second'

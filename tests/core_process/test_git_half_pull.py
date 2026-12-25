@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 from core_process import test_git, test_git_line_endings
+from core_process.git_time_limit import run_out_once_there
 from core_process.test_flush_close_transfer import Rig
 from core_process.test_git import KEY, _git, _open, _publish, _script
-from dpconfig.adapters import git_cli
 from dpconfig.adapters.git_cli import SystemGit
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.service_layer import git_flow
@@ -162,7 +162,9 @@ def test_a_pull_names_the_lock_file_a_stopped_git_left(rig: Rig, other: Path) ->
     assert _script(rig) == 'STRING from afar\n'
 
 
-def test_the_steps_after_a_pull_past_the_time_limit(rig: Rig, other: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_steps_after_a_pull_past_the_time_limit(
+    rig: Rig, other: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A checkout filter that hangs stops the merge with one file replaced and, on Windows, Git's lock file left."""
     target = rig.side.target
     (other / 'a first.bin').write_text('new\n', encoding='utf-8')
@@ -170,8 +172,9 @@ def test_the_steps_after_a_pull_past_the_time_limit(rig: Rig, other: Path, monke
     (target / '.git' / 'info' / 'attributes').write_text('*.slow filter=slow\n', encoding='utf-8')
     _git(other, 'add', '--all')
     _publish(other)
-    _git(target, 'config', 'filter.slow.smudge', 'sleep 30')
-    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 3)
+    started = tmp_path / 'started'
+    _git(target, 'config', 'filter.slow.smudge', f'touch "{started.as_posix()}"; sleep 30')
+    run_out_once_there(monkeypatch, started)
     rig.asked.clear()
     rig.ok({'name': 'git_pull'})
     said = str(rig.asked[-1][2])

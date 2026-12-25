@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 from core_process.core_support import Peer
+from core_process.git_time_limit import run_out_once_there
 from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_operations import Scenario, _side, _snapshot, _tree, _write
 from core_process.test_pad_copies import PAD, _copy, _rig as _pad_rig
-from dpconfig.adapters import git_cli
 from dpconfig.adapters.git_cli import SystemGit
 from dpconfig.domain.domain_errors import GitError
 from dpconfig.domain.git_status import parse_status, parse_url, typed_text_lines, with_ignores, without_secrets
@@ -356,16 +356,18 @@ def test_a_git_that_takes_too_long_is_stopped_with_all_it_started(
     rig: Rig, other: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     del other
-    late = tmp_path / 'late'
+    started, late = tmp_path / 'started', tmp_path / 'late'
     hook = rig.side.target / '.git' / 'hooks' / 'pre-commit'
-    hook.write_text(f'#!/bin/sh\nsleep 4\ntouch "{late.as_posix()}"\n', encoding='utf-8', newline='')
+    script = f'#!/bin/sh\ntouch "{started.as_posix()}"\nsleep 4\ntouch "{late.as_posix()}"\n'
+    hook.write_text(script, encoding='utf-8', newline='')
     hook.chmod(0o755)
     (rig.side.target / KEY).write_text('DELAY 1\n', encoding='utf-8')
-    monkeypatch.setattr(git_cli, '_HOOK_TIMEOUT_S', 2)
+    run_out_once_there(monkeypatch, started)
     rig.asked.clear()
     rig.ok({'name': 'git_commit', 'message': 'Slow'})
-    assert 'longer than 2 seconds' in str(rig.asked[-1][2])
-    time.sleep(3)
+    assert 'longer than 3 seconds' in str(rig.asked[-1][2])
+    time.sleep(5)
+    assert started.exists()
     assert not late.exists()
     assert _git(rig.side.target, 'log', '-1', '--format=%s') == 'First'
 
