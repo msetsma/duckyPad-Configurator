@@ -16,10 +16,17 @@ from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, writ
 pytestmark = pytest.mark.slow
 
 
+def _stops(ops: Sequence[DpFileOp], *, half_file: bool) -> list[int]:
+    """Every op to stop at; with ``half_file`` only the copies, as any other op stops the same way as without."""
+    if half_file:
+        return [index for index, op in enumerate(ops) if op.action == FileAction.COPY_FILE]
+    return list(range(len(ops) + 1))
+
+
 def _stop_at(ops: Sequence[DpFileOp], index: int, *, half_file: bool) -> Path | None:
     """Run the ops before ``index``; with ``half_file`` the copy at ``index`` writes half of its file."""
     sync_exec.apply_ops_msc(ops[:index])
-    if not half_file or index == len(ops) or ops[index].action != FileAction.COPY_FILE:
+    if not half_file:
         return None
     op = ops[index]
     target = Path(op.device_parent) / op.device_path
@@ -34,8 +41,8 @@ def test_save_stopped_at_any_op(case: str, half_file: bool, tmp_path: Path) -> N
     old, new = CASES[case]
     backup = write_tree(tmp_path / 'backup', new)
     device = tmp_path / 'device'
-    op_count = len(sync_scan.get_file_sync_ops(str(write_tree(device, old)), str(backup)))
-    for index in range(op_count + 1):
+    all_ops = sync_scan.get_file_sync_ops(str(write_tree(device, old)), str(backup))
+    for index in _stops(all_ops, half_file=half_file):
         shutil.rmtree(device)
         ops = sync_scan.get_file_sync_ops(str(write_tree(device, old)), str(backup))
         torn = _stop_at(ops, index, half_file=half_file)
@@ -59,8 +66,8 @@ def _stopped_again(device: Path, backup: Path, connect: bool) -> Iterator[None]:
     report = profile_store.load_tree(str(device), is_dir_for_dp24=True).report
     protected = report.protected_paths if connect else frozenset()
     ops = sync_scan.get_file_sync_ops(str(device), str(backup), protected)
-    for index in range(len(ops) + 1):
-        for half_file in (False, True):
+    for half_file in (False, True):
+        for index in _stops(ops, half_file=half_file):
             _stop_at(ops, index, half_file=half_file)
             yield
             shutil.rmtree(device)
@@ -76,8 +83,8 @@ def test_second_save_stopped_too(case: str, half_file: bool, connect: bool, tmp_
     old, new = CASES[case]
     backup = write_tree(tmp_path / 'backup', new)
     device = write_tree(tmp_path / 'device', old)
-    op_count = len(sync_scan.get_file_sync_ops(str(device), str(backup)))
-    for index in range(op_count):
+    all_ops = sync_scan.get_file_sync_ops(str(device), str(backup))
+    for index in _stops(all_ops, half_file=half_file):
         shutil.rmtree(device)
         ops = sync_scan.get_file_sync_ops(str(write_tree(device, old)), str(backup))
         _stop_at(ops, index, half_file=half_file)
