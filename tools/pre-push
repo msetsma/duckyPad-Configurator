@@ -9,6 +9,9 @@
 #   bash tools/pre-push --release  every group, plus the slow sweeps, Playwright and the screenshots
 #
 # As a hook, set PREPUSH=all or PREPUSH=release for the same choices.
+#
+# A run that passed is remembered for exactly these files, so a push right after a run by hand (or a
+# second push of the same files) does not check them again. PREPUSH_AGAIN=1 checks them anyway.
 set -euo pipefail
 
 mode="${PREPUSH:-changed}"
@@ -70,6 +73,25 @@ if [ "$run_docs$run_python$run_app$run_rust" = 0000 ]; then
     exit 0
 fi
 
+# The files as they are now, edits and new files included, as one Git tree; a commit of them keeps it.
+files_tree() {
+    local index tree
+    index="$(mktemp)"
+    cp "$(git rev-parse --git-path index)" "$index" &&
+        GIT_INDEX_FILE="$index" git add -A 2>/dev/null &&
+        tree="$(GIT_INDEX_FILE="$index" git write-tree)" || tree=''
+    rm -f "$index"
+    printf '%s' "$tree"
+}
+
+passed_file="$(git rev-parse --absolute-git-dir)/pre-push-passed"
+checked="$(files_tree)"
+groups="docs=$run_docs python=$run_python app=$run_app rust=$run_rust mode=$mode"
+if [ -n "$checked" ] && [ -z "${PREPUSH_AGAIN:-}" ] && [ "$(cat "$passed_file" 2>/dev/null)" = "$checked $groups" ]; then
+    echo 'pre-push: these files already passed these checks; not running them again'
+    exit 0
+fi
+
 # Git gives a hook GIT_DIR: a test that runs git in its own folder would then write to this repository.
 unset $(git rev-parse --local-env-vars)
 
@@ -114,4 +136,9 @@ if [ "$run_rust" = 1 ]; then
         cargo clippy --locked --all-targets -- -D warnings
         cargo test --locked --lib
     )
+fi
+
+# Only when nothing changed while the checks ran.
+if [ -n "$checked" ] && [ "$(files_tree)" = "$checked" ]; then
+    printf '%s' "$checked $groups" >"$passed_file"
 fi

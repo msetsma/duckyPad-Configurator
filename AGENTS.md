@@ -24,6 +24,14 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 - Keep GUI state in `AppState` and its `Session`. Add no module globals for state.
 - A worker job or background call touches no widget, model or setting. A new operation that compiles for a save first waits on `startup_checks.finish_stdlib_fetch`.
 
+## Shell and Git
+
+- A `cd` stays in effect for your later commands. Stay in the repository root and use a subshell: `(cd app && pnpm ...)`. `pnpm -C app` fails: it starts the wrong pnpm version.
+- Run a throwaway script that imports the app's code with `PYTHONPATH=src uv run python <script>`, without `-I`.
+- Remove a worktree with `git -c core.longpaths=true worktree remove <path>`: paths in `node_modules` are too long for Windows otherwise.
+- Check with `gh pr view` that a pull request is open before you add to it. When it is merged, put the follow-up on a new branch from `origin/master` and say so.
+- Before you fix something you did not break, look for the fix on another branch: `git log --oneline --since=2.weeks --branches --remotes --not origin/master -- <file>`. If one has it, do not write it again: take that commit or stop, and name the branch in your answer.
+
 ## Before you push
 
-GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` before pushing, or let the installed hook run it: it runs only the fast checks for what changed. Big suites (the `slow` sweeps, Playwright, screenshots, platform and real-device checks) run only before a release. [docs/testing.md](docs/testing.md) is the source of truth for testing. Never put a test plan in a feature's plan or issue unless the feature is about testing. Use the linked Mac through T3 for Mac checks.
+GitHub Actions is disabled on the fork, including release tags. `git push` runs `bash tools/pre-push` through the installed hook: only the fast checks for what changed. Do not run it by hand first, unless the hook is not installed. Big suites (the `slow` sweeps, Playwright, screenshots, platform and real-device checks) run only before a release. [docs/testing.md](docs/testing.md) is the source of truth for testing. Never put a test plan in a feature's plan or issue unless the feature is about testing. Use the linked Mac through T3 for Mac checks.
