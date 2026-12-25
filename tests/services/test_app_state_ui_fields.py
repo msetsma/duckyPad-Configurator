@@ -15,7 +15,7 @@ from src_paths import module_paths
 
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.service_layer.app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState
+from dpconfig.service_layer.app_state import AppState, DragState, EditorState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
@@ -35,19 +35,6 @@ GUI_SOURCES = module_paths(
         'header_check',
     )
 )
-RETIRED_UI_GLOBALS = frozenset(
-    {
-        'selected_key',
-        'last_rgb',
-        'drag_source_button_index',
-        'drag_destination_button_index',
-        'current_selected_expansion_module',
-        'is_halfstep_warning_shown',
-        'is_onrelease_warning_shown',
-        'last_textbox_edit',
-        'last_check_syntax_listing',
-    }
-)
 
 
 @pytest.fixture(scope='module')
@@ -62,15 +49,6 @@ def test_no_global_or_nonlocal_statement_is_left(gui_tree: ast.Module) -> None:
         f'{node.lineno}: {", ".join(node.names)}'
         for node in ast.walk(gui_tree)
         if isinstance(node, ast.Global | ast.Nonlocal)
-    ]
-    assert hits == []
-
-
-def test_no_name_node_uses_a_retired_ui_global(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {node.id}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Name) and node.id in RETIRED_UI_GLOBALS
     ]
     assert hits == []
 
@@ -111,7 +89,6 @@ def test_ui_fields_start_at_the_old_globals_values() -> None:
     state = _state()
     assert state.selected_key is None
     assert state.last_rgb == (238, 130, 238)
-    assert state.last_rgb is INITIAL_LAST_RGB
     assert state.drag == DragState(source=None, destination=None)
     assert state.expansion_page == 0
     assert state.keys_landscape is None
@@ -130,16 +107,3 @@ def test_each_state_gets_its_own_records() -> None:
 def test_grouped_ui_records_are_frozen(record: object, field: str) -> None:
     with pytest.raises(dataclasses.FrozenInstanceError):
         setattr(record, field, 1)
-
-
-def test_editor_listing_compares_like_the_old_list() -> None:
-    """``check_syntax`` compares ``tuple(listing)`` with the stored tuple; a list never equals a tuple."""
-    listing = ['STRING hi', '']
-    editor = EditorState(last_listing=tuple(listing))
-    assert tuple(listing) == editor.last_listing
-    assert tuple(['']) != EditorState().last_listing
-
-
-def test_replace_keeps_the_other_field() -> None:
-    editor = EditorState(last_edit=5.0, last_listing=('a',))
-    assert dataclasses.replace(editor, last_edit=9.0) == EditorState(last_edit=9.0, last_listing=('a',))

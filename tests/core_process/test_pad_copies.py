@@ -32,7 +32,7 @@ BAD_KEY = b'NOT_A_DUCKYSCRIPT_COMMAND 1\n'
 
 
 def _rig(tmp_path: Path, make_peer: Callable[..., Peer], scan: list[Mapping[str, object]] | None = None) -> Rig:
-    scenario = Scenario(tree=_tree('pro_typical'), steps=(), answers=(), order=(), scan=[PRO] if scan is None else scan)
+    scenario = Scenario(tree=_tree('pro_small'), steps=(), answers=(), order=(), scan=[PRO] if scan is None else scan)
     side: Side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_build(side, []))
     peer.hello()

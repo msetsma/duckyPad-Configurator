@@ -153,20 +153,20 @@ SCENARIOS = {
         order=(MADE_FROM, NOTICE, DELETE, STALE, DISK_CHANGED),
     ),
     'open_with_unsaved_edits': Scenario(
-        tree=_tree('pro_typical'),
+        tree=_tree('pro_small'),
         steps=(Step('open'), Step('key', (0, 'New', 'STRING new')), Step('open')),
         answers=(True, True, True),
         order=(MADE_FROM, UNSAVED, MADE_FROM),
     ),
     'connect_pick_and_firmware_gate': Scenario(
-        tree=_tree('pro_typical'),
+        tree=_tree('pro_small'),
         steps=(Step('connect'),),
         answers=(1, True),
         order=(PICK, INFO),
         scan=[{**PRO, 'serial': '000000A0'}, {**PRO, 'fw_version': '99.0.0'}],
     ),
     'connect_pro_then_save_to_its_copy': Scenario(
-        tree=_tree('pro_typical'),
+        tree=_tree('pro_small'),
         # F8: Connect makes the pad's copy and opens it; Save writes the copy, never the pad, and asks nothing.
         steps=(
             Step('connect'),
@@ -180,7 +180,7 @@ SCENARIOS = {
         fw_status=UpdateStatus.UPDATE_AVAILABLE,
     ),
     'connect_scan_fails_on_macos_and_opens_a_folder': Scenario(
-        tree=_tree('pro_typical'),
+        tree=_tree('pro_small'),
         steps=(Step('connect'),),
         answers=(True, TARGET, True),
         order=(INFO, FOLDER, MADE_FROM),  # the Input Monitoring hint, not a Yes/No question (F6)
@@ -188,7 +188,7 @@ SCENARIOS = {
         platform='darwin',
     ),
     'connect_scan_fails_on_linux_and_opens_a_folder': Scenario(
-        tree=_tree('pro_typical'),
+        tree=_tree('pro_small'),
         steps=(Step('connect'),),
         answers=(True, TARGET, True),
         order=(INFO, FOLDER, MADE_FROM),  # the udev rule hint, OK/Cancel as the old sudo text (F2 5.4)
@@ -196,7 +196,7 @@ SCENARIOS = {
         platform='linux',
     ),
     'connect_finds_nothing_and_opens_a_folder': Scenario(
-        tree=_tree('pro_typical'),
+        tree=_tree('pro_small'),
         steps=(Step('connect'), Step('save')),
         answers=(True, TARGET, True),
         order=(INFO, FOLDER, MADE_FROM),

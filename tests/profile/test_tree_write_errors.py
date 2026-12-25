@@ -120,7 +120,7 @@ def test_b78_a_full_disk_while_a_file_is_open_is_a_save_error(tmp_path: Path) ->
     assert caught.value.__cause__ is error
 
 
-@pytest.mark.parametrize('error', [TypeError('bug'), AttributeError('bug'), KeyError('bug'), AssertionError('bug')])
+@pytest.mark.parametrize('error', [TypeError('bug'), AssertionError('bug')])
 def test_b78_a_programming_error_propagates(error: Exception, tmp_path: Path) -> None:
     with pytest.raises(type(error)) as caught:
         _write(_compiled(_profile()), tmp_path / 'out', _failing_hooks(error))

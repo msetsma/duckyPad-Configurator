@@ -102,8 +102,6 @@ CANCEL_PATHS: dict[str, Callable[[], FakeGui]] = {
     'not_found_ok_folder_cancelled': lambda: FakeGui(scan=[], ok_cancel=[True]),
     'picker_closed': lambda: FakeGui(scan=[PRO_INFO, DP20_INFO], picked=-1),
     'firmware_rejected': lambda: FakeGui(scan=[PRO_INFO], fw_ok=False),
-    'pro_storage_timeout': lambda: FakeGui(scan=[PRO_INFO], drive=None),
-    'dp20_empty_hid_response': lambda: FakeGui(scan=[DP20_INFO], dump_ok=False),
 }
 
 

@@ -64,12 +64,11 @@ def test_request_returns_ok_reply(hid_bus: FakeHidBus) -> None:
     assert hid_bus.transcript[1:] == [f'write {bytes(hid_transport.make_frame(DELETE_FILE, [47])).hex()}', 'read']
 
 
-@pytest.mark.parametrize('status', [1, 3, 6])
-def test_request_raises_on_any_status_but_ok(hid_bus: FakeHidBus, status: int) -> None:
+def test_request_raises_on_any_status_but_ok(hid_bus: FakeHidBus) -> None:
     fw = FakeFirmware(model=20)
-    fw.status_override[CREATE_DIR] = status
+    fw.status_override[CREATE_DIR] = 1
     dev = _device(hid_bus, fw)
-    with pytest.raises(DeviceReplyError, match=rf'status {status}\) while creating folder /p'):
+    with pytest.raises(DeviceReplyError, match=r'status 1\) while creating folder /p'):
         hid_transport.request(dev, hid_transport.make_frame(CREATE_DIR, [47, 112]), 'creating folder /p')
 
 

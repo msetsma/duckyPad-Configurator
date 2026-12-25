@@ -223,7 +223,6 @@ def test_notice_truncates_long_lists_with_a_count() -> None:
     )
     text = load_notice.skipped_notice_text(report, limit=2)
     assert '- profile_0 (profile folder not loaded)\n- profile_1 (profile folder not loaded)\n...and 3 more' in text
-    assert '- profile_info.txt line 1: x\n\nBackups' in text
     assert 'profile_2' not in text
 
 

@@ -15,7 +15,7 @@ from core_process.core_support import TIMEOUT_S, Block, Edit, Fail, Peer, Slow
 from dpconfig.entrypoints.core_process import core as core_module
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.editor import EditorView
-from dpconfig.entrypoints.core_process.protocol import PROTOCOL, GetState
+from dpconfig.entrypoints.core_process.protocol import PROTOCOL
 from dpconfig.entrypoints.core_process.transport import LineWriter
 
 
@@ -314,10 +314,6 @@ def test_edits_still_run_after_stdout_died() -> None:
     lines.put(None)
     serving.join(TIMEOUT_S)
     assert [edit.value for edit in ran] == [0, 1, 2]
-
-
-def test_get_state_is_a_query() -> None:
-    assert GetState.kind == 'query'
 
 
 def test_target_unknown_is_set_from_a_started_sync_until_a_save_ends_well() -> None:

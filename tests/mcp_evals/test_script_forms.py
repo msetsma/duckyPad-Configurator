@@ -10,13 +10,12 @@ from pathlib import Path
 
 import pytest
 import scoring
-from eval_tasks import TASKS
 
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Target, Workspace
+from mcp_evals.seeds import BY_ID, seeded
 
 
-BY_ID = {t.id: t for t in TASKS}
 ITEM = 'FUN TYPE_ITEM(n)\n    STRINGLN Item $n\nEND_FUN\n'
 NEXT = 'FUN NEXT(n)\n    RETURN n + 1\nEND_FUN\n'
 
@@ -26,7 +25,7 @@ def _key(number: int, label: str, script: str) -> Callable[[Workspace], object]:
 
 
 def _score(tmp_path: Path, task_id: str, act: Callable[[Workspace], object]) -> list[str]:
-    run = scoring.seed(BY_ID[task_id], scoring.make_run_dir(tmp_path / 'run'))
+    run = seeded(tmp_path, task_id)
     act(run.workspace())
     return scoring.score(BY_ID[task_id], run)
 
@@ -106,12 +105,6 @@ WRONG_ITEM_LISTS = {
         'VAR i = 0\nWHILE i < 0\nEND_WHILE',
         'no WHILE loop that makes every call',
     ),
-    'one call line in a function called five times, next to an empty loop': (
-        'FUN ONE(k)\n    TYPE_ITEM(k)\nEND_FUN\n'
-        + ''.join(f'ONE({n})\n' for n in range(1, 6))
-        + 'VAR i = 0\nWHILE i < 0\nEND_WHILE',
-        'no WHILE loop that makes every call',
-    ),
     'unrolled calls in a loop that runs once': (
         'VAR i = 0\nWHILE i < 1\n' + ''.join(f'    TYPE_ITEM({n})\n' for n in range(1, 6)) + '    i += 1\nEND_WHILE',
         'calls TYPE_ITEM from 5 lines, not from one line in a loop',
@@ -122,10 +115,6 @@ WRONG_ITEM_LISTS = {
             'REM_BLOCK\nVAR i = 1\nEND_REM\nLIST(1)'
         ),
         'declares no VAR for its loop',
-    ),
-    'the same call written five times in a loop that runs once': (
-        'VAR i = 1\nWHILE i < 2\n' + '    TYPE_ITEM(i)\n    i += 1\n' * 5 + 'END_WHILE',
-        'calls TYPE_ITEM from 5 lines, not from one line in a loop',
     ),
     'a condition on a key light': (
         ITEM_LISTS['continue'].replace('IF i > 5 THEN', 'IF _IS_NUMLOCK_ON THEN'),

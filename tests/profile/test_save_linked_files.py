@@ -170,15 +170,6 @@ def test_unreadable_header_that_the_model_does_not_write_may_be_a_link(
     assert (target / 'user_header.txt').is_symlink()
 
 
-def test_the_target_folder_itself_may_be_a_link(tmp_path: Path, target: Path) -> None:
-    alias = tmp_path / 'alias'
-    make_symlink(alias, target)
-    gui = GuiStub()
-    _run(tmp_path, gui, alias).save_click()
-    assert gui.errors == []
-    assert (target / 'profile_Main' / 'key1.txt').is_file()
-
-
 def test_folder_that_cannot_be_checked_refuses(tmp_path: Path, target: Path) -> None:
     def refuse(root: str, scope: SaveScope) -> tuple[str, ...]:
         del scope

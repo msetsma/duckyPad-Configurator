@@ -53,8 +53,8 @@ def _folder_only_adapters(tmp_path: Path) -> PushAdapters:
 
 
 def test_push_to_a_folder_makes_it_equal_to_the_source(tmp_path: Path) -> None:
-    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
-    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    source = shutil.copytree(TREES / 'pro_small', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_small', tmp_path / 'target')
     (source / 'profile_Media' / 'key2.txt').write_text('STRING from push\n', encoding='utf-8')
 
     argv = ['push', str(source), '--to-folder', str(target), '--model', 'pro', '--profile', 'Media']
@@ -66,8 +66,8 @@ def test_push_to_a_folder_makes_it_equal_to_the_source(tmp_path: Path) -> None:
 
 def test_push_to_a_folder_without_its_profile_list_completes_it(tmp_path: Path) -> None:
     """dpc-3tz: a stopped push leaves such a folder; the app refuses to open it, the next push finishes it."""
-    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
-    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    source = shutil.copytree(TREES / 'pro_small', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_small', tmp_path / 'target')
     (target / 'profile_info.txt').unlink()
 
     argv = ['push', str(source), '--to-folder', str(target), '--model', 'pro', '--yes']
@@ -93,8 +93,8 @@ def test_push_to_a_folder_makes_no_network_call(tmp_path: Path, monkeypatch: pyt
     monkeypatch.setattr(socket.socket, 'connect', no_network)
     monkeypatch.setattr(socket, 'create_connection', no_network)
     monkeypatch.setattr(urllib.request, 'urlopen', no_network)
-    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
-    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    source = shutil.copytree(TREES / 'pro_small', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_small', tmp_path / 'target')
 
     argv = ['push', str(source), '--to-folder', str(target), '--model', 'pro']
     assert cli.run(argv, _folder_only_adapters(tmp_path)) == cli.EXIT_DONE
@@ -102,8 +102,8 @@ def test_push_to_a_folder_makes_no_network_call(tmp_path: Path, monkeypatch: pyt
 
 
 def test_a_refused_question_exits_1_and_names_it(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
-    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    source = shutil.copytree(TREES / 'pro_small', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_small', tmp_path / 'target')
     shutil.rmtree(source / 'profile_Gaming')
     (source / 'profile_info.txt').write_text('1 Coding\n2 Media\n', encoding='utf-8')
 
@@ -129,8 +129,8 @@ def test_a_bad_command_line_exits_2() -> None:
 def test_folder_items_the_app_does_not_read_are_named_as_not_pushed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
-    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    source = shutil.copytree(TREES / 'pro_small', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_small', tmp_path / 'target')
     (source / 'profile_Coding' / 'keyboard.txt').write_text('mine\n', encoding='utf-8')
 
     argv = ['push', str(source), '--to-folder', str(target), '--model', 'pro']

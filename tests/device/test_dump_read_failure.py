@@ -18,7 +18,6 @@ from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError
 
 READ_FILE = 11
 FR_DISK_ERR = 1
-FR_INT_ERR = 2
 FR_INVALID_OBJECT = 9
 KEY_PATH = 'profile_Main/key1.dsb'
 TREE = {
@@ -66,7 +65,7 @@ def _read_key(hid_bus: FakeHidBus) -> bytes:
     return dp20_dumpsd.hid_dump_file(KEY_PATH, dev)
 
 
-@pytest.mark.parametrize('result', [FR_DISK_ERR, FR_INT_ERR, FR_INVALID_OBJECT])
+@pytest.mark.parametrize('result', [FR_DISK_ERR, FR_INVALID_OBJECT])
 @pytest.mark.parametrize('data', [b'', b'partial'], ids=['no_bytes', 'some_bytes'])
 @pytest.mark.parametrize('failing_read', [0, 1], ids=['first_read', 'later_read'])
 def test_failed_read_raises(

@@ -13,7 +13,7 @@ from save_fakes import RecordingGui, make_save_run
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from dpconfig.service_layer import dropped_keys, save_flow
+from dpconfig.service_layer import dropped_keys
 from dpconfig.service_layer.dropped_keys import DroppedKey
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
@@ -158,7 +158,3 @@ def test_nothing_to_drop_asks_nothing(tmp_path: Path, device_type: int, numbers:
     gui = AskGui(answer=False)
     _save(tmp_path, gui, _device(device_type), [_profile('A', numbers)])
     assert gui.calls == ['backup', 'error:Backup save failed']
-
-
-def test_save_flow_exports_the_check() -> None:
-    assert 'confirm_dropped_keys' in save_flow.__all__

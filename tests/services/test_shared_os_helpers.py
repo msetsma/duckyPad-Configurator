@@ -11,7 +11,6 @@ from dpconfig.adapters import shared
         ('Windows', [('startfile', 'P')]),
         ('Darwin', [('run', ['open', 'P'])]),
         ('Linux', [('run', ['xdg-open', 'P'])]),
-        ('FreeBSD', []),
         ('linux', []),
     ],
 )

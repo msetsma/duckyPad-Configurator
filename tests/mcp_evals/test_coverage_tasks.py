@@ -11,14 +11,13 @@ from pathlib import Path
 import eval_tasks
 import pytest
 import scoring
-from eval_tasks import TASKS
 
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Target, Workspace
+from mcp_evals.seeds import BY_ID, seeded
 from mcp_evals.task_solutions import FIZZ_SOLUTION, OLED_SOLUTION
 
 
-BY_ID = {t.id: t for t in TASKS}
 PRO = Target()
 
 
@@ -27,7 +26,7 @@ def _key(number: int, label: str, script: str) -> Callable[[Workspace], object]:
 
 
 def _score(tmp_path: Path, task_id: str, act: Callable[[Workspace], object]) -> list[str]:
-    run = scoring.seed(BY_ID[task_id], scoring.make_run_dir(tmp_path / 'run'))
+    run = seeded(tmp_path, task_id)
     act(run.workspace())
     return scoring.score(BY_ID[task_id], run)
 
@@ -148,7 +147,7 @@ def test_the_landscape_top_right_key_is_the_one_the_app_draws_there() -> None:
 
 
 def test_the_landscape_seed_is_set_to_landscape(tmp_path: Path) -> None:
-    run = scoring.seed(BY_ID['landscape_key'], scoring.make_run_dir(tmp_path / 'run'))
+    run = seeded(tmp_path, 'landscape_key')
     assert tree_tools.read_profile(run.workspace(), 'Work', PRO)['landscape'] is True
 
 

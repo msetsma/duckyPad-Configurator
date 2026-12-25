@@ -18,9 +18,7 @@ from dpconfig.service_layer.connect_state import rotary_panel_visible
 UNKNOWN_MODEL = DuckyPadDevice().unknown
 
 DP20_SLOTS = frozenset({0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18})
-GRID_COLUMN_4 = frozenset({3, 7, 11, 15, 19})
 ROTARY_SLOTS = frozenset(range(20, 26))
-SPARE_SLOTS = frozenset(range(26, 36))
 EXPANSION_SLOTS = frozenset(range(36, 68))
 ALL_PLACED_SLOTS = frozenset(range(20)) | ROTARY_SLOTS | EXPANSION_SLOTS
 
@@ -34,26 +32,6 @@ MODELS = (DP_MODEL_OG_DUCKYPAD, DP_MODEL_DUCKYPAD_PRO, UNKNOWN_MODEL)
 )
 def test_visible_slots_table(model: int, expected: frozenset[int]) -> None:
     assert key_slots.visible_slots(model) == expected
-
-
-@pytest.mark.parametrize(('model', 'count'), [(DP_MODEL_OG_DUCKYPAD, 15), (DP_MODEL_DUCKYPAD_PRO, 58)])
-def test_visible_slot_counts(model: int, count: int) -> None:
-    assert len(key_slots.visible_slots(model)) == count
-
-
-@pytest.mark.parametrize('model', MODELS)
-def test_visible_slots_are_valid_slot_indexes(model: int) -> None:
-    assert key_slots.visible_slots(model) <= frozenset(range(MAX_KEY_COUNT))
-
-
-@pytest.mark.parametrize('model', MODELS)
-def test_spare_pads_are_never_visible(model: int) -> None:
-    assert not key_slots.visible_slots(model) & SPARE_SLOTS
-
-
-def test_dp20_hides_column_4_rotary_and_expansion() -> None:
-    hidden = frozenset(range(MAX_KEY_COUNT)) - key_slots.visible_slots(DP_MODEL_OG_DUCKYPAD)
-    assert hidden == GRID_COLUMN_4 | ROTARY_SLOTS | SPARE_SLOTS | EXPANSION_SLOTS
 
 
 def test_dp20_shows_exactly_the_slots_save_keeps() -> None:

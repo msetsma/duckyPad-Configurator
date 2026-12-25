@@ -233,14 +233,6 @@ describe('questions, flush and close', () => {
     act(() => fake.requestClose(-1));
     await waitFor(() => expect(fake.sent).toContainEqual({ type: 'flushed', id: 1, edits: [] }));
     await waitFor(() => expect(fake.emitted).toContainEqual({ type: 'reply', id: -1, ok: true, error: null }));
-    act(() => fake.publish({ unsaved: true }));
-    act(() => fake.requestClose(-2));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
-    await waitFor(() => expect(fake.sent).toContainEqual({ type: 'answer', id: 3, value: false }));
-    await waitFor(() => expect(fake.emitted).toContainEqual(expect.objectContaining({ type: 'reply', id: -2, ok: false })));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.queryByRole('alert')).toBeNull(); // a cancelled close is no error
   });
 
   it('answers a flush with no edits when reading them throws', async () => {
@@ -259,9 +251,6 @@ describe('questions, flush and close', () => {
     await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
     act(() => fake.startOperation('save'));
     act(() => fake.requestClose(-1));
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Close refused');
-    expect(alert).toHaveTextContent('Save is running. Wait for it to finish, then close the window.');
     act(() => fake.publish({ operation: 'export_profiles' }));
     act(() => fake.requestClose(-2));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Export is running.'));

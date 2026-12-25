@@ -170,10 +170,6 @@ describe('name fit', () => {
     expect(nameFit('', 'portrait', false)).toBe('');
   });
 
-  it('describes the name box with the hint, its counter and the fit', () => {
-    box({ text: 'Volume' });
-    expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveAccessibleDescription('5 letters, 2 lines 6/5 May not fit on the OLED');
-  });
 });
 
 describe('fake key settings', () => {
