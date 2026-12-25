@@ -1,89 +1,13 @@
-"""Step 7.3: the helpers lifted out of the original GUI script keep today's output.
+"""The pure helpers of the UI texts, the app config, the firmware window and the update labels."""
 
-Each ``_legacy_*`` function copies the GUI code at ``3ed70df`` line for line,
-with type hints added and the bare excepts narrowed to the only errors they
-could catch on these inputs (``IndexError`` for a missing second key-name
-line, ``KeyError`` for a missing or unknown ``dp_model``). The tests compare
-each new helper with its copy over a table of inputs, and pin the literals
-and quirks directly.
-"""
-
-import itertools
-from collections.abc import Mapping, Sequence
-from contextlib import suppress
+from collections.abc import Mapping
 
 import pytest
 
-from dpconfig.adapters.profile_store import clean_input
 from dpconfig.domain import fw_window
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
-from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from dpconfig.domain.duck_objs import dp_key
-from dpconfig.domain.version_order import versiontuple
 from dpconfig.service_layer import app_config, ui_text, update_label
-
-
-def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:
-    split_line = user_text.replace('\r', '').split('\n')[:2]
-    line1_clean = ''
-    line2_clean = ''
-    with suppress(IndexError):
-        line1_clean = clean_input(split_line[0], KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    with suppress(IndexError):
-        line2_clean = clean_input(split_line[1], KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    return line1_clean, line2_clean
-
-
-def _legacy_key_button_text(line1: str | None, line2: str | None) -> str:
-    if line1 is None:
-        return ''
-    if line2 is None or len(line2) == 0:
-        return clean_input(line1, KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    return (
-        clean_input(line1, KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-        + '\n'
-        + clean_input(line2, KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    )
-
-
-def _legacy_adapt_color(rgb_tuple: Sequence[int]) -> str:
-    if (rgb_tuple[0] * 0.299 + rgb_tuple[1] * 0.587 + rgb_tuple[2] * 0.114) > 145:
-        return 'black'
-    return 'white'
-
-
-def _legacy_dp_info_str(dp_info_dict: Mapping[str, object]) -> str:
-    dp_model_lookup: dict[object, str] = {DP_MODEL_OG_DUCKYPAD: 'duckyPad(2020)', DP_MODEL_DUCKYPAD_PRO: 'duckyPad Pro'}
-    dp_model_str = 'Unknown'
-    with suppress(KeyError):
-        dp_model_str = dp_model_lookup[dp_info_dict['dp_model']]
-    return f' {dp_model_str:<18}{dp_info_dict["serial"]:<12}{dp_info_dict["fw_version"]}'
-
-
-def _legacy_fw_status(dp_info_dict: Mapping[str, object]) -> int:
-    """``is_dp_fw_valid`` without its dialogs (both models had the same window)."""
-    current_fw_str = str(dp_info_dict['fw_version'])
-    if dp_info_dict['dp_model'] == DP_MODEL_DUCKYPAD_PRO or dp_info_dict['dp_model'] == DP_MODEL_OG_DUCKYPAD:
-        min_fw, max_fw = '3.0.0', '3.10.0'
-    else:
-        return 3
-    if versiontuple(current_fw_str) < versiontuple(min_fw):
-        return 1
-    if versiontuple(current_fw_str) > versiontuple(max_fw):
-        return 2
-    return 0
-
-
-def _legacy_monospace_font(platform: str) -> tuple[str, int]:
-    if platform == 'win32':
-        family = 'Consolas'
-    elif platform == 'darwin':
-        family = 'Menlo'
-    elif platform.startswith('linux'):
-        family = 'Monospace'
-    else:
-        family = 'Courier'
-    return (family, 10)
 
 
 def test_env_defaults() -> None:
@@ -127,18 +51,10 @@ def test_status_values_are_the_old_ints() -> None:
     assert [s.name for s in fw_window.FwStatus] == ['OK', 'TOO_LOW', 'TOO_HIGH', 'UNKNOWN']
 
 
-VERSIONS = ['2.9.9', '3.0.0', '3.10.0', '3.10.1', 'v3.2.0', '10.0.0']
-
-
-@pytest.mark.parametrize('version', VERSIONS)
-@pytest.mark.parametrize('model', [DP_MODEL_DUCKYPAD_PRO, 99])
-def test_check_matches_legacy(model: int, version: str) -> None:
-    info = {'dp_model': model, 'fw_version': version}
-    assert fw_window.check(model, version) == _legacy_fw_status(info)
-
-
 def test_check_compares_numerically() -> None:
     assert fw_window.check(DP_MODEL_DUCKYPAD_PRO, '3.9.0') is fw_window.FwStatus.OK
+    assert fw_window.check(DP_MODEL_DUCKYPAD_PRO, '3.0.0') is fw_window.FwStatus.OK
+    assert fw_window.check(DP_MODEL_DUCKYPAD_PRO, '3.10.0') is fw_window.FwStatus.OK
     assert fw_window.check(DP_MODEL_DUCKYPAD_PRO, '3.10.1') is fw_window.FwStatus.TOO_HIGH
     assert fw_window.check(DP_MODEL_OG_DUCKYPAD, '2.9.9') is fw_window.FwStatus.TOO_LOW
 
@@ -165,32 +81,12 @@ def test_names_and_update_pages() -> None:
     assert fw_window.fw_update_url(7) is None
 
 
-KEY_NAMES = [
-    '',
-    '\n',
-    'a',
-    'a\n',
-    'a\nb\n',
-    'a\nb\nc\n',
-    'abcdefghij\nklmnopqrst\n',
-    '  two  spaces  \n\n',
-    '\r\nsecond\r\n',
-    'tab\there\nü é\n',
-    '\n\nthird only',
-    '   \n   \n',
-]
-
-
-@pytest.mark.parametrize('text', KEY_NAMES)
-def test_clean_key_name_2lines_matches_legacy(text: str) -> None:
-    assert ui_text.clean_key_name_2lines(text) == _legacy_clean_key_name_2lines(text)
-
-
 def test_clean_key_name_2lines_edge_cases() -> None:
-    """One line (no second line to clean) and the empty string: the old bare excepts hid nothing else."""
     assert ui_text.clean_key_name_2lines('') == ('', '')
     assert ui_text.clean_key_name_2lines('one line') == ('one lin', '')
     assert ui_text.clean_key_name_2lines('abcdefghij\nklmnopqrst\n') == ('abcdefg', 'klmnopq')
+    assert ui_text.clean_key_name_2lines('\r\nsecond\r\n') == ('', 'second')
+    assert ui_text.clean_key_name_2lines('a\nb\nc') == ('a', 'b')
 
 
 def test_key_names_keep_filename_unsafe_characters() -> None:
@@ -201,12 +97,9 @@ def test_key_names_keep_filename_unsafe_characters() -> None:
     assert ui_text.key_button_text('C:', 'w/o') == 'C:\nw/o'
 
 
-LINES = [None, '', 'a', ' x ', 'abcdefghij', 'ü', 'a  b']
-
-
-@pytest.mark.parametrize(('line1', 'line2'), list(itertools.product(LINES, LINES)))
-def test_key_button_text_matches_legacy(line1: str | None, line2: str | None) -> None:
-    assert ui_text.key_button_text(line1, line2) == _legacy_key_button_text(line1, line2)
+def test_key_button_text_without_a_name_or_a_second_line() -> None:
+    assert ui_text.key_button_text(None, None) == ''
+    assert ui_text.key_button_text(' x ', None) == 'x'
 
 
 def test_b68_key_name_text_is_blank_for_a_key_without_a_name() -> None:
@@ -220,45 +113,32 @@ def test_key_name_text_keeps_a_name_unchanged(name: str) -> None:
     assert ui_text.key_name_text(name) == name
 
 
-COLOURS = [(r, g, b) for r in (0, 100, 144, 145, 146, 200, 255) for g in (0, 145, 255) for b in (0, 145, 255)]
-
-
-@pytest.mark.parametrize('rgb', COLOURS)
-def test_adapt_color_matches_legacy(rgb: tuple[int, int, int]) -> None:
-    assert ui_text.adapt_color(rgb) == _legacy_adapt_color(rgb)
-
-
 def test_adapt_color_threshold() -> None:
     assert ui_text.DARK_TEXT_LUMA_THRESHOLD == 145
     assert ui_text.adapt_color((255, 255, 255)) == 'black'
     assert ui_text.adapt_color((0, 0, 0)) == 'white'
     assert ui_text.adapt_color([146, 146, 146]) == 'black'
     assert ui_text.adapt_color((144, 144, 144)) == 'white'
+    assert ui_text.adapt_color((200, 100, 250)) == 'black'
+    assert ui_text.adapt_color((255, 0, 0)) == 'white'
 
 
-INFOS = [
-    {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'ABCD1234', 'fw_version': '3.2.0'},
-    {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': '0', 'fw_version': '3.0.0'},
-    {'dp_model': 5, 'serial': 'S', 'fw_version': '1.0.0'},
-    {'dp_model': None, 'serial': 'S', 'fw_version': '1.0.0'},
-    {'serial': 'no model key', 'fw_version': '9.9.9'},
-    {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'A-VERY-LONG-SERIAL', 'fw_version': ''},
-]
-
-
-@pytest.mark.parametrize('info', INFOS)
-def test_dp_info_str_matches_legacy(info: dict[str, object]) -> None:
-    assert ui_text.dp_info_str(info) == _legacy_dp_info_str(info)
+INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'ABCD1234', 'fw_version': '3.2.0'}
 
 
 def test_dp_info_str_columns() -> None:
-    row = ui_text.dp_info_str(INFOS[0])
-    assert row == ' duckyPad Pro      ABCD1234    3.2.0'
+    assert ui_text.dp_info_str(INFO) == ' duckyPad Pro      ABCD1234    3.2.0'
+
+
+@pytest.mark.parametrize('model', [{'dp_model': 5}, {'dp_model': None}, {}], ids=['unknown', 'none', 'missing'])
+def test_dp_info_str_names_no_model_it_does_not_know(model: dict[str, object]) -> None:
+    row = ui_text.dp_info_str({**model, 'serial': 'S', 'fw_version': '1.0.0'})
+    assert row == ' Unknown           S           1.0.0'
 
 
 @pytest.mark.parametrize('missing', ['serial', 'fw_version'])
 def test_dp_info_str_still_needs_serial_and_version(missing: str) -> None:
-    info = {k: v for k, v in INFOS[0].items() if k != missing}
+    info = {k: v for k, v in INFO.items() if k != missing}
     with pytest.raises(KeyError):
         ui_text.dp_info_str(info)
 

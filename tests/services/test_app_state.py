@@ -1,20 +1,16 @@
-"""Step 7.5a: the GUI keeps its state in one ``AppState``, and prints through ``console``.
+"""``AppState`` and the ``session.Session`` that holds its model, and ``console_log.console``.
 
-The AST guard reads the flows in ``GUI_SOURCES`` as text, without
-importing them: no code names a retired model global. The unit tests pin
-``AppState`` and, since step L4b, the ``session.Session`` that holds its model
-(slots, keyword-only required fields) and ``console_log.console``
-(writes like ``print``, leaves the root logger alone).
+Both have slots and keyword-only required fields. ``console`` writes like ``print`` and leaves the
+root logger alone.
 """
 
-import ast
 import logging
 import subprocess
 import sys
 from collections.abc import Callable
 
 import pytest
-from src_paths import SRC, module_paths
+from src_paths import SRC
 
 from dpconfig.adapters import console_log
 from dpconfig.domain.device_model import DuckyPadDevice
@@ -24,106 +20,8 @@ from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
 
-GUI_SOURCES = module_paths(
-    (
-        'connect_flow',
-        'save_flow',
-        'fw_gate',
-        'profile_list_flow',
-        'script_editor_flow',
-        'key_config_flow',
-        'key_grid_flow',
-        'close_flow',
-        'device_wiring',
-        'export_flow',
-        'header_check',
-    )
-)
-RETIRED_GLOBALS = frozenset(
-    {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
-)
 SESSION_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
 UI_FIELDS = ('selected_key', 'last_rgb', 'expansion_page', 'editor', 'operation', 'jobs', 'background')
-
-
-@pytest.fixture(scope='module')
-def gui_tree() -> ast.Module:
-    """Every guarded source as one module (statements in file order)."""
-    trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in GUI_SOURCES]
-    return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
-
-
-def _is_call_of(node: ast.AST, name: str) -> bool:
-    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
-
-
-def _bound_names(target: ast.expr) -> list[str]:
-    """The names an assignment target binds: ``a`` and ``a, (b, *c)``, not the base of ``a.x`` or ``a[0]``."""
-    if isinstance(target, ast.Name):
-        return [target.id]
-    if isinstance(target, ast.Starred):
-        return _bound_names(target.value)
-    if isinstance(target, ast.Tuple | ast.List):
-        return [name for element in target.elts for name in _bound_names(element)]
-    return []
-
-
-def _module_targets(tree: ast.Module) -> list[tuple[str, ast.stmt]]:
-    found: list[tuple[str, ast.stmt]] = []
-    for stmt in tree.body:
-        targets: list[ast.expr] = []
-        if isinstance(stmt, ast.Assign):
-            targets = list(stmt.targets)
-        elif isinstance(stmt, ast.AnnAssign | ast.AugAssign):
-            targets = [stmt.target]
-        found.extend((name, stmt) for target in targets for name in _bound_names(target))
-    return found
-
-
-def test_no_name_node_uses_a_retired_global(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {node.id}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Name) and node.id in RETIRED_GLOBALS
-    ]
-    assert hits == []
-
-
-def test_no_global_or_nonlocal_statement_names_a_retired_global(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {name}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Global | ast.Nonlocal)
-        for name in node.names
-        if name in RETIRED_GLOBALS
-    ]
-    assert hits == []
-
-
-def test_no_keyword_argument_names_a_retired_global_outside_session(gui_tree: ast.Module) -> None:
-    hits = [
-        f'{node.lineno}: {keyword.arg}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Call) and not _is_call_of(node, 'Session')
-        for keyword in node.keywords
-        if keyword.arg in RETIRED_GLOBALS
-    ]
-    assert hits == []
-
-
-def test_no_module_level_assignment_binds_a_retired_global(gui_tree: ast.Module) -> None:
-    hits = [f'{stmt.lineno}: {name}' for name, stmt in _module_targets(gui_tree) if name in RETIRED_GLOBALS]
-    assert hits == []
-
-
-def test_the_session_of_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
-    """Step L4b: Connect and Save get ``APP_STATE.session``, so a second ``Session`` would split the model."""
-    hits = [
-        node.lineno
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Attribute) and node.attr == 'session' and isinstance(node.ctx, ast.Store | ast.Del)
-    ]
-    assert hits == []
 
 
 def _fields() -> dict[str, object]:

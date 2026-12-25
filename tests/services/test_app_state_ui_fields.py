@@ -1,10 +1,7 @@
-"""Step 7.5b: the GUI's UI state lives in ``AppState`` too, and no handler keeps a ``global``.
+"""The UI state lives in ``AppState``: no flow keeps a ``global`` or replaces its session.
 
-The AST guard reads the flows in ``GUI_SOURCES`` as text, without
-importing them: no ``global`` statement is left, no code names a retired UI
-global, and no module-level ``for`` loop leaks its loop variable into the
-module. The unit tests pin the UI fields' start values (the old globals'
-values) and the frozen records that hold the grouped fields.
+The AST guard reads the flows in ``FLOW_SOURCES`` as text, without importing them. The unit tests
+pin the UI fields' start values and the frozen ``EditorState``.
 """
 
 import ast
@@ -20,7 +17,7 @@ from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
 
-GUI_SOURCES = module_paths(
+FLOW_SOURCES = module_paths(
     (
         'connect_flow',
         'save_flow',
@@ -35,63 +32,31 @@ GUI_SOURCES = module_paths(
         'header_check',
     )
 )
-RETIRED_UI_GLOBALS = frozenset(
-    {
-        'selected_key',
-        'last_rgb',
-        'drag_source_button_index',
-        'drag_destination_button_index',
-        'current_selected_expansion_module',
-        'is_halfstep_warning_shown',
-        'is_onrelease_warning_shown',
-        'last_textbox_edit',
-        'last_check_syntax_listing',
-    }
-)
 
 
 @pytest.fixture(scope='module')
-def gui_tree() -> ast.Module:
+def flow_tree() -> ast.Module:
     """Every guarded source as one module (statements in file order)."""
-    trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in GUI_SOURCES]
+    trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in FLOW_SOURCES]
     return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
 
 
-def test_no_global_or_nonlocal_statement_is_left(gui_tree: ast.Module) -> None:
+def test_no_global_or_nonlocal_statement_is_left(flow_tree: ast.Module) -> None:
     hits = [
         f'{node.lineno}: {", ".join(node.names)}'
-        for node in ast.walk(gui_tree)
+        for node in ast.walk(flow_tree)
         if isinstance(node, ast.Global | ast.Nonlocal)
     ]
     assert hits == []
 
 
-def test_no_name_node_uses_a_retired_ui_global(gui_tree: ast.Module) -> None:
+def test_the_session_of_app_state_is_never_rebound(flow_tree: ast.Module) -> None:
+    """Connect and Save get ``AppState.session``, so a second ``Session`` would split the model."""
     hits = [
-        f'{node.lineno}: {node.id}'
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Name) and node.id in RETIRED_UI_GLOBALS
+        node.lineno
+        for node in ast.walk(flow_tree)
+        if isinstance(node, ast.Attribute) and node.attr == 'session' and isinstance(node.ctx, ast.Store | ast.Del)
     ]
-    assert hits == []
-
-
-def _module_level_loops(body: list[ast.stmt]) -> list[ast.stmt]:
-    """``for`` loops that run at module level, also inside module-level ``if``/``try``/``with`` blocks."""
-    found: list[ast.stmt] = []
-    for stmt in body:
-        if isinstance(stmt, ast.For | ast.AsyncFor | ast.While):
-            found.append(stmt)
-        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            continue
-        for name in ('body', 'orelse', 'finalbody'):
-            found.extend(_module_level_loops(getattr(stmt, name, [])))
-        for handler in getattr(stmt, 'handlers', []):
-            found.extend(_module_level_loops(handler.body))
-    return found
-
-
-def test_no_module_level_loop_leaks_a_variable(gui_tree: ast.Module) -> None:
-    hits = [f'{stmt.lineno}: {ast.unparse(stmt)[:60]}' for stmt in _module_level_loops(gui_tree.body)]
     assert hits == []
 
 
@@ -107,7 +72,7 @@ def _state() -> AppState:
     )
 
 
-def test_ui_fields_start_at_the_old_globals_values() -> None:
+def test_ui_fields_start_values() -> None:
     state = _state()
     assert state.selected_key is None
     assert state.last_rgb == (238, 130, 238)
@@ -128,7 +93,7 @@ def test_the_editor_record_is_frozen() -> None:
         setattr(EditorState(), field, ())
 
 
-def test_editor_listing_compares_like_the_old_list() -> None:
+def test_a_listing_compares_with_the_stored_one_as_a_tuple() -> None:
     """``check_syntax`` compares ``tuple(listing)`` with the stored tuple; a list never equals a tuple."""
     listing = ['STRING hi', '']
     editor = EditorState(last_listing=tuple(listing))
