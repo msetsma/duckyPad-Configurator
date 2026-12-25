@@ -28,10 +28,10 @@ def _copy(tree: str, to: Path) -> Path:
 
 
 def _pro(tmp_path: Path, scan: Sequence[DeviceInfo] | None = (pad_info(),)) -> FakePad:
-    return FakePad(tmp_path=tmp_path, card=_copy('pro_typical', tmp_path / 'card'), scan=scan)
+    return FakePad(tmp_path=tmp_path, card=_copy('pro_small', tmp_path / 'card'), scan=scan)
 
 
-def _folder(tmp_path: Path, tree: str = 'pro_typical') -> Path:
+def _folder(tmp_path: Path, tree: str = 'pro_small') -> Path:
     return _copy(tree, tmp_path / 'folder')
 
 

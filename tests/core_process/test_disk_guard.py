@@ -49,7 +49,7 @@ def opened(request: pytest.FixtureRequest, tmp_path: Path, make_peer: Callable[.
         rig.ok({'name': 'connect'})
         rig.asked.clear()
         return rig, _copy(rig)
-    rig = _open_tree(tmp_path, make_peer, _tree('pro_typical'))
+    rig = _open_tree(tmp_path, make_peer, _tree('pro_small'))
     return rig, rig.side.target
 
 
@@ -190,7 +190,7 @@ def _open_tree(tmp_path: Path, make_peer: Callable[..., Peer], tree: dict[str, b
 def test_file_name_case_and_a_folder_the_load_left_out_ask_nothing(
     tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:
-    tree = _tree('pro_typical')
+    tree = _tree('pro_small')
     tree['profile_Coding/KEY2.TXT'] = tree.pop('profile_Coding/key2.txt')
     tree['Profile_coding2/key1.txt'] = OUTSIDE
     rig = _open_tree(tmp_path, make_peer, tree)
@@ -204,7 +204,7 @@ def test_file_name_case_and_a_folder_the_load_left_out_ask_nothing(
 def test_an_old_key_file_in_a_folder_save_renamed_asks_only_its_own_question(
     tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:
-    tree = _tree('pro_typical')
+    tree = _tree('pro_small')
     orphan = 'profile_Coding/key19-release.txt'
     assert not any(path.startswith('profile_Coding/key19') for path in tree)
     rig = _open_tree(tmp_path, make_peer, {**tree, orphan: OUTSIDE})
@@ -281,7 +281,7 @@ def test_a_file_respelled_outside_keeps_no_record_of_its_old_text(opened: tuple[
 
 def test_two_files_that_compare_as_one_name_ask_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
     """``file_key`` folds 'ß' to 'ss', but the disk keeps the two folders apart: the app knows both texts."""
-    tree = _tree('pro_typical')
+    tree = _tree('pro_small')
     pair = ('Straße', 'Strasse')
     count = len(tree['profile_info.txt'].splitlines())
     for number, name in enumerate(pair, count + 1):

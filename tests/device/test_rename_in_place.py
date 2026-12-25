@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
-from sync.abort_cases import INFO, read_tree, write_tree
+from sync.abort_cases import INFO, read_tree, reset_tree, write_tree
 
 from device.fake_hid import FakeHidBus, file_content_record, new_dir_record
 from device.test_dump_resumed_walk import ACK
@@ -92,7 +92,7 @@ def test_save_stopped_at_any_request(hid_bus: FakeHidBus, tmp_path: Path) -> Non
     fw = _firmware(hid_bus, OLD)
     _save(write_tree(tmp_path / 'old', OLD), backup)
     for budget in range(fw.handled):
-        old_mirror = write_tree(tmp_path / f'old{budget}', OLD)
+        old_mirror = reset_tree(tmp_path / 'old', OLD)
         fw = _firmware(hid_bus, OLD)
         fw.budget = budget
         with pytest.raises(DeviceError):

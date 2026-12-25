@@ -26,13 +26,13 @@ STEP = re.compile(r'\[push\] step (\w+) (done|stopped) in (\d+\.\d{3}) s$')
 
 def _pad(tmp_path: Path) -> FakePad:
     card = tmp_path / 'card'
-    shutil.copytree(TREES / 'pro_typical', card)
+    shutil.copytree(TREES / 'pro_small', card)
     return FakePad(tmp_path=tmp_path, card=card, scan=(pad_info(),))
 
 
 def _folder(tmp_path: Path, script: str) -> Path:
     folder = tmp_path / 'folder'
-    shutil.copytree(TREES / 'pro_typical', folder)
+    shutil.copytree(TREES / 'pro_small', folder)
     (folder / 'profile_Coding' / 'key2.txt').write_text(script, encoding='utf-8')
     header = folder / 'user_header.txt'
     header.write_text(f'// {HEADER_SECRET}\n' + header.read_text(encoding='utf-8'), encoding='utf-8')
