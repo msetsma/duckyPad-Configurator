@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sync.abort_cases import CASES, INFO, read_tree, write_tree
+from sync.abort_cases import CASES, INFO, read_tree, reset_tree, write_tree
 
 from device.fake_hid import FakeFirmware, FakeHidBus
 from device.test_save_abort import SavingFirmware
@@ -264,11 +264,9 @@ def test_stopped_save_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: P
     old, new = CASES['rename_and_edit']
     for budget in range(1, 200):
         for is_last_run in (False, True):
-            root = tmp_path / f'{budget}_{is_last_run}'
-            saving = Saving(root)
-            write_tree(root / 'backup', new)
-            for path in read_tree(root / 'backup').keys() - new.keys():
-                (root / 'backup' / path).unlink()
+            saving = Saving(tmp_path)
+            reset_tree(saving.mirror, old)
+            reset_tree(tmp_path / 'backup', new)
             fw = _pad(old)
             hid_bus.interfaces.clear()
             hid_bus.firmware.clear()

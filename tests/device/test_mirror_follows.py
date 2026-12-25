@@ -1,11 +1,12 @@
 """The local mirror of a 2020's card follows every HID op of a Save (B119), and what happens when it cannot."""
 
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
-from sync.abort_cases import CASES, INFO, read_tree, write_tree
+from sync.abort_cases import CASES, INFO, read_folders, read_tree, reset_tree, write_tree
 
 from device.fake_hid import FakeFirmware, FakeHidBus, eot_record, file_content_record, new_dir_record
 from device.test_save_abort import SavingFirmware
@@ -34,16 +35,15 @@ def _save(mirror: Path, backup: Path) -> None:
 
 def _stopped_twice(hid_bus: FakeHidBus, tmp_path: Path, budgets: tuple[int, int | None]) -> tuple[SavingFirmware, Path]:
     """Save ``NEW``, stopped; restart and Connect; save it again, stopped unless its budget is None."""
-    root = tmp_path / f'{budgets[0]}_{budgets[1]}'
-    backup = write_tree(root / 'backup', NEW)
+    backup = reset_tree(tmp_path / 'backup', NEW)
     fw = SavingFirmware(OLD)
     hid_bus.firmware[b'dp20'] = fw
     fw.budget = budgets[0]
     with pytest.raises(DeviceError):
-        _save(write_tree(root / 'first', OLD), backup)
+        _save(reset_tree(tmp_path / 'first', OLD), backup)
     fw.restart()
-    mirror = root / 'hid_dump'
-    assert dp20_dumpsd.dump_sd(b'dp20', str(mirror), str(root / 'no_backups')) is True
+    mirror = tmp_path / 'hid_dump'
+    assert dp20_dumpsd.dump_sd(b'dp20', str(mirror), str(tmp_path / 'no_backups')) is True
     fw.handled = 0
     fw.budget = budgets[1]
     if fw.budget is None:
@@ -55,12 +55,20 @@ def _stopped_twice(hid_bus: FakeHidBus, tmp_path: Path, budgets: tuple[int, int 
     return fw, mirror
 
 
-def _finishes(hid_bus: FakeHidBus, tmp_path: Path, stops: tuple[int, int], last: dict[str, bytes]) -> bool:
+def _last_saves(hid_bus: FakeHidBus, tmp_path: Path, stops: tuple[int, int]) -> Iterator[tuple[str, bool]]:
+    """Each last Save after the same two stops, and whether it ends without an error."""
+    stopped, mirror = _stopped_twice(hid_bus, tmp_path, stops)
+    files, folders = read_tree(mirror), read_folders(mirror)
+    for name, last in LAST.items():
+        fw = hid_bus.firmware[b'dp20'] = deepcopy(stopped)
+        yield name, _finishes(fw, reset_tree(mirror, files, folders), tmp_path / name, last)
+
+
+def _finishes(fw: SavingFirmware, mirror: Path, model: Path, last: dict[str, bytes]) -> bool:
     """Whether the last Save ends without an error; then the card is ``last``, or also has an unlisted folder."""
-    fw, mirror = _stopped_twice(hid_bus, tmp_path, stops)
     refused = ''
     try:
-        _save(mirror, write_tree(tmp_path / f'{stops[0]}_{stops[1]}' / 'last', last))
+        _save(mirror, reset_tree(model, last))
     except DeviceReplyError as e:
         refused = str(e)
     if refused:
@@ -81,8 +89,7 @@ def test_save_stopped_after_it_reused_a_folder(hid_bus: FakeHidBus, tmp_path: Pa
     for first in range(1, paths.index(b'/profile_info.txt') + 1):
         count = _stopped_twice(hid_bus, tmp_path, (first, None))[0].handled
         for second in {0, 1, 2, 3, *range(max(count - 14, 0), count)}:
-            for name, last in LAST.items():
-                finished.add((name, _finishes(hid_bus, tmp_path / name, (first, second), last)))
+            finished.update(_last_saves(hid_bus, tmp_path, (first, second)))
     # Stopped inside the check of the folder, the mirror does not have it yet: key 2 on the card is refused.
     assert finished == {*((name, True) for name in LAST), ('without_key2', False)}
 
@@ -122,7 +129,7 @@ def test_mirror_that_cannot_follow_stops_the_save(
     last_backup = write_tree(tmp_path / 'last', last)
     disk = _FailingDisk(tmp_path / 'mirrors', monkeypatch)
     for fail_at in range(1, 200):
-        mirror = write_tree(tmp_path / 'mirrors' / str(fail_at), old)
+        mirror = reset_tree(tmp_path / 'mirrors', old)
         fw = SavingFirmware(old)
         hid_bus.firmware[b'dp20'] = fw
         disk.fail_at, disk.count = fail_at, 0

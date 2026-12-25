@@ -22,7 +22,7 @@ def _tree(root: Path) -> dict[str, bytes]:
 
 
 def _pad(tmp_path: Path, model: str) -> FakePad:
-    tree, scan = ('pro_typical', pad_info()) if model == 'pro' else ('dp20_typical', pad_info(DP_MODEL_OG_DUCKYPAD))
+    tree, scan = ('pro_small', pad_info()) if model == 'pro' else ('dp20_typical', pad_info(DP_MODEL_OG_DUCKYPAD))
     card = tmp_path / 'card'
     shutil.copytree(TREES / tree, card)
     return FakePad(tmp_path=tmp_path, card=card, scan=[scan])
@@ -85,7 +85,7 @@ def test_with_model_the_folder_is_refused_before_the_scan(tmp_path: Path, which:
 
 def test_a_to_folder_target_is_refused_before_the_scan(tmp_path: Path) -> None:
     folder = _named(tmp_path, DP20_BACKUP, 'dp20_typical')
-    to = _named(tmp_path, 'target', 'pro_typical')
+    to = _named(tmp_path, 'target', 'pro_small')
     before = _tree(to)
     pad = _pad(tmp_path, 'pro')
 
@@ -139,7 +139,7 @@ def test_a_name_and_pad_json_that_disagree_are_refused_and_both_named(tmp_path: 
 @pytest.mark.parametrize('target', ['pro', '2020'])
 def test_a_folder_that_says_the_target_model_is_pushed(tmp_path: Path, target: str) -> None:
     name = PRO_BACKUP if target == 'pro' else DP20_BACKUP
-    folder = _named(tmp_path, name, 'pro_typical' if target == 'pro' else 'dp20_typical')
+    folder = _named(tmp_path, name, 'pro_small' if target == 'pro' else 'dp20_typical')
 
     outcome = push(PushRequest(folder=str(folder), yes=True), _pad(tmp_path, target).adapters())
 
@@ -191,7 +191,7 @@ def test_a_backup_pushed_from_inside_or_in_other_case_is_refused(
 
 def test_a_users_own_folder_named_like_a_backup_is_pushed_as_the_target(tmp_path: Path) -> None:
     """Only the names Save writes are a sign: ``duckyPad_backup_mine`` holds a Pro's profiles and goes to a Pro."""
-    folder = _named(tmp_path, 'duckyPad_backup_mine', 'pro_typical')
+    folder = _named(tmp_path, 'duckyPad_backup_mine', 'pro_small')
 
     outcome = push(PushRequest(folder=str(folder), yes=True), _pad(tmp_path, 'pro').adapters())
 

@@ -1,11 +1,11 @@
 """Edits saved to a device, and what a Save that stopped part way may leave of them (B114)."""
 
-from collections.abc import Mapping
-from pathlib import Path
+from collections.abc import Collection, Mapping
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 
-__all__ = ['CASES', 'INFO', 'assert_whole_profiles', 'read_tree', 'write_tree']
+__all__ = ['CASES', 'INFO', 'assert_whole_profiles', 'read_folders', 'read_tree', 'reset_tree', 'write_tree']
 
 Tree = Mapping[str, bytes]
 INFO = 'profile_info.txt'
@@ -72,6 +72,29 @@ def write_tree(root: Path, files: Tree) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
     return root
+
+
+def reset_tree(root: Path, files: Tree, folders: Collection[str] = ()) -> Path:
+    """Make ``root`` hold only ``files`` and the (maybe empty) ``folders``, as a new folder would.
+
+    A sweep calls this at each step in place of a new folder: it writes only what the last step changed.
+    """
+    wanted = {*folders, *(parent.as_posix() for path in files for parent in PurePosixPath(path).parents)}
+    for path in sorted(root.rglob('*'), reverse=True):  # what is in a folder comes before the folder
+        name = path.relative_to(root).as_posix()
+        if path.is_dir():
+            if name not in wanted:
+                path.rmdir()
+        elif name not in files:
+            path.unlink()
+    for name in folders:
+        (root / name).mkdir(parents=True, exist_ok=True)
+    left = read_tree(root)
+    return write_tree(root, {name: content for name, content in files.items() if left.get(name) != content})
+
+
+def read_folders(root: Path) -> list[str]:
+    return [p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_dir()]
 
 
 def read_tree(root: Path) -> dict[str, bytes]:

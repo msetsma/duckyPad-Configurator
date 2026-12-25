@@ -1,0 +1,3 @@
+z1 Play
+x1 Pause
+x2 OnlyL2

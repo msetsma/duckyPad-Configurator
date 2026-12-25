@@ -59,7 +59,7 @@ def git_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def rig(git_settings: None, tmp_path: Path, make_peer: Callable[..., Peer]) -> Rig:
     """A folder open as a Pro's, with no repository."""
     del git_settings
-    side = _side(tmp_path, 'core', Scenario(tree=_tree('pro_typical'), steps=(), answers=(), order=()))
+    side = _side(tmp_path, 'core', Scenario(tree=_tree('pro_small'), steps=(), answers=(), order=()))
     peer = make_peer(build=_build(side, []))
     peer.hello()
     opened = Rig(side, peer)

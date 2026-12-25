@@ -18,12 +18,12 @@ from dpconfig.service_layer.flash import OTHER_SESSION_TEXT
 
 
 def _pro(tmp_path: Path, *, held_elsewhere: bool = False) -> FakePad:
-    card = shutil.copytree(TREES / 'pro_typical', tmp_path / 'card')
+    card = shutil.copytree(TREES / 'pro_small', tmp_path / 'card')
     return FakePad(tmp_path=tmp_path, card=card, scan=[pad_info()], lock_held_elsewhere=held_elsewhere)
 
 
 def _folder(tmp_path: Path) -> Path:
-    return shutil.copytree(TREES / 'pro_typical', tmp_path / 'folder')
+    return shutil.copytree(TREES / 'pro_small', tmp_path / 'folder')
 
 
 def _tree(root: Path) -> dict[str, bytes]:
@@ -99,7 +99,7 @@ def test_a_request_that_cannot_start_never_takes_the_lock(tmp_path: Path) -> Non
 def test_push_to_a_folder_also_takes_the_lock(tmp_path: Path) -> None:
     """The core's local-folder mode saves to folders as well, and Save writes the shared backup folder."""
     pad = _pro(tmp_path, held_elsewhere=True)
-    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+    target = shutil.copytree(TREES / 'pro_small', tmp_path / 'target')
     before = _tree(target)
 
     request = PushRequest(folder=str(_folder(tmp_path)), to_folder=str(target), model='pro', yes=True)
