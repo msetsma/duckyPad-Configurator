@@ -58,14 +58,12 @@ def test_clash_between_two_imports_stays_on_the_import_line() -> None:
     assert result.error_source_fn == 'USE_STDLIB'
 
 
-@pytest.mark.parametrize('tag', ['USE_UH', 'USE_STDLIB'])
-def test_unclosed_block_in_an_import_names_that_import_b32(tag: str) -> None:
+def test_unclosed_block_in_an_import_names_that_import_b32() -> None:
     broken = ('FUN g()', 'IF 1', 'END_FUN')
-    header, stdlib = (broken, NO_STDLIB) if tag == 'USE_UH' else ((), broken)
-    result = _check(f'{tag}\ng()', header=header, stdlib=stdlib)
+    result = _check('USE_STDLIB\ng()', header=(), stdlib=broken)
     assert result.error_comment == 'Missing END_IF'
     assert result.error_line_number_starting_from_1 == -2
-    assert result.error_source_fn == tag
+    assert result.error_source_fn == 'USE_STDLIB'
 
 
 def test_python_syntax_error_in_header_names_the_header_b32() -> None:

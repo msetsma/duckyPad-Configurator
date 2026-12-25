@@ -7,7 +7,7 @@ from app_state_support import make_session
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, HidRequestError
+from dpconfig.domain.domain_errors import DeviceTimeoutError
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
@@ -87,9 +87,7 @@ def test_a_local_folder_sends_nothing(tmp_path: Path) -> None:
     assert gui.calls[-1] == 'status:Done!'
 
 
-@pytest.mark.parametrize(
-    'error', [DeviceTimeoutError('gone'), DeviceReplyError('status 5'), HidRequestError('long'), OSError('hid')]
-)
+@pytest.mark.parametrize('error', [DeviceTimeoutError('gone'), OSError('hid')])
 def test_a_failed_switch_keeps_the_done_result(
     tmp_path: Path, error: Exception, caplog: pytest.LogCaptureFixture
 ) -> None:

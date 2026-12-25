@@ -38,7 +38,7 @@ def _rig(
     platform: str = 'win32',
 ) -> Rig:
     scenario = Scenario(
-        tree=_tree('pro_typical'), steps=(), answers=(), order=(), scan=scan, fw_status=fw_status, platform=platform
+        tree=_tree('pro_small'), steps=(), answers=(), order=(), scan=scan, fw_status=fw_status, platform=platform
     )
     side: Side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_build(side, []))

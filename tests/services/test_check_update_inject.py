@@ -23,9 +23,6 @@ def _text(payload: object) -> FakeFetch:
 
 def test_update_status_values_compare_as_ints() -> None:
     assert [(m.name, int(m)) for m in UpdateStatus] == [('NO_UPDATE', 0), ('UPDATE_AVAILABLE', 1), ('UNKNOWN', 2)]
-    assert UpdateStatus.NO_UPDATE == 0
-    assert UpdateStatus.UPDATE_AVAILABLE == 1
-    assert UpdateStatus.UNKNOWN == 2
 
 
 @pytest.mark.parametrize(

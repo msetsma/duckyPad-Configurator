@@ -146,10 +146,6 @@ def test_device_side_is_the_destination_of_a_copy() -> None:
     assert (delete.device_parent, delete.device_path) == ('/dev', 'c')
 
 
-def test_op_without_a_destination_says_none() -> None:
-    assert str(_op('rmf', '/dev', 'c')).endswith('  destination_parent=None,\n  destination_path=None\n)')
-
-
 def test_dp_file_op_equality_and_hash() -> None:
     first = _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A')
     same = _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A')

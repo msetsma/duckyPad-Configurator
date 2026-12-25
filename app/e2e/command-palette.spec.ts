@@ -26,9 +26,9 @@ test('the command palette runs a command, shows a profile and selects a key of a
   await page.keyboard.press('Escape');
 
   await openFolder(page);
-  await page.getByRole('tab', { name: 'Media' }).click();
-  await page.getByRole('tab', { name: 'Shortcuts' }).click();
-  await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Media', exact: true }).click();
+  await page.getByRole('tab', { name: 'Shortcuts', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Shortcuts', exact: true })).toHaveAttribute('aria-selected', 'true');
 
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('media');
@@ -41,13 +41,13 @@ test('the command palette runs a command, shows a profile and selects a key of a
   await expect(palette.getByRole('option', { name: /^Play/ })).toContainText('Media · Key 1');
   await page.keyboard.press('Enter');
   await expect(palette).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Media', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('shortcuts');
   await page.getByRole('option', { name: /^Shortcuts.*Profile 1/ }).click();
-  await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Shortcuts', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('the command palette runs a profile action through the dialog of its menu item', async ({ page }) => {

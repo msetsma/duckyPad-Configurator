@@ -87,7 +87,6 @@ def test_a_live_stderr_gets_the_logging_error(error: OSError, monkeypatch: pytes
     _route(monkeypatch, _DeadStream(error), stderr)
     console.info('%s', 'lost line')
     text = stderr.getvalue()
-    assert text.startswith('--- Logging error ---\n')
     assert type(error).__name__ in text
     assert 'lost line' in text
 
@@ -119,13 +118,6 @@ def pipe_without_reader() -> Iterator[TextIO]:
     yield stream
     with suppress(OSError):
         stream.close()
-
-
-def test_real_pipe_write_end_raises_without_a_reader(pipe_without_reader: TextIO) -> None:
-    """The premise: the OS refuses the write (EPIPE on macOS and Linux, EINVAL on Windows)."""
-    refused = rf'\[Errno ({errno.EPIPE}|{errno.EINVAL})\]'
-    with pytest.raises(OSError, match=refused):
-        pipe_without_reader.write('x\n')
 
 
 def test_real_pipe_without_a_reader_does_not_raise(

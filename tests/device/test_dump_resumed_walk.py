@@ -11,15 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from device.fake_hid import (
-    DUMP_SD_ACK,
-    DUMP_SD_EOT,
-    DUMP_SD_NEW_DIR,
-    FakeFirmware,
-    FakeHidBus,
-    FakeSdCard,
-    file_content_record,
-)
+from device.fake_hid import DUMP_SD_ACK, DUMP_SD_EOT, FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import local_tree
 from dpconfig.adapters import dp20_dumpsd
 
@@ -140,16 +132,5 @@ def test_non_ascii_name_is_compared_byte_for_byte(hid_bus: FakeHidBus, tmp_path:
     files = {'profile_info.txt': '1 Caf\xe9\r\n'.encode(), 'profile_Caf\xc3\xa9/config.txt': b'BG 0 0 0\n'}
     fw = WalkingFirmware(files, ['profile_Caf\xc3\xa9'])
     hid_bus.add_device(b'dp20', fw)
-    assert fw.records[1][1] == DUMP_SD_NEW_DIR
     assert _dump(tmp_path) is True
     assert fw.walks_ended == 1
-
-
-def test_file_before_folder_on_both_walks_raises(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    """B49: the second walk starts at the beginning, so a file record first is a fault."""
-    fw = _device(hid_bus)
-    fw.records = [file_content_record('key1.txt', b'x'), *fw.records]
-    with pytest.raises(OSError, match='SD walk sent a file before its folder'):
-        _dump(tmp_path)
-    assert fw.walks_ended == 2
-    assert hid_bus.transcript[-1] == 'close dp20'

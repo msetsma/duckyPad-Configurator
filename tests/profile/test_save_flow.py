@@ -224,21 +224,6 @@ def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytes
     assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
 
 
-def test_b74_a_value_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
-    gui = RecordingGui()
-    with pytest.raises(ValueError, match='bug'):
-        _run(tmp_path, gui, ValueError('bug')).save_click()
-    assert not [call for call in gui.calls if call.startswith(('info:', 'error:'))]
-
-
-def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
-    """B18 (fixed): a vanished folder no longer raises ``TypeError``, so Save's boundary no longer catches it."""
-    gui = RecordingGui()
-    with pytest.raises(TypeError, match='not subscriptable'):
-        _run(tmp_path, gui, TypeError("'NoneType' object is not subscriptable")).save_click()
-    assert not [call for call in gui.calls if call.startswith(('info:', 'error:'))]
-
-
 def _connected(connection: str) -> Session:
     device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)

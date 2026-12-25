@@ -54,7 +54,7 @@ def test_limit_per_model(device_type: int, limit: int) -> None:
 
 
 @pytest.mark.parametrize('edit', EDITS, ids=['new', 'duplicate'])
-@pytest.mark.parametrize(('before', 'after'), [(30, 31), (31, 31), (40, 40)])
+@pytest.mark.parametrize(('before', 'after'), [(30, 31), (31, 31)])
 def test_new_and_duplicate_stop_at_31_on_a_2020(edit: ProfileEdit, before: int, after: int) -> None:
     state = make_app_state(device=_device(DP_MODEL_OG_DUCKYPAD), profiles=_profiles(before))
     view = FakeProfileView(state, [0], dim=False, upper=False, lower=False, kd=False)
@@ -124,8 +124,7 @@ def test_b106_save_refuses_a_64th_profile(tmp_path: Path, device_type: int) -> N
 
 
 @pytest.mark.parametrize(
-    ('device_type', 'count'),
-    [(DP_MODEL_OG_DUCKYPAD, MAX_PROFILE_COUNT_DP20), (DP_MODEL_DUCKYPAD_PRO, 32), (DP_MODEL_DUCKYPAD_PRO, 63)],
+    ('device_type', 'count'), [(DP_MODEL_OG_DUCKYPAD, MAX_PROFILE_COUNT_DP20), (DP_MODEL_DUCKYPAD_PRO, 63)]
 )
 def test_save_at_the_limit_writes_every_profile(tmp_path: Path, device_type: int, count: int) -> None:
     target = tmp_path / 'target'

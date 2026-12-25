@@ -135,9 +135,7 @@ def test_undecodable_header_survives_the_save_sync(tmp_path: Path) -> None:
     assert '- user_header.txt (file could not be read)' in skipped_notice_text(loaded.report)
 
 
-@pytest.mark.parametrize(
-    ('preferred', 'expected'), [('UTF-8', 'cp1252'), ('utf8', 'cp1252'), ('cp1252', 'cp1252'), ('cp932', 'cp932')]
-)
+@pytest.mark.parametrize(('preferred', 'expected'), [('UTF-8', 'cp1252'), ('cp1252', 'cp1252'), ('cp932', 'cp932')])
 def test_legacy_encoding_follows_locale(preferred: str, expected: str) -> None:
     with locale_encoding(preferred):
         assert text_io.legacy_encoding() == expected

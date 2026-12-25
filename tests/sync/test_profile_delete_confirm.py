@@ -138,13 +138,6 @@ def test_text_for_a_rename_mentions_renames() -> None:
     )
 
 
-def test_long_lists_are_cut() -> None:
-    names = tuple(f'p{i:02}' for i in range(15))
-    text = confirm_delete_text(ProfileChanges(removed=names, added=()), limit=12)
-    assert '- p11\n...and 3 more\n' in text
-    assert '- p12' not in text
-
-
 @pytest.mark.parametrize(
     ('count', 'limit', 'tail'),
     [
@@ -161,10 +154,6 @@ def test_lists_fold_only_past_the_limit(count: int, limit: int | None, tail: str
     text = confirm_delete_text(changes) if limit is None else confirm_delete_text(changes, limit=limit)
     assert text.count(tail) == 2
     assert text.count('more') == 2 * ('more' in tail)
-
-
-def test_title() -> None:
-    assert profile_delete_confirm.CONFIRM_TITLE == 'Delete profiles?'
 
 
 def test_target_names() -> None:

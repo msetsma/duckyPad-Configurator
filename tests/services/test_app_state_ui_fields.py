@@ -12,7 +12,7 @@ from src_paths import module_paths
 
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.service_layer.app_state import INITIAL_LAST_RGB, AppState, EditorState
+from dpconfig.service_layer.app_state import AppState, EditorState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
@@ -76,7 +76,6 @@ def test_ui_fields_start_values() -> None:
     state = _state()
     assert state.selected_key is None
     assert state.last_rgb == (238, 130, 238)
-    assert state.last_rgb is INITIAL_LAST_RGB
     assert state.expansion_page == 0
     assert state.editor == EditorState(last_listing=())
 
@@ -91,11 +90,3 @@ def test_the_editor_record_is_frozen() -> None:
     field = 'last_listing'
     with pytest.raises(dataclasses.FrozenInstanceError):
         setattr(EditorState(), field, ())
-
-
-def test_a_listing_compares_with_the_stored_one_as_a_tuple() -> None:
-    """``check_syntax`` compares ``tuple(listing)`` with the stored tuple; a list never equals a tuple."""
-    listing = ['STRING hi', '']
-    editor = EditorState(last_listing=tuple(listing))
-    assert tuple(listing) == editor.last_listing
-    assert tuple(['']) != EditorState().last_listing

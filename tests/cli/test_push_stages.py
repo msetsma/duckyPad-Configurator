@@ -19,9 +19,9 @@ def _ui(status: ConsoleStatus) -> PushUi:
 
 
 def test_prepare_holds_the_lock_and_loads_the_folder_before_write_saves_it(tmp_path: Path) -> None:
-    card = shutil.copytree(TREES / 'pro_typical', tmp_path / 'card')
+    card = shutil.copytree(TREES / 'pro_small', tmp_path / 'card')
     pad = FakePad(tmp_path=tmp_path, card=card, scan=[pad_info()])
-    folder = shutil.copytree(TREES / 'pro_typical', tmp_path / 'folder')
+    folder = shutil.copytree(TREES / 'pro_small', tmp_path / 'folder')
     (folder / 'profile_Coding' / 'key2.txt').write_text('STRING pushed\n', encoding='utf-8')
     before = (card / 'profile_Coding' / 'key2.txt').read_bytes()
     status = ConsoleStatus()

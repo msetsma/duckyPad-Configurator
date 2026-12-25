@@ -9,15 +9,14 @@ from pathlib import Path
 
 import pytest
 import scoring
-from eval_tasks import TASKS
 
 from dpconfig.adapters import ds_stdlib
 from dpconfig.entrypoints.mcp_server import keywords, tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, RefusedError, Target
+from mcp_evals.seeds import BY_ID, seeded
 from mcp_evals.task_solutions import FIZZ_SOLUTION, OLED_SOLUTION
 
 
-BY_ID = {t.id: t for t in TASKS}
 PRO = Target()
 # The upstream stdlib's WAITKEY (DPDS-Standard-Library), as the app's cache holds it after a fetch.
 UPSTREAM_STDLIB = (
@@ -26,9 +25,10 @@ UPSTREAM_STDLIB = (
 
 
 def _seeded(tmp_path: Path, task_id: str, cache: str | None = None) -> scoring.RunDir:
+    if cache is None:
+        return seeded(tmp_path, task_id)
     run = scoring.make_run_dir(tmp_path / 'run')
-    if cache is not None:
-        (run.stdlib_dir / 'dpds_stdlib_1.txt').write_text(cache, encoding='utf-8')
+    (run.stdlib_dir / 'dpds_stdlib_1.txt').write_text(cache, encoding='utf-8')
     return scoring.seed(BY_ID[task_id], run)
 
 

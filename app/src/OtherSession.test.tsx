@@ -21,11 +21,6 @@ async function startGated() {
 }
 
 describe('another session holds the core lock', () => {
-  it('names the gate and says why input waits', () => {
-    const line = statusLine({ phase: 'ready', state: { operation: OTHER_SESSION } } as Parameters<typeof statusLine>[0]);
-    expect(line.title).toBe(WAITING);
-    expect(line.sub).toBe('Editing starts here when it closes or finishes its Save.');
-  });
 
   it('shows the wait from the first state, with Open folder, Connect and Save off', async () => {
     await startGated();

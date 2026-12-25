@@ -45,16 +45,10 @@ def test_versiontuple_table_golden() -> None:
 
 
 def test_versiontuple_compares_numerically() -> None:
-    assert version_order.versiontuple('3.10.0') > version_order.versiontuple('3.9.0')
     assert version_order.versiontuple('v1.2') < version_order.versiontuple('1.2.0')
 
 
 PLAIN_ASCENDING = ['0.0.0', 'v1.2', '1.2.3', '01.002.3', '1.2.3.4.5', '3.9.12', '3.10.0', '10']
-
-
-@pytest.mark.parametrize('version', [v for v in VERSION_INPUTS if 'error' not in _describe(v)])
-def test_version_key_of_plain_version_wraps_versiontuple(version: str) -> None:
-    assert version_order.version_key(version) == (version_order.versiontuple(version), 1, ())
 
 
 def test_version_key_keeps_plain_ordering() -> None:

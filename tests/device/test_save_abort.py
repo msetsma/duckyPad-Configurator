@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, write_tree
+from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, reset_tree, write_tree
 
 from device.fake_hid import FakeHidBus, FakeSdCard
 from device.test_dump_resumed_walk import DUMP_SD, WalkingFirmware
@@ -132,7 +132,7 @@ def test_save_stopped_at_any_request_then_restart(hid_bus: FakeHidBus, tmp_path:
         hid_bus.firmware[b'dp20'] = fw
         fw.budget = budget
         with pytest.raises(DeviceError):
-            _save(write_tree(tmp_path / f'old{budget}', old), backup)
+            _save(reset_tree(tmp_path / 'old', old), backup)
         if not fw.sd.files[INFO]:
             continue  # It stopped inside profile_info.txt: the firmware has no profile at all, in every order.
         fw.restart()
@@ -155,7 +155,7 @@ def test_second_save_without_a_connect(hid_bus: FakeHidBus, tmp_path: Path, case
         hid_bus.firmware[b'dp20'] = fw
         hid_bus.transcript.clear()
         fw.budget = budget
-        mirror = write_tree(tmp_path / f'old{budget}', old)
+        mirror = reset_tree(tmp_path / 'old', old)
         with pytest.raises(DeviceError):
             _save(mirror, backup)
         fw.budget = None
@@ -187,7 +187,7 @@ def test_undone_edit_after_a_stopped_save(
         hid_bus.firmware[b'dp20'] = fw
         hid_bus.transcript.clear()
         fw.budget, fw.is_last_run = budget, is_last_run
-        mirror = write_tree(tmp_path / f'old{budget}', old)
+        mirror = reset_tree(tmp_path / 'old', old)
         with pytest.raises(DeviceError):
             _save(mirror, backup)
         fw.budget = None

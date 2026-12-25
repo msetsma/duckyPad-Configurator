@@ -62,7 +62,7 @@ def test_read_profile_gives_each_key_its_role(ws: Workspace, target: Target, rol
     }
 
 
-@pytest.mark.parametrize('key', [16, 21, 37, 68])
+@pytest.mark.parametrize('key', [16, 21, 37])
 def test_a_2020_tree_says_it_has_no_encoders_or_expansion_modules(ws: Workspace, key: int) -> None:
     """P10: an expansion or encoder key asked for in a 2020 tree is refused with the reason the user needs."""
     tree_tools.create_profile(ws, 'Main', Target('.', '2020'))

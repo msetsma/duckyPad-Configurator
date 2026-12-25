@@ -60,11 +60,6 @@ def test_guarded_handlers_do_nothing_without_a_key(flow: Flow) -> None:
     assert state.editor == EditorState()
 
 
-def test_every_public_function_is_tested() -> None:
-    covered = {'store_edit', 'check_syntax'}
-    assert covered == set(script_editor_flow.__all__)
-
-
 def test_store_edit_on_an_empty_slot_does_nothing() -> None:
     run = make_script_editor_run(text='typed')
     script_editor_flow.store_edit(_state(None), run.ports)

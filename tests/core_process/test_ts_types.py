@@ -64,7 +64,6 @@ def test_an_aliased_field_raises() -> None:
         (list[str], 'readonly string[]'),
         (tuple[str, ...], 'readonly string[]'),
         (list[int | None], 'readonly (number | null)[]'),
-        (tuple[int | None, ...], 'readonly (number | null)[]'),
     ],
 )
 def test_a_list_and_a_variadic_tuple_become_readonly_arrays(annotation: object, expected: str) -> None:

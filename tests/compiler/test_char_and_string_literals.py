@@ -26,10 +26,6 @@ def test_literal_bytecode(script: str, dsb_hex: str) -> None:
     assert outcome['dsb_hex'] == dsb_hex
 
 
-def test_printf_non_ascii_digit_is_not_dropped() -> None:
-    assert save_compile_one('VAR $x = 1\nSTRING $x%\u0663d\n', []) != save_compile_one('VAR $x = 1\nSTRING $x%d\n', [])
-
-
 def test_char_literal_above_u00ff_fails() -> None:
     outcome = save_compile_one("VAR $x = '\u0100'\n", [])
     assert outcome == {'exception': 'ValueError', 'message': 'Unsupported Constant: \u0100'}

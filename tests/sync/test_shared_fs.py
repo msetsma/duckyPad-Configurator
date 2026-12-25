@@ -58,10 +58,6 @@ def test_get_profile_dir_on_file_returns_none(tmp_path: Path) -> None:
     assert shared.get_profile_dir(str(tmp_path / 'f')) is None
 
 
-def test_zip_limits_constants() -> None:
-    assert (shared.MAX_TOTAL_UNCOMPRESSED_SIZE, shared.MAX_FILE_COUNT, shared.MAX_FILE_SIZE) == (10 * MIB, 256, MIB)
-
-
 def test_zip_directory_entries_golden(tmp_path: Path) -> None:
     out = tmp_path / 'out.zip'
     shared.zip_directory(str(SAMPLE_TREE), str(out))

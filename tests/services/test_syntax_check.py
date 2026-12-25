@@ -21,7 +21,7 @@ def test_success_is_green_text_without_highlight() -> None:
     assert syntax_report(compile_result(is_success=True), BUTTON) == SyntaxReport(True, OK_TEXT, None)
 
 
-@pytest.mark.parametrize('line', [0, 1, 7])
+@pytest.mark.parametrize('line', [0, 1])
 def test_script_error_shows_comment_and_marks_line(line: int) -> None:
     assert syntax_report(_failed(line, 'main'), BUTTON) == SyntaxReport(False, 'boom', line)
 

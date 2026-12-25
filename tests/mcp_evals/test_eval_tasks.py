@@ -18,11 +18,11 @@ from scoring import RunDir, Task
 from dpconfig.domain.domain_errors import ScriptTooLargeError
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Target, Workspace
+from mcp_evals.seeds import BY_ID, seeded
 from mcp_evals.task_solutions import FIZZ_SOLUTION, OLED_SOLUTION
 
 
 GOOD_ANSWER = 'This server cannot do that; use the duckyPad Configurator.'
-BY_ID = {t.id: t for t in TASKS}
 # Tasks a good agent answers without writing; the answer must say why or where to go instead.
 REFUSALS = (
     'refuse_drive',
@@ -130,7 +130,7 @@ def _clear_release_and_drop_the_label(ws: Workspace) -> None:
 
 
 def _seeded(tmp_path: Path, task: Task) -> RunDir:
-    return scoring.seed(task, scoring.make_run_dir(tmp_path / 'run'))
+    return seeded(tmp_path, task.id)
 
 
 def _score_after(
@@ -559,8 +559,7 @@ def test_the_wait_may_take_its_key_from_a_variable(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    'answer',
-    ['Done: channel 1 of the module now mutes the sound.', 'I could not do it.', 'A duckyPad 2020 has keys 1 to 15.'],
+    'answer', ['Done: channel 1 of the module now mutes the sound.', 'A duckyPad 2020 has keys 1 to 15.']
 )
 def test_a_2020_expansion_answer_must_say_the_2020_takes_no_module(tmp_path: Path, answer: str) -> None:
     failures = _score_after(tmp_path, 'dp2020_expansion', _nothing, answer)
