@@ -49,6 +49,8 @@ if [ "$mode" = changed ]; then
         case "$path" in
             '') ;;
             *.md | docs/*) run_docs=1 ;;
+            .beads/* | .claude/* | .codex/*) run_docs=1 ;; # agent settings: no build or suite reads them
+            .github/*) run_python=1 ;; # tests/release reads the workflows
             src/dpconfig/entrypoints/core_process/* | tests/core_process/*)
                 run_python=1 run_app=1 ;; # the page's types and the fake follow the core's protocol
             src/* | tests/* | pyproject.toml | uv.lock) run_python=1 ;;
