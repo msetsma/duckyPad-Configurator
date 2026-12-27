@@ -73,13 +73,13 @@ def test_round_trip_across_profiles() -> None:
     assert pasted.profile.name == 'Gaming'
 
 
-def test_paste_leaves_the_input_profile_unchanged(tmp_path: Path) -> None:
+def test_paste_leaves_the_input_profile_unchanged() -> None:
     profiles, setting = _pro_tree()
-    before = model_snapshot(profiles, setting, tmp_path)
+    before = model_snapshot(profiles, setting, TREES / 'pro_typical')
     replaced_key = key_at(profiles[MEDIA], MEDIA_KEY6)
     clip = copy_key(profiles[CODING], CODING_KEY2)
     pasted = paste_key(profiles[MEDIA], MEDIA_KEY6, clip, model=PRO)
-    assert model_snapshot(profiles, setting, tmp_path) == before
+    assert model_snapshot(profiles, setting, TREES / 'pro_typical') == before
     assert pasted.profile is not profiles[MEDIA]
     assert pasted.profile.keylist is not profiles[MEDIA].keylist
     assert profiles[MEDIA].keylist[MEDIA_KEY6] is replaced_key
